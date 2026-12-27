@@ -35,7 +35,8 @@ class In(BaseModel):
 
 
 class Out(BaseModel):
-    model_config = ConfigDict(extra="ignore")
+    # Everything here is always sent, so the clients needn't check for fields with a default.
+    model_config = ConfigDict(extra="ignore", json_schema_serialization_defaults_required=True)
 
 
 class Row(Out):

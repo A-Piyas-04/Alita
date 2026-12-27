@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import UUID
@@ -36,6 +37,9 @@ def nudge_prefs(tx: Tx, profile: Row) -> NudgePrefs:
         paused_until=profile["proactive_paused_until"],
         off_kinds=frozenset(off),
         off_agents=frozenset(a for a in signals.AGENT_OF.values() if a not in enabled),
+        after_brief=None
+        if "brief.morning" in off
+        else nudges.after_brief(profile["quiet_end"], profile["briefing_time"]),
     )
 
 
@@ -162,11 +166,12 @@ def _notify(
 
 def _untold(tx: Tx, open_insights: Sequence[Row]) -> list[Row]:
     """Insights nobody has been told about, or that became urgent since."""
+    rows = tx.all(
+        "select data, urgent from notifications where user_id = %(uid)s and data ? 'insights'"
+    )
     told = {
-        (str(i), bool(r["urgent"]))
-        for r in tx.all(
-            "select data, urgent from notifications where user_id = %(uid)s and data ? 'insights'"
-        )
+        (str(i), bool(r["urgent"]) or str(i) in r["data"].get("told_urgent", []))
+        for r in rows
         for i in r["data"]["insights"]
     }
     out = []
@@ -282,7 +287,7 @@ def remind(tx: Tx, now: datetime, r: Reminder) -> Row | None:
     if known or (r.until and now >= r.until):
         return None
     profile = world.profile(tx)
-    prefs = nudge_prefs(tx, profile)
+    prefs = replace(nudge_prefs(tx, profile), after_brief=None)  # a reminder can't wait
     candidate = Candidate(
         r.kind, "planning", "urgent" if r.urgent else "normal", r.entity_id, r.until
     )
@@ -329,9 +334,16 @@ def announce_brief(tx: Tx, now: datetime, kind: str, key: str, title: str, body:
         return None
     if in_daily_window(now, prefs.quiet_start, prefs.quiet_end, prefs.tz):
         return None
-    return _notify(
-        tx, now, title=title, body=body, data={"kind": kind, "key": key, "route": "/today"}
-    )
+    # What the brief has just said doesn't need a second notification.
+    said = [i for i in listing(tx) if nudges.names(i["title"], f"{title} {body}")]
+    data = {
+        "kind": kind,
+        "key": key,
+        "route": "/today",
+        "insights": [str(i["id"]) for i in said],
+        "told_urgent": [str(i["id"]) for i in said if i["severity"] == "urgent"],
+    }
+    return _notify(tx, now, title=title, body=body, data=data)
 
 
 # ---------------------------------------------------------------- acting on one

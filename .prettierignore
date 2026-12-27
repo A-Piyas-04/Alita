@@ -19,3 +19,4 @@ apps/mobile/android
 playwright-report
 test-results
 next-env.d.ts
+.next-e2e

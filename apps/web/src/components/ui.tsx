@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 
 export const cx = (...names: (string | false | null | undefined)[]) =>
   names.filter(Boolean).join(" ");
@@ -39,10 +39,11 @@ export function Button({ look = "quiet", small, busy, className, disabled, ...re
 
 export function IconButton({
   label,
+  size = "size-10",
   className,
   children,
   ...rest
-}: React.ComponentProps<"button"> & { label: string }) {
+}: React.ComponentProps<"button"> & { label: string; size?: "size-8" | "size-10" | "size-12" }) {
   return (
     <button
       type="button"
@@ -50,7 +51,8 @@ export function IconButton({
       title={label}
       {...rest}
       className={cx(
-        "inline-flex size-10 shrink-0 items-center justify-center rounded-control text-muted transition-colors duration-(--motion-fast) hover:bg-raised hover:text-ink disabled:opacity-40 pointer-coarse:size-12",
+        "inline-flex shrink-0 items-center justify-center rounded-control text-muted transition-colors duration-(--motion-fast) hover:bg-raised hover:text-ink disabled:opacity-40 pointer-coarse:size-12",
+        size,
         className,
       )}
     >
@@ -154,10 +156,15 @@ export function Dialog({
   wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const id = useId();
-  useEffect(() => {
+  // Before the element leaves the page, or the browser can't put the focus back where it was.
+  useLayoutEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    // Start at the title, so nobody lands on Close before knowing what opened.
+    const start = dialog?.querySelector<HTMLElement>("[data-autofocus]") ?? heading.current;
+    start?.focus();
     return () => dialog?.close();
   }, []);
   return (
@@ -176,7 +183,12 @@ export function Dialog({
     >
       <div className="p-5 sm:p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
-          <h2 id={id} className="font-display text-title font-semibold">
+          <h2
+            ref={heading}
+            id={id}
+            tabIndex={-1}
+            className="font-display text-title font-semibold outline-none"
+          >
             {title}
           </h2>
           <IconButton label="Close" onClick={onClose} className="-mt-1.5 -mr-2">
@@ -242,7 +254,7 @@ export const Empty = ({
   children: React.ReactNode;
   action?: React.ReactNode;
 }) => (
-  <div className="py-8">
+  <div className="py-5">
     <p className="max-w-prose text-muted">{children}</p>
     {action && <div className="mt-4">{action}</div>}
   </div>

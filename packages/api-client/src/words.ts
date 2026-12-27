@@ -1,0 +1,113 @@
+import type { Approval, Capacity, Memory, Task } from "./types";
+import { duration } from "./time";
+
+/** Words both apps use for the same thing. */
+export const IMPORTANCE = ["", "Can wait", "Minor", "Normal", "Important", "Vital"] as const;
+export const CONSEQUENCE = [
+  "Nothing much",
+  "A small nuisance",
+  "A real problem",
+  "Serious trouble",
+] as const;
+
+export const MEMORY_KINDS: readonly { value: Memory["kind"]; label: string; one: string }[] = [
+  { value: "fact", label: "Facts", one: "Fact" },
+  { value: "preference", label: "Preferences", one: "Preference" },
+  { value: "relationship", label: "People", one: "About someone" },
+  { value: "goal", label: "Goals", one: "Goal" },
+  { value: "commitment", label: "Promises", one: "Promise" },
+  { value: "decision", label: "Decisions", one: "Decision" },
+  { value: "behavior", label: "Habits I've noticed", one: "Habit I've noticed" },
+  { value: "episode", label: "What happened", one: "Something that happened" },
+];
+
+export const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480] as const;
+export const REPEAT_DAYS = [
+  { value: 1, label: "Mon" },
+  { value: 2, label: "Tue" },
+  { value: 3, label: "Wed" },
+  { value: 4, label: "Thu" },
+  { value: 5, label: "Fri" },
+  { value: 6, label: "Sat" },
+  { value: 7, label: "Sun" },
+] as const;
+
+const YES: Record<string, string> = {
+  "profile.change": "Yes, change it",
+  "draft.approve": "Approve the message",
+  "commitment.cancel": "Yes, cancel the promise",
+  "commitment.fulfil": "Yes, delivered",
+  "task.change": "Yes, change it",
+  "event.move": "Yes, move it",
+  "event.cancel": "Yes, cancel the event",
+  "memory.replace": "Yes, correct it",
+  "plan.apply": "Apply this plan",
+  "calendar.push": "Add it to Google Calendar",
+  bulk: "Yes, do all of it",
+};
+/** The button says what will happen. */
+export const yesLabel = (approval: Pick<Approval, "action_type">) =>
+  YES[approval.action_type] ?? "Yes, do it";
+
+export const freeText = (day: Pick<Capacity, "open" | "usable">) =>
+  day.usable === 0 ? "No work time" : `${roughly(day.open)} free of ${roughly(day.usable)}`;
+
+/** To the half hour. Nobody plans a day by the minute. */
+export function roughly(minutes: number): string {
+  const halves = Math.round(minutes / 30);
+  return halves === 1 || minutes < 15 ? duration(halves * 30) : `${halves / 2} h`;
+}
+
+export const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+const ORDER: Record<Task["status"], number> = {
+  in_progress: 0,
+  todo: 1,
+  delegated: 2,
+  done: 3,
+  cancelled: 4,
+};
+/** At risk first, then by deadline, then by weight. */
+export function byUrgency(a: Task, b: Task): number {
+  if (a.at_risk !== b.at_risk) return a.at_risk ? -1 : 1;
+  const due = (t: Task) => (t.due_at ? Date.parse(t.due_at) : Number.MAX_SAFE_INTEGER);
+  return due(a) - due(b) || b.importance - a.importance || ORDER[a.status] - ORDER[b.status];
+}
+
+/** Only what the user changed, so two devices editing different things don't undo each other. */
+export function changed<T extends object>(before: Partial<T>, after: T): Partial<T> {
+  const out: Partial<T> = {};
+  for (const key of Object.keys(after) as (keyof T)[]) {
+    const [was, now] = [before[key] ?? null, after[key] ?? null];
+    if (JSON.stringify(was) !== JSON.stringify(now)) out[key] = after[key];
+  }
+  return out;
+}
+
+/** The switches under Settings > Notifications. Keys match what the server sends about. */
+export const NUDGES: readonly { kinds: readonly string[]; label: string; hint?: string }[] = [
+  { kinds: ["event_reminder"], label: "Events coming up", hint: "15 minutes before." },
+  { kinds: ["work_reminder"], label: "Work you pinned" },
+  { kinds: ["deadline_soon", "deadline_at_risk"], label: "Deadlines" },
+  { kinds: ["commitment_overdue", "follow_up_due"], label: "Promises and answers you wait for" },
+  { kinds: ["conflict", "overload"], label: "Overlaps and days that are too full" },
+  { kinds: ["postponed", "blocking"], label: "Work that keeps slipping" },
+  { kinds: ["brief.morning"], label: "Morning brief" },
+  { kinds: ["review.evening"], label: "Evening review" },
+  { kinds: ["review.weekly"], label: "Weekly review" },
+];
+
+export const PRIVACY =
+  "To think, ALITA sends your messages and relevant parts of your schedule and memories to Google's Gemini. On the free plan, Google may use that content to improve its products, and people may review it. Don't share passwords, ID numbers or anything you need kept secret. Things you mark private never leave your ALITA database.";
+export const VOICE_PRIVACY =
+  "When you talk, your browser or phone turns speech into words. Chrome and Android may do that on Google's servers. ALITA never stores the sound.";
+
+export const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;

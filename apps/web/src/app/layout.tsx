@@ -2,6 +2,7 @@ import { tokens } from "@alita/tokens";
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { Providers } from "@/components/providers";
+import { Worker } from "@/components/worker";
 import { THEME_COOKIE, asTheme } from "@/lib/theme";
 import "./globals.css";
 
@@ -37,6 +38,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" data-theme={theme} suppressHydrationWarning>
       <body>
         <Providers>{children}</Providers>
+        <Worker />
       </body>
     </html>
   );

@@ -163,6 +163,25 @@ def test_reading_notifications(a: Person, at: At) -> None:
     assert a.get("/today")["unread_notifications"] == 0
 
 
+def test_a_prepared_message_replaces_the_warning(a: Person, at: At) -> None:
+    task = a.post("/tasks", {"title": "Slides", "estimate_minutes": 60})
+    promise = a.post(
+        "/commitments",
+        {
+            "title": "Slides",
+            "counterparty": "Farhan",
+            "task_id": task["id"],
+            "promised_due_at": dhaka(10, 18),
+        },
+    )
+    look(at, minutes=2)
+    assert [i["entity_id"] for i in a.get("/today")["attention"]] == [promise["id"]]
+    a.post(f"/commitments/{promise['id']}/recover", {})
+    today = a.get("/today")
+    assert [p["title"] for p in today["approvals"]] == ["Message to Farhan"]
+    assert today["attention"] == []
+
+
 def test_today_in_one_call(a: Person, at: At) -> None:
     a.post("/events", {"title": "Dentist", "starts_at": dhaka(11, 14), "ends_at": dhaka(11, 15)})
     task = a.post("/tasks", {"title": "Report", "estimate_minutes": 60})

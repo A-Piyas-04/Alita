@@ -109,8 +109,13 @@ def rank(world: World, now: datetime, capacity: Capacity | None = None) -> dict[
     return out
 
 
-def explain(task: Task, priority: Priority, world: World, now: datetime) -> str:
-    """The two strongest reasons, in one sentence."""
+def explain(
+    task: Task, priority: Priority, world: World, now: datetime, *, say_due: bool = True
+) -> str:
+    """The two strongest reasons, in one sentence.
+
+    `say_due=False` is for places that already show the deadline next to it.
+    """
     p = priority
     waiting = dependants(world.tasks).get(task.id, [])
     reasons: list[tuple[float, str]] = []
@@ -133,15 +138,19 @@ def explain(task: Task, priority: Priority, world: World, now: datetime) -> str:
     elif task.due_at is not None:
         when = when_text(task.due_at, now, world.prefs)
         if task.due_at <= now:
-            text = f"it was due {when}"
+            text = f"it was due {when}" if say_due else "it's late"
         elif p.at_risk and p.available is not None:
             text = (
                 f"it's due {when} and needs {minutes_text(p.needed)}, "
                 f"with {minutes_text(p.available)} free before then"
+                if say_due
+                else f"it needs {minutes_text(p.needed)}, "
+                f"with {minutes_text(p.available)} free before it's due"
             )
         else:
-            text = f"it's due {when}"
-        reasons.append((WEIGHTS["urgency"] * p.parts["urgency"] + 0.02, text))
+            text = f"it's due {when}" if say_due else ""
+        if text:
+            reasons.append((WEIGHTS["urgency"] * p.parts["urgency"] + 0.02, text))
 
     if task.consequence_level >= 2:
         reasons.append(
@@ -165,6 +174,8 @@ def explain(task: Task, priority: Priority, world: World, now: datetime) -> str:
     if task.importance >= 4:
         reasons.append((WEIGHTS["importance"] * p.parts["importance"], "it matters a lot to you"))
 
+    if not reasons and task.due_at is not None:
+        return "There's enough free time before then."
     if not reasons:
         return "No deadline and nothing waiting on it, so it can fit around the rest."
     top = [text for _, text in sorted(reasons, key=lambda r: -r[0])[:2]]

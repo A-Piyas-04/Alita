@@ -249,3 +249,18 @@ export function createCalls(api: Api) {
 }
 
 export type Calls = ReturnType<typeof createCalls>;
+
+/** Every page of something. Bounded, so a surprise can't loop forever. */
+export async function everything<T>(
+  page: (cursor?: string) => Promise<{ items: T[]; next_cursor?: string | null }>,
+): Promise<T[]> {
+  const all: T[] = [];
+  let cursor: string | undefined;
+  for (let i = 0; i < 20; i += 1) {
+    const next = await page(cursor);
+    all.push(...next.items);
+    if (!next.next_cursor) break;
+    cursor = next.next_cursor;
+  }
+  return all;
+}

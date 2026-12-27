@@ -79,7 +79,7 @@ Pure functions over a snapshot. Each returns an insight with a stable `dedupe_ke
 | `block_check_in` | Planned block ended 15+ min ago, status unknown | low |
 
 ## Notifications (`delivery/`)
-Insight -> filter -> notification. Checks in order: agent and type enabled, not paused, quiet hours (hold until morning, except urgent and due before quiet hours end), daily cap (urgent ones ignore the cap, maximum 3 more), same subject within 12 h, batching (2+ within 10 min become one). Low severity never pushes: it appears on Today and in the brief. Dismissing the same kind three times running lowers it one level and tells the user in the weekly review.
+Insight -> filter -> notification. Checks in order: agent and type enabled, not paused, quiet hours (hold until morning, except urgent and due before quiet hours end), daily cap (urgent ones ignore the cap, maximum 3 more), the morning brief speaks first when it comes within 2 h of waking (and what it named isn't told again), same subject within 12 h, batching (2+ within 10 min become one). Low severity never pushes: it appears on Today and in the brief. Dismissing the same kind three times running lowers it one level and tells the user in the weekly review.
 
 Tone: name the thing, offer the next step. "Client feature was due yesterday. I found a slot at 7 PM tonight." Never guilt.
 

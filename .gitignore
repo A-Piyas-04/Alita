@@ -5,6 +5,7 @@ google-services.json
 *service-account*.json
 node_modules/
 .next/
+.next-e2e/
 .turbo/
 .expo/
 dist/

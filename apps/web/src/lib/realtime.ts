@@ -1,6 +1,6 @@
 "use client";
 
-import { TABLE_TOPICS, type Topic, keys } from "@alita/api-client";
+import { TABLE_TOPICS, type Topic, keys, topicsFor } from "@alita/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useSession } from "./session";
@@ -21,12 +21,12 @@ export function useRealtime() {
       waiting.clear();
     };
     const channel = supabase.channel(`user:${userId}`);
-    for (const [table, topics] of Object.entries(TABLE_TOPICS)) {
+    for (const table of Object.keys(TABLE_TOPICS)) {
       channel.on(
         "postgres_changes",
         { event: "*", schema: "public", table, filter: `user_id=eq.${userId}` },
         () => {
-          for (const topic of topics) waiting.add(topic);
+          for (const topic of topicsFor(table)) waiting.add(topic);
           timer ??= setTimeout(flush, 250);
         },
       );

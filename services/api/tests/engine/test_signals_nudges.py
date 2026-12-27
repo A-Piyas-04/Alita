@@ -2,7 +2,17 @@ from datetime import date, time, timedelta
 
 import pytest
 
-from app.engine.nudges import Candidate, NudgePrefs, Sent, batch, effective_severity, judge
+from app.engine.nudges import (
+    Candidate,
+    NudgePrefs,
+    Ruling,
+    Sent,
+    after_brief,
+    batch,
+    effective_severity,
+    judge,
+    names,
+)
 from app.engine.signals import (
     AreaFact,
     DraftFact,
@@ -151,6 +161,19 @@ def test_quiet_hours_hold_until_morning_unless_it_cannot_wait():
     assert judge(cand("normal", acts_before=local(12, 7)), P, [], night).action == "hold"
 
 
+def test_the_brief_speaks_first():
+    assert after_brief(time(8), time(8, 15)) == time(8, 20)
+    assert after_brief(time(8), time(11)) is None
+    assert after_brief(time(8), time(7)) is None
+    early = NudgePrefs("Asia/Dhaka", time(22, 30), time(8), 5, after_brief=time(8, 20))
+    waking = local(12, 8, 5)
+    assert judge(cand("urgent"), early, [], waking).until == local(12, 8, 20)
+    assert judge(cand("urgent", acts_before=waking + timedelta(minutes=9)), early, [], waking) == (
+        Ruling("send")
+    )
+    assert judge(cand(), early, [], local(12, 8, 20)).action == "send"
+
+
 def test_cap_and_urgent_extra():
     assert judge(cand(), P, sent(4), NOW).action == "send"
     assert judge(cand(), P, sent(5), NOW).reason == "daily_cap"
@@ -184,3 +207,16 @@ def test_three_dismissals_lower_a_kind(severity, history, result):
 def test_batching():
     assert batch([("A", "a")]) == ("A", "a")
     assert batch([("A.", "a"), ("B", "b"), ("C", "c")]) == ("A., and 2 more", "A. B. C.")
+
+
+@pytest.mark.parametrize(
+    ("title", "text", "said"),
+    [
+        ("You promised Farhan Slides", "You promised Farhan Slides. It was yesterday.", True),
+        ("You promised Farhan Slides", "Farhan still waits for the slides you promised.", True),
+        ("You promised Farhan Slides", "The lab report decides today.", False),
+        ("A to B", "A to B", False),
+    ],
+)
+def test_knows_what_was_already_said(title: str, text: str, said: bool) -> None:
+    assert names(title, text) is said

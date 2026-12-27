@@ -35,9 +35,7 @@ def ai_status(tz: str) -> m.AiStatus:
     if s.llm_mode == "down":
         return m.AiStatus(state="unavailable", message="My thinking is switched off right now.")
     if s.use_fake_llm:
-        return m.AiStatus(
-            state="demo", message="Demo brain: add a Gemini key to wake the real ALITA."
-        )
+        return m.AiStatus(state="demo", message="Demo brain. Real answers need a Gemini key.")
     now = clock.now()
     if any(ledger.usage(x).available for x in (s.gemini_model_main, s.gemini_model_backup)):
         return m.AiStatus(state="ready")

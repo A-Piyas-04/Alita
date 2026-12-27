@@ -38,3 +38,13 @@ Append-only. Newest last. Format: `D-nn | date | decision | why`.
 - D-35 | 2026-12-28 | One `calls` object in `packages/api-client` names every server call for both clients | Web and Android cannot drift apart.
 - D-36 | 2026-12-28 | The Supabase CLI is a dev dependency; Vercel's daily cron stays as a backup to pg_cron | No global installs; one missed scheduler doesn't silence ALITA.
 - D-37 | 2026-12-28 | jsdom 27 and the TypeScript versions chosen by each scaffold | Newest that support Node 22.14 and the frameworks.
+- D-38 | 2026-12-28 | Hook-like methods on stores are called `useValue`, never `use` | React Compiler treats other names as plain calls, caches them and breaks the hook order.
+- D-39 | 2026-12-28 | `Card.state` is worked out when messages are read, not stored | A card then always tells the truth about undo and approvals, even when they happened elsewhere.
+- D-40 | 2026-12-28 | On phones the Orbit on Today opens the chat and starts listening there | One place for transcript, answer and cards.
+- D-41 | 2026-12-28 | The web service worker keeps static files and an offline page, never API answers | Private data stays out of caches that outlive a sign-out.
+- D-42 | 2026-12-28 | Browser tests use their own API port (8100), web port (3100) and build folder | They never disturb a running `pnpm dev`, and never use the real Gemini key.
+- D-43 | 2026-12-28 | "Make room" options in a plan put words in the composer | The user sees and can change the request; no hidden AI call.
+- D-44 | 2026-12-28 | Dragging in the planner is for mouse and pen; touch and keyboard use the dialog | On touch a drag scrolls. WCAG 2.2 wants an alternative to dragging anyway.
+- D-45 | 2026-12-28 | Within 2 hours of waking, nudges wait for the morning brief, and what it named isn't sent again | Two notifications about one promise within 15 minutes is nagging.
+- D-46 | 2026-12-28 | Tasks show the deadline once, so the reason next to it leaves the date out | "Due Wednesday. It's due Wednesday." is noise.
+- D-47 | 2026-12-28 | Clients listen only to published tables, and a test compares both lists | Supabase rejects the whole subscription when one table isn't published.

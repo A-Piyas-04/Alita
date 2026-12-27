@@ -181,3 +181,12 @@
     opacity: 0.45;
   }
 }
+
+/* Protected time on the calendar: softly hatched, never in the way. */
+.protected {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--border) 70%, transparent) 0 1px,
+    transparent 1px 7px
+  );
+}

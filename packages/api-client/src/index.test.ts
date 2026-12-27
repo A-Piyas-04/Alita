@@ -27,7 +27,7 @@ describe("time", () => {
   it("shows the user's own day and clock", () => {
     expect(dayKey("2027-01-11T19:30:00Z", TZ)).toBe("2027-01-12");
     expect(clock("2027-01-11T19:30:00Z", TZ)).toBe("1:30 AM");
-    expect(clock("2027-01-11T18:00:00Z", TZ)).toBe("12:00 AM");
+    expect(clock("2027-01-11T18:00:00Z", TZ)).toBe("12 AM");
   });
   it("keeps late nights in the day before", () => {
     expect(todayKey(new Date("2027-01-11T19:30:00Z"), TZ)).toBe("2027-01-11");
@@ -47,7 +47,7 @@ describe("time", () => {
   });
   it("speaks plainly", () => {
     const now = new Date("2027-01-11T03:00:00Z");
-    expect(when("2027-01-12T12:00:00Z", TZ, now)).toBe("Tomorrow, 6:00 PM");
+    expect(when("2027-01-12T12:00:00Z", TZ, now)).toBe("Tomorrow at 6 PM");
     expect(when("2027-01-13T17:59:00Z", TZ, now)).toBe("Wednesday");
     expect(duration(45)).toBe("45 min");
     expect(duration(150)).toBe("2 h 30 min");

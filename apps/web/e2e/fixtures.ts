@@ -1,0 +1,239 @@
+import { type Page, test as base, expect } from "@playwright/test";
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { addDays, createApi, createCalls, fromLocal, todayKey } from "@alita/api-client";
+import { API, KEY, SECRET, SUPABASE } from "./env";
+
+export const TZ = "Asia/Dhaka";
+export const today = () => todayKey(new Date(), TZ);
+export const at = (days: number, clock: string) => fromLocal(addDays(today(), days), clock, TZ);
+
+export interface User {
+  id: string;
+  email: string;
+  session: Record<string, unknown>;
+  calls: ReturnType<typeof createCalls>;
+}
+
+export async function newUser(onboarded = true): Promise<User> {
+  const email = `e2e-${randomUUID()}@example.com`;
+  const answer = await fetch(`${SUPABASE}/auth/v1/signup`, {
+    method: "POST",
+    headers: { apikey: KEY, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email,
+      password: "correct horse battery",
+      data: { display_name: "Sam" },
+    }),
+  });
+  if (!answer.ok)
+    throw new Error(`Couldn't sign up: ${answer.status}. Is \`pnpm db:start\` running?`);
+  const session = (await answer.json()) as { access_token: string; user: { id: string } };
+  const calls = createCalls(
+    createApi({ baseUrl: API, getToken: async () => session.access_token }),
+  );
+  if (onboarded)
+    await calls.updateMe({
+      privacy_acknowledged: true,
+      onboarded: true,
+      timezone: TZ,
+      // Night owls run tests too: any hour has room to plan in.
+      work_start: "06:00",
+      work_end: "23:30",
+      work_on_weekends: true,
+      quiet_start: "00:00",
+      quiet_end: "00:01",
+    });
+  return { id: session.user.id, email, session, calls };
+}
+
+export async function enter(page: Page, user: User) {
+  await page.addInitScript(
+    ([value]) => localStorage.setItem("sb-127-auth-token", value!),
+    [JSON.stringify(user.session)],
+  );
+}
+
+/** Makes this user's waiting background jobs due, and lets the worker do them. */
+export async function runJobs(user: User, kind = "%") {
+  const sql = `update jobs set run_at = now() where user_id = '${user.id}' and status = 'queued' and type like '${kind}'`;
+  const done = spawnSync(
+    "docker",
+    ["exec", "-i", "supabase_db_alita", "psql", "-U", "postgres", "-q", "-v", "ON_ERROR_STOP=1"],
+    { input: sql, encoding: "utf8" },
+  );
+  if (done.status !== 0) throw new Error(done.stderr);
+  const run = await fetch(`${API}/internal/worker/run`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${SECRET}` },
+  });
+  if (!run.ok) throw new Error(`Worker said ${run.status}`);
+}
+
+/** A believable week for one person. */
+export async function fill({ calls }: User) {
+  const life = await calls.life();
+  const area = (name: RegExp) => life.areas.find((a) => name.test(a.name))?.id ?? null;
+  const work = area(/profession/i);
+  const study = area(/educat/i);
+  await calls.createLife("responsibilities", {
+    title: "Computer science student",
+    area_id: study,
+    started_on: "2023-01-10",
+  });
+  await calls.createLife("responsibilities", {
+    title: "Software intern",
+    area_id: work,
+    notes: "Backend team, until March",
+  });
+  await calls.createLife("responsibilities", {
+    title: "Teaching assistant",
+    area_id: study,
+    started_on: "2025-01-10",
+    ended_on: "2025-12-20",
+    status: "archived",
+  });
+  const goal = (await calls.createLife("goals", {
+    title: "Graduate with a thesis I'm proud of",
+    area_id: study,
+    target_date: addDays(today(), 150),
+    progress: 35,
+  })) as unknown as { id: string };
+  await calls.createLife("projects", { title: "Thesis", area_id: study, goal_id: goal.id });
+  await calls.createLife("projects", { title: "Client dashboard", area_id: work });
+  const rafi = (await calls.createLife("people", {
+    name: "Rafi",
+    relation: "Client",
+    area_id: work,
+    contact: { whatsapp: "+8801700000000" },
+  })) as unknown as { id: string };
+  await calls.createLife("people", {
+    name: "Nadia",
+    relation: "Old friend",
+    area_id: area(/social/i),
+    desired_contact_days: 21,
+  });
+  await calls.createLife("habits", {
+    title: "Read before bed",
+    area_id: area(/growth/i),
+    preferred_time: "22:45",
+    duration_minutes: 30,
+  });
+  await calls.createLife("decisions", {
+    title: "Stay at the internship or freelance full time?",
+    options: [
+      { name: "Stay", upside: "Steady, good mentors", downside: "Less time for clients" },
+      {
+        name: "Freelance",
+        upside: "More money now",
+        downside: "No safety net",
+        risk: "Dry months",
+      },
+    ],
+    recommendation: "Stay until graduation, then decide with one more client signed.",
+  });
+  await calls.createEvent({
+    title: "Project demo",
+    starts_at: at(1, "10:00"),
+    ends_at: at(1, "11:00"),
+    person_ids: [rafi.id],
+  });
+  await calls.createEvent({
+    title: "Dinner with family",
+    starts_at: at(1, "20:00"),
+    ends_at: at(1, "21:30"),
+    flexibility: "fixed",
+  });
+  await calls.createEvent({
+    title: "Algorithms lecture",
+    starts_at: at(3, "11:00"),
+    ends_at: at(3, "12:30"),
+  });
+  const feature = await calls.createTask({
+    title: "Client dashboard filters",
+    area_id: work,
+    estimate_minutes: 180,
+    importance: 5,
+    consequence_level: 3,
+    due_at: at(2, "18:00"),
+    due_kind: "hard",
+  });
+  await calls.createCommitment({
+    title: "Dashboard filters",
+    person_id: rafi.id,
+    task_id: feature.id,
+    promised_due_at: at(2, "18:00"),
+  });
+  await calls.createCommitment({
+    title: "Lend me the oscilloscope",
+    counterparty: "Tanvir",
+    direction: "they_owe",
+    promised_due_at: at(4, "23:59"),
+  });
+  const tasks = [
+    ["Backend integration", 120, 4, at(1, "18:00")],
+    ["Thesis chapter two outline", 90, 4, at(5, "23:59")],
+    ["Send CV to the lab", 30, 5, at(3, "23:59")],
+    ["Call Nadia", 20, 2, null],
+    ["Tidy up the side project readme", 45, 1, null],
+  ] as const;
+  for (const [title, estimate_minutes, importance, due_at] of tasks)
+    await calls.createTask({ title, estimate_minutes, importance, due_at });
+  const late = await calls.createTask({
+    title: "Workshop slides",
+    area_id: study,
+    estimate_minutes: 60,
+    importance: 4,
+  });
+  await calls.createCommitment({
+    title: "Workshop slides",
+    counterparty: "Farhan",
+    task_id: late.id,
+    promised_due_at: at(-1, "18:00"),
+  });
+  const plan = await calls.replan("week");
+  if (plan.id) await calls.applyPlan(plan.id);
+  for (const [content, kind, sensitivity] of [
+    ["Works best in the evening, after nine.", "preference", "normal"],
+    ["Rafi prefers short WhatsApp messages.", "relationship", "normal"],
+    ["The internship ends in March.", "fact", "normal"],
+    ["Doctor's appointment results are due next month.", "fact", "private"],
+  ] as const)
+    await calls.createMemory({ content, kind, sensitivity });
+  return { rafi: rafi.id, feature: feature.id, late: late.id };
+}
+
+export const test = base.extend<{ user: User }>({
+  user: async ({ page }, give) => {
+    const user = await newUser();
+    await enter(page, user);
+    await give(user);
+  },
+});
+export { expect };
+
+/** Stands in for the browser's speech engine. `window.hear("...")` is somebody talking. */
+export const talks = (page: Page) =>
+  page.addInitScript(() => {
+    class Engine extends EventTarget {
+      onresult: ((e: unknown) => void) | null = null;
+      onend: (() => void) | null = null;
+      onerror: ((e: unknown) => void) | null = null;
+      start() {
+        (window as unknown as { hear: unknown }).hear = (text: string, isFinal = true) =>
+          this.onresult?.({ resultIndex: 0, results: [{ isFinal, 0: { transcript: text } }] });
+        (window as unknown as { fail: unknown }).fail = (error: string) =>
+          this.onerror?.({ error });
+      }
+      stop() {
+        this.onend?.();
+      }
+      abort() {}
+    }
+    Object.assign(window, { SpeechRecognition: Engine, webkitSpeechRecognition: Engine });
+  });
+export const hear = (page: Page, text: string, final = true) =>
+  page.evaluate(
+    ([t, f]) => (window as unknown as { hear: (t: string, f: boolean) => void }).hear(t, f),
+    [text, final] as const,
+  );

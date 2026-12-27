@@ -85,6 +85,18 @@ def test_explanations_read_like_a_person():
     assert explain(b, rank(w, NOW)["b"], w, NOW) == (
         "It's due today at 12 PM and needs 10 h, with 2 h 24 min free before then."
     )
+    assert explain(b, rank(w, NOW)["b"], w, NOW, say_due=False) == (
+        "It needs 10 h, with 2 h 24 min free before it's due."
+    )
+    soon = task("d", local(14, 12), importance=2)
+    w = world(tasks=[soon])
+    assert explain(soon, rank(w, NOW)["d"], w, NOW) == "It's due Thursday at 12 PM."
+    assert explain(soon, rank(w, NOW)["d"], w, NOW, say_due=False) == (
+        "There's enough free time before then."
+    )
+    late = task("e", local(9, 12), importance=2)
+    w = world(tasks=[late])
+    assert explain(late, rank(w, NOW)["e"], w, NOW, say_due=False) == "It's late."
     idle = task("c", importance=2)
     w = world(tasks=[idle])
     assert "No deadline" in explain(idle, rank(w, NOW)["c"], w, NOW)

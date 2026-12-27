@@ -120,6 +120,18 @@ def test_the_brief_is_written_once_and_told_once(
     assert len(ready.get("/reviews?kind=morning")) == 1
 
 
+def test_what_the_brief_said_isnt_said_again(ready: Person, at: Callable[..., Any]) -> None:
+    ready.post(
+        "/commitments",
+        {"title": "Slides", "counterparty": "Farhan", "promised_due_at": dhaka(11, 18)},
+    )
+    for hour, minute in ((-1, 0), (-1, 15), (-1, 20), (2, 0)):  # 8:00, 8:15, 8:20 and 11:00
+        at(days=1, hours=hour, minutes=minute)
+        worker.run_due()
+    told = [n["title"] for n in ready.get("/notifications")["items"]]
+    assert told == ["You promised Farhan Slides"]
+
+
 def test_a_brief_with_an_invented_time_is_thrown_out(
     ready: Person, fake: FakeProvider, at: Callable[..., Any]
 ) -> None:

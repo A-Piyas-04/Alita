@@ -46,7 +46,7 @@ def with_reasons(tx: Tx, rows: list[Row], now: datetime) -> list[m.Task]:
         p = ranks.get(str(r["id"]))
         task = m.Task(**r)
         if p is not None:
-            task.why = explain(known[p.task_id], p, w, now)
+            task.why = explain(known[p.task_id], p, w, now, say_due=False)
             task.at_risk = p.at_risk
         out.append((-(p.score if p else -1), task))
     return [t for _, t in sorted(out, key=lambda x: x[0])]

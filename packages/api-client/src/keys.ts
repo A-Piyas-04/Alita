@@ -44,11 +44,15 @@ export const TABLE_TOPICS: Record<string, readonly Topic[]> = {
   agent_runs: ["agents", "runs"],
   approvals: ["approvals", "today", "life"],
   drafts: ["drafts", "approvals"],
-  activity_log: ["activity"],
   insights: ["insights", "today"],
   notifications: ["notifications", "today"],
   reviews: ["reviews", "today"],
   research_items: ["research"],
   messages: ["messages", "conversations"],
-  conversations: ["conversations"],
 };
+
+/** What to ask for again when a table changes. Every change is also written to the activity log. */
+export const topicsFor = (table: string): readonly Topic[] => [
+  ...(TABLE_TOPICS[table] ?? []),
+  "activity",
+];

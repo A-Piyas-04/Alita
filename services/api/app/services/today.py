@@ -91,9 +91,13 @@ def load(tx: Tx, now: datetime) -> m.Today:
     w = world.load(tx, now)
     day = user_day(now, w.prefs)
     open_insights = insights.listing(tx)
-    attention = [i for i in open_insights if i["severity"] != "low"]
-    quiet = [i for i in open_insights if i["severity"] == "low"]
     waiting = approvals.listing(tx, "pending")
+    # Once the message about a late promise is ready, pointing at the promise again is noise.
+    handled = {a["payload"].get("commitment_id") for a in waiting}
+    attention = [
+        i for i in open_insights if i["severity"] != "low" and str(i["entity_id"]) not in handled
+    ]
+    quiet = [i for i in open_insights if i["severity"] == "low"]
     capacity = day_capacity(day, w, now)
     brief = briefs.latest(tx, now, w.prefs)
     unread = tx.value(

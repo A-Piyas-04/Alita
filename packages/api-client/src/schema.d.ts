@@ -1291,14 +1291,14 @@ export interface components {
         /** ActOut */
         ActOut: {
             /** Approval Id */
-            approval_id?: string | null;
+            approval_id: string | null;
             /** Message */
             message: string;
             /** Prompt */
-            prompt?: string | null;
-            proposal?: components["schemas"]["Proposal"] | null;
+            prompt: string | null;
+            proposal: components["schemas"]["Proposal"] | null;
             /** Route */
-            route?: string | null;
+            route: string | null;
         };
         /** Activity */
         Activity: {
@@ -1310,7 +1310,7 @@ export interface components {
              * Changes
              * @default []
              */
-            changes?: components["schemas"]["CardLine"][];
+            changes: components["schemas"]["CardLine"][];
             /**
              * Created At
              * Format: date-time
@@ -1400,9 +1400,9 @@ export interface components {
         /** AiStatus */
         AiStatus: {
             /** Message */
-            message?: string | null;
+            message: string | null;
             /** Resets At */
-            resets_at?: string | null;
+            resets_at: string | null;
             /**
              * State
              * @enum {string}
@@ -1443,7 +1443,7 @@ export interface components {
             created_at: string;
             /** Decided At */
             decided_at: string | null;
-            draft?: components["schemas"]["Draft"] | null;
+            draft: components["schemas"]["Draft"] | null;
             /**
              * Expires At
              * Format: date-time
@@ -1458,7 +1458,7 @@ export interface components {
              * Lines
              * @default []
              */
-            lines?: components["schemas"]["CardLine"][];
+            lines: components["schemas"]["CardLine"][];
             /** Payload */
             payload: {
                 [key: string]: unknown;
@@ -1506,19 +1506,19 @@ export interface components {
         /** ApproveOut */
         ApproveOut: {
             /** Activity Id */
-            activity_id?: string | null;
+            activity_id: string | null;
             approval: components["schemas"]["Approval"];
             /** Message */
             message: string;
             /** Replaced By */
-            replaced_by?: string | null;
+            replaced_by: string | null;
         };
         /** Area */
         Area: {
             /** Archived At */
             archived_at: string | null;
             /** Color */
-            color?: string | null;
+            color: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1533,27 +1533,27 @@ export interface components {
              * Is Protected
              * @default false
              */
-            is_protected?: boolean;
+            is_protected: boolean;
             /**
              * Kind
              * @default custom
              * @enum {string}
              */
-            kind?: "professional" | "education" | "social" | "family" | "personal_projects" | "recreation" | "personal_growth" | "life_decisions" | "custom";
+            kind: "professional" | "education" | "social" | "family" | "personal_projects" | "recreation" | "personal_growth" | "life_decisions" | "custom";
             /** Name */
             name: string;
             /**
              * Sort Order
              * @default 0
              */
-            sort_order?: number;
+            sort_order: number;
             /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
             /** Weekly Target Minutes */
-            weekly_target_minutes?: number | null;
+            weekly_target_minutes: number | null;
         };
         /** AreaIn */
         AreaIn: {
@@ -1739,18 +1739,18 @@ export interface components {
              * Actions
              * @default []
              */
-            actions?: components["schemas"]["CardAction"][];
+            actions: components["schemas"]["CardAction"][];
             /** Detail */
-            detail?: string | null;
+            detail: string | null;
             /** Entity Id */
-            entity_id?: string | null;
+            entity_id: string | null;
             /**
              * Lines
              * @default []
              */
-            lines?: components["schemas"]["CardLine"][];
+            lines: components["schemas"]["CardLine"][];
             /** State */
-            state?: ("undone" | "approved" | "rejected" | "expired") | null;
+            state: ("undone" | "approved" | "rejected" | "expired") | null;
             /** Title */
             title: string;
             /**
@@ -1759,7 +1759,7 @@ export interface components {
              */
             type: "task_created" | "task_updated" | "event_created" | "event_updated" | "commitment" | "plan_proposal" | "conflict" | "approval" | "draft" | "memory_saved" | "decision" | "research_queued" | "notice";
             /** Undo Activity Id */
-            undo_activity_id?: string | null;
+            undo_activity_id: string | null;
         };
         /** CardAction */
         CardAction: {
@@ -1768,14 +1768,14 @@ export interface components {
             /** Label */
             label: string;
             /** Target */
-            target?: string | null;
+            target: string | null;
         };
         /** CardLine */
         CardLine: {
             /** After */
-            after?: string | null;
+            after: string | null;
             /** Before */
-            before?: string | null;
+            before: string | null;
             /** Label */
             label: string;
         };
@@ -1847,7 +1847,7 @@ export interface components {
         /** Commitment */
         Commitment: {
             /** Counterparty */
-            counterparty?: string | null;
+            counterparty: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1858,7 +1858,7 @@ export interface components {
              * @default i_owe
              * @enum {string}
              */
-            direction?: "i_owe" | "they_owe";
+            direction: "i_owe" | "they_owe";
             /** Fulfilled At */
             fulfilled_at: string | null;
             /**
@@ -1867,7 +1867,7 @@ export interface components {
              */
             id: string;
             /** Person Id */
-            person_id?: string | null;
+            person_id: string | null;
             /** Promised Due At */
             promised_due_at: string | null;
             /** Proposed Due At */
@@ -1878,7 +1878,7 @@ export interface components {
              */
             status: "open" | "renegotiating" | "fulfilled" | "cancelled";
             /** Task Id */
-            task_id?: string | null;
+            task_id: string | null;
             /** Title */
             title: string;
             /**
@@ -1887,7 +1887,7 @@ export interface components {
              */
             updated_at: string;
             /** Who */
-            who?: string | null;
+            who: string | null;
         };
         /** CommitmentIn */
         CommitmentIn: {
@@ -1961,9 +1961,9 @@ export interface components {
              */
             id: string;
             /** Last Message At */
-            last_message_at?: string | null;
+            last_message_at: string | null;
             /** Preview */
-            preview?: string | null;
+            preview: string | null;
             /** Title */
             title: string | null;
             /**
@@ -1975,9 +1975,9 @@ export interface components {
         /** Decision */
         Decision: {
             /** Choice */
-            choice?: string | null;
+            choice: string | null;
             /** Context */
-            context?: string | null;
+            context: string | null;
             /**
              * Created At
              * Format: date-time
@@ -1994,19 +1994,19 @@ export interface components {
              * Options
              * @default []
              */
-            options?: components["schemas"]["DecisionOption"][];
+            options: components["schemas"]["DecisionOption"][];
             /** Reasoning */
-            reasoning?: string | null;
+            reasoning: string | null;
             /** Recommendation */
-            recommendation?: string | null;
+            recommendation: string | null;
             /** Revisit At */
-            revisit_at?: string | null;
+            revisit_at: string | null;
             /**
              * Status
              * @default open
              * @enum {string}
              */
-            status?: "open" | "decided" | "dropped";
+            status: "open" | "decided" | "dropped";
             /** Title */
             title: string;
             /**
@@ -2135,12 +2135,12 @@ export interface components {
         /** Done */
         Done: {
             /** Activity Id */
-            activity_id?: string | null;
+            activity_id: string | null;
             /**
              * Ok
              * @default true
              */
-            ok?: boolean;
+            ok: boolean;
         };
         /** Draft */
         Draft: {
@@ -2157,7 +2157,7 @@ export interface components {
              * Contact
              * @default {}
              */
-            contact?: {
+            contact: {
                 [key: string]: string;
             };
             /**
@@ -2215,9 +2215,9 @@ export interface components {
              * All Day
              * @default false
              */
-            all_day?: boolean;
+            all_day: boolean;
             /** Area Id */
-            area_id?: string | null;
+            area_id: string | null;
             /**
              * Created At
              * Format: date-time
@@ -2233,21 +2233,21 @@ export interface components {
              * @default fixed
              * @enum {string}
              */
-            flexibility?: "fixed" | "flexible";
+            flexibility: "fixed" | "flexible";
             /**
              * Id
              * Format: uuid
              */
             id: string;
             /** Location */
-            location?: string | null;
+            location: string | null;
             /** Notes */
-            notes?: string | null;
+            notes: string | null;
             /**
              * Person Ids
              * @default []
              */
-            person_ids?: string[];
+            person_ids: string[];
             /**
              * Source
              * @enum {string}
@@ -2263,7 +2263,7 @@ export interface components {
              * @default confirmed
              * @enum {string}
              */
-            status?: "confirmed" | "tentative" | "cancelled";
+            status: "confirmed" | "tentative" | "cancelled";
             /** Title */
             title: string;
             /**
@@ -2365,7 +2365,7 @@ export interface components {
         /** Goal */
         Goal: {
             /** Area Id */
-            area_id?: string | null;
+            area_id: string | null;
             /**
              * Created At
              * Format: date-time
@@ -2376,7 +2376,7 @@ export interface components {
              * @default medium
              * @enum {string}
              */
-            horizon?: "short" | "medium" | "long";
+            horizon: "short" | "medium" | "long";
             /**
              * Id
              * Format: uuid
@@ -2388,15 +2388,15 @@ export interface components {
              * Progress
              * @default 0
              */
-            progress?: number;
+            progress: number;
             /**
              * Status
              * @default active
              * @enum {string}
              */
-            status?: "active" | "paused" | "achieved" | "dropped";
+            status: "active" | "paused" | "achieved" | "dropped";
             /** Target Date */
-            target_date?: string | null;
+            target_date: string | null;
             /** Title */
             title: string;
             /**
@@ -2405,7 +2405,7 @@ export interface components {
              */
             updated_at: string;
             /** Why */
-            why?: string | null;
+            why: string | null;
         };
         /** GoalIn */
         GoalIn: {
@@ -2477,9 +2477,9 @@ export interface components {
              * Active
              * @default true
              */
-            active?: boolean;
+            active: boolean;
             /** Area Id */
-            area_id?: string | null;
+            area_id: string | null;
             /**
              * Created At
              * Format: date-time
@@ -2497,24 +2497,24 @@ export interface components {
              *       7
              *     ]
              */
-            days?: number[];
+            days: number[];
             /**
              * Done Dates
              * @default []
              */
-            done_dates?: string[];
+            done_dates: string[];
             /**
              * Duration Minutes
              * @default 30
              */
-            duration_minutes?: number;
+            duration_minutes: number;
             /**
              * Id
              * Format: uuid
              */
             id: string;
             /** Preferred Time */
-            preferred_time?: string | null;
+            preferred_time: string | null;
             /** Title */
             title: string;
             /**
@@ -2673,11 +2673,11 @@ export interface components {
         /** Integration */
         Integration: {
             /** Label */
-            label?: string | null;
+            label: string | null;
             /** Last Error */
-            last_error?: string | null;
+            last_error: string | null;
             /** Last Synced At */
-            last_synced_at?: string | null;
+            last_synced_at: string | null;
             /**
              * Provider
              * @enum {string}
@@ -2750,11 +2750,11 @@ export interface components {
              */
             sensitivity: "normal" | "private";
             /** Source At */
-            source_at?: string | null;
+            source_at: string | null;
             /** Source Message Id */
             source_message_id: string | null;
             /** Source Text */
-            source_text?: string | null;
+            source_text: string | null;
             /**
              * Status
              * @enum {string}
@@ -2887,7 +2887,7 @@ export interface components {
         /** NextItem */
         NextItem: {
             /** Ends At */
-            ends_at?: string | null;
+            ends_at: string | null;
             /**
              * Id
              * Format: uuid
@@ -2906,7 +2906,7 @@ export interface components {
              */
             starts_at: string;
             /** Task Id */
-            task_id?: string | null;
+            task_id: string | null;
             /** Title */
             title: string;
         };
@@ -2949,49 +2949,49 @@ export interface components {
             /** Items */
             items: components["schemas"]["Activity"][];
             /** Next Cursor */
-            next_cursor?: string | null;
+            next_cursor: string | null;
         };
         /** Page[AgentRun] */
         Page_AgentRun_: {
             /** Items */
             items: components["schemas"]["AgentRun"][];
             /** Next Cursor */
-            next_cursor?: string | null;
+            next_cursor: string | null;
         };
         /** Page[Approval] */
         Page_Approval_: {
             /** Items */
             items: components["schemas"]["Approval"][];
             /** Next Cursor */
-            next_cursor?: string | null;
+            next_cursor: string | null;
         };
         /** Page[Conversation] */
         Page_Conversation_: {
             /** Items */
             items: components["schemas"]["Conversation"][];
             /** Next Cursor */
-            next_cursor?: string | null;
+            next_cursor: string | null;
         };
         /** Page[Message] */
         Page_Message_: {
             /** Items */
             items: components["schemas"]["Message"][];
             /** Next Cursor */
-            next_cursor?: string | null;
+            next_cursor: string | null;
         };
         /** Page[Notification] */
         Page_Notification_: {
             /** Items */
             items: components["schemas"]["Notification"][];
             /** Next Cursor */
-            next_cursor?: string | null;
+            next_cursor: string | null;
         };
         /** Page[Task] */
         Page_Task_: {
             /** Items */
             items: components["schemas"]["Task"][];
             /** Next Cursor */
-            next_cursor?: string | null;
+            next_cursor: string | null;
         };
         /** Person */
         Person: {
@@ -2999,16 +2999,16 @@ export interface components {
              * Aliases
              * @default []
              */
-            aliases?: string[];
+            aliases: string[];
             /** Archived At */
             archived_at: string | null;
             /** Area Id */
-            area_id?: string | null;
+            area_id: string | null;
             /**
              * Contact
              * @default {}
              */
-            contact?: {
+            contact: {
                 [key: string]: string;
             };
             /**
@@ -3017,20 +3017,20 @@ export interface components {
              */
             created_at: string;
             /** Desired Contact Days */
-            desired_contact_days?: number | null;
+            desired_contact_days: number | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
             /** Last Contact At */
-            last_contact_at?: string | null;
+            last_contact_at: string | null;
             /** Name */
             name: string;
             /** Notes */
-            notes?: string | null;
+            notes: string | null;
             /** Relation */
-            relation?: string | null;
+            relation: string | null;
             /**
              * Updated At
              * Format: date-time
@@ -3097,16 +3097,16 @@ export interface components {
         /** PlanChange */
         PlanChange: {
             /** Block Id */
-            block_id?: string | null;
+            block_id: string | null;
             /**
              * Ends At
              * Format: date-time
              */
             ends_at: string;
             /** From End */
-            from_end?: string | null;
+            from_end: string | null;
             /** From Start */
-            from_start?: string | null;
+            from_start: string | null;
             /**
              * Starts At
              * Format: date-time
@@ -3149,23 +3149,23 @@ export interface components {
              *       "send_reminders": "auto"
              *     }
              */
-            autonomy?: components["schemas"]["Autonomy"];
+            autonomy: components["schemas"]["Autonomy"];
             /**
              * Briefing Time
              * Format: time
              * @default 08:15:00
              */
-            briefing_time?: string;
+            briefing_time: string;
             /**
              * Display Name
              * @default
              */
-            display_name?: string;
+            display_name: string;
             /**
              * Email
              * @default
              */
-            email?: string;
+            email: string;
             /** Estimate Multiplier */
             estimate_multiplier: number;
             /**
@@ -3173,27 +3173,27 @@ export interface components {
              * Format: time
              * @default 21:30:00
              */
-            evening_review_time?: string;
+            evening_review_time: string;
             /**
              * Locale
              * @default en
              */
-            locale?: string;
+            locale: string;
             /**
              * Lock Screen Detail
              * @default true
              */
-            lock_screen_detail?: boolean;
+            lock_screen_detail: boolean;
             /**
              * Max Daily Nudges
              * @default 5
              */
-            max_daily_nudges?: number;
+            max_daily_nudges: number;
             /**
              * Notification Prefs
              * @default {}
              */
-            notification_prefs?: {
+            notification_prefs: {
                 [key: string]: boolean;
             };
             /** Onboarded At */
@@ -3201,49 +3201,49 @@ export interface components {
             /** Privacy Ack At */
             privacy_ack_at: string | null;
             /** Proactive Paused Until */
-            proactive_paused_until?: string | null;
+            proactive_paused_until: string | null;
             /**
              * Quiet End
              * Format: time
              * @default 08:00:00
              */
-            quiet_end?: string;
+            quiet_end: string;
             /**
              * Quiet Start
              * Format: time
              * @default 22:30:00
              */
-            quiet_start?: string;
+            quiet_start: string;
             /**
              * Sleep End
              * Format: time
              * @default 07:30:00
              */
-            sleep_end?: string;
+            sleep_end: string;
             /**
              * Sleep Start
              * Format: time
              * @default 00:00:00
              */
-            sleep_start?: string;
+            sleep_start: string;
             /**
              * Theme
              * @default dark
              * @enum {string}
              */
-            theme?: "dark" | "light" | "system";
+            theme: "dark" | "light" | "system";
             /**
              * Timezone
              * @default Asia/Dhaka
              */
-            timezone?: string;
+            timezone: string;
             /**
              * Tts Enabled
              * @default false
              */
-            tts_enabled?: boolean;
+            tts_enabled: boolean;
             /** Tts Voice */
-            tts_voice?: string | null;
+            tts_voice: string | null;
             /**
              * User Id
              * Format: uuid
@@ -3253,12 +3253,12 @@ export interface components {
              * Voice Lang
              * @default en-US
              */
-            voice_lang?: string;
+            voice_lang: string;
             /**
              * Voice Send Immediately
              * @default false
              */
-            voice_send_immediately?: boolean;
+            voice_send_immediately: boolean;
             /**
              * Weekend Days
              * @default [
@@ -3266,35 +3266,35 @@ export interface components {
              *       6
              *     ]
              */
-            weekend_days?: number[];
+            weekend_days: number[];
             /**
              * Weekly Review Dow
              * @default 6
              */
-            weekly_review_dow?: number;
+            weekly_review_dow: number;
             /**
              * Weekly Review Time
              * Format: time
              * @default 18:00:00
              */
-            weekly_review_time?: string;
+            weekly_review_time: string;
             /**
              * Work End
              * Format: time
              * @default 21:00:00
              */
-            work_end?: string;
+            work_end: string;
             /**
              * Work On Weekends
              * @default false
              */
-            work_on_weekends?: boolean;
+            work_on_weekends: boolean;
             /**
              * Work Start
              * Format: time
              * @default 09:00:00
              */
-            work_start?: string;
+            work_start: string;
         };
         /** ProfilePatch */
         ProfilePatch: {
@@ -3449,29 +3449,29 @@ export interface components {
         /** Project */
         Project: {
             /** Area Id */
-            area_id?: string | null;
+            area_id: string | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
             /** Goal Id */
-            goal_id?: string | null;
+            goal_id: string | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
             /** Notes */
-            notes?: string | null;
+            notes: string | null;
             /**
              * Status
              * @default active
              * @enum {string}
              */
-            status?: "active" | "paused" | "done" | "dropped";
+            status: "active" | "paused" | "done" | "dropped";
             /** Target Date */
-            target_date?: string | null;
+            target_date: string | null;
             /** Title */
             title: string;
             /**
@@ -3571,12 +3571,12 @@ export interface components {
              */
             action: "slot" | "suggest_drop" | "no_room";
             /** Approval Id */
-            approval_id?: string | null;
+            approval_id: string | null;
             /** Message */
             message: string;
             proposal: components["schemas"]["Proposal"] | null;
             /** Proposed Due At */
-            proposed_due_at?: string | null;
+            proposed_due_at: string | null;
         };
         /** Reminder */
         Reminder: {
@@ -3592,14 +3592,14 @@ export interface components {
             /** Route */
             route: string;
             /** Task Id */
-            task_id?: string | null;
+            task_id: string | null;
             /** Title */
             title: string;
             /**
              * Urgent
              * @default false
              */
-            urgent?: boolean;
+            urgent: boolean;
         };
         /** Reminders */
         Reminders: {
@@ -3638,7 +3638,7 @@ export interface components {
              * Limited
              * @default false
              */
-            limited?: boolean;
+            limited: boolean;
             /** Question */
             question: string;
             /** Sources */
@@ -3664,31 +3664,31 @@ export interface components {
         /** Responsibility */
         Responsibility: {
             /** Area Id */
-            area_id?: string | null;
+            area_id: string | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
             /** Ended On */
-            ended_on?: string | null;
+            ended_on: string | null;
             /**
              * Id
              * Format: uuid
              */
             id: string;
             /** Notes */
-            notes?: string | null;
+            notes: string | null;
             /** Role */
-            role?: string | null;
+            role: string | null;
             /** Started On */
-            started_on?: string | null;
+            started_on: string | null;
             /**
              * Status
              * @default active
              * @enum {string}
              */
-            status?: "active" | "paused" | "archived";
+            status: "active" | "paused" | "archived";
             /** Title */
             title: string;
             /**
@@ -3772,12 +3772,12 @@ export interface components {
              * Next Week Focus
              * @default []
              */
-            next_week_focus?: string[];
+            next_week_focus: string[];
             /**
              * Patterns
              * @default []
              */
-            patterns?: string[];
+            patterns: string[];
             /**
              * Period Start
              * Format: date
@@ -3787,9 +3787,9 @@ export interface components {
              * Questions
              * @default []
              */
-            questions?: string[];
+            questions: string[];
             /** Suggestion */
-            suggestion?: string | null;
+            suggestion: string | null;
         };
         /** SnoozeIn */
         SnoozeIn: {
@@ -3810,19 +3810,19 @@ export interface components {
             /** Actual Minutes */
             actual_minutes: number | null;
             /** Area Id */
-            area_id?: string | null;
+            area_id: string | null;
             /**
              * At Risk
              * @default false
              */
-            at_risk?: boolean;
+            at_risk: boolean;
             /** Completed At */
             completed_at: string | null;
             /**
              * Consequence Level
              * @default 1
              */
-            consequence_level?: number;
+            consequence_level: number;
             /**
              * Created At
              * Format: date-time
@@ -3834,23 +3834,23 @@ export interface components {
              * Depends On
              * @default []
              */
-            depends_on?: string[];
+            depends_on: string[];
             /** Due At */
-            due_at?: string | null;
+            due_at: string | null;
             /**
              * Due Kind
              * @enum {string}
              */
             due_kind: "hard" | "soft" | "none";
             /** Estimate Minutes */
-            estimate_minutes?: number | null;
+            estimate_minutes: number | null;
             /**
              * Estimate Source
              * @enum {string}
              */
             estimate_source: "user" | "ai" | "default";
             /** Goal Id */
-            goal_id?: string | null;
+            goal_id: string | null;
             /**
              * Id
              * Format: uuid
@@ -3860,17 +3860,17 @@ export interface components {
              * Importance
              * @default 3
              */
-            importance?: number;
+            importance: number;
             /** Miss Consequence */
-            miss_consequence?: string | null;
+            miss_consequence: string | null;
             /** Not Before */
-            not_before?: string | null;
+            not_before: string | null;
             /** Notes */
-            notes?: string | null;
+            notes: string | null;
             /** Postponed Count */
             postponed_count: number;
             /** Project Id */
-            project_id?: string | null;
+            project_id: string | null;
             /** Source Message Id */
             source_message_id: string | null;
             /**
@@ -3886,7 +3886,7 @@ export interface components {
              */
             updated_at: string;
             /** Why */
-            why?: string | null;
+            why: string | null;
         };
         /** TaskComplete */
         TaskComplete: {

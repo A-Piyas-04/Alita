@@ -141,6 +141,7 @@ def read_message(prompt: str) -> dict[str, Any]:
             core,
             flags=re.IGNORECASE,
         ).strip(" .,")
+        title = re.sub(r"\s+(?:by|before|on|at|for|until|in)$", "", title, flags=re.IGNORECASE)
         if EVENT.search(phrase) and clock:
             hour = int(clock.group(1)) % 12 if clock.group(3) else int(clock.group(1))
             if (clock.group(3) or "").lower() == "pm" or (not clock.group(3) and 0 < hour < 7):

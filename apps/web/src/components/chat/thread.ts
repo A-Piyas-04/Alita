@@ -1,0 +1,141 @@
+"use client";
+
+import { type AgentSlug, type ChatOut, type Message, keys, newId } from "@alita/api-client";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useCallback, useEffect, useState } from "react";
+import { threadOf } from "@/lib/ask";
+import { createStored, useOnline } from "@/lib/browser";
+import { calls, useMe } from "@/lib/data";
+import { type Waiting, deliver, outbox, put } from "@/lib/outbox";
+import { speaker } from "@/lib/voice";
+
+/** Which conversation each thread shows. `new:…` is one the server hasn't seen yet. */
+export const chosen = createStored<Record<string, string>>("alita-thread", {});
+const FRESH = "new:";
+
+type Page = { items: Message[]; next_cursor?: string | null };
+type Pages = InfiniteData<Page, string | undefined>;
+
+export function useThread(agent: AgentSlug | null) {
+  const client = useQueryClient();
+  const online = useOnline();
+  const me = useMe().data;
+  const thread = threadOf(agent);
+  const list = useQuery({
+    queryKey: [...keys.conversations, thread],
+    queryFn: () => calls.conversations(agent ?? undefined),
+  });
+  const mine = list.data?.items.filter((c) => c.agent === agent) ?? [];
+  const pick = chosen.useValue()[thread];
+  const conversation = pick?.startsWith(FRESH) ? null : (pick ?? mine[0]?.id ?? null);
+
+  const history = useInfiniteQuery({
+    queryKey: [...keys.messages, conversation],
+    queryFn: ({ pageParam }) => calls.messages(conversation!, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    enabled: Boolean(conversation),
+  });
+  const messages = [...(history.data?.pages ?? [])].reverse().flatMap((p) => p.items);
+  const known = new Set(messages.map((m) => m.client_message_id));
+  const waiting = outbox.useValue().filter((w) => w.thread === thread && !known.has(w.id));
+
+  const choose = useCallback(
+    (id: string | null) => chosen.write({ ...chosen.read(), [thread]: id ?? `${FRESH}${newId()}` }),
+    [thread],
+  );
+
+  /** Puts an answer straight into the open chat instead of waiting for a refetch. */
+  const land = useCallback(
+    (out: ChatOut) => {
+      const fresh = out.reply ? [out.user_message, out.reply] : [out.user_message];
+      const key = [...keys.messages, out.conversation_id];
+      client.setQueryData<Pages>(key, (old) => {
+        if (!old) return { pages: [{ items: fresh, next_cursor: null }], pageParams: [undefined] };
+        const ids = new Set(fresh.map((m) => m.id));
+        const [first, ...rest] = old.pages as [Page, ...Page[]];
+        const items = [...first.items.filter((m) => !ids.has(m.id)), ...fresh];
+        return { ...old, pages: [{ ...first, items }, ...rest] };
+      });
+      if (chosen.read()[thread] !== out.conversation_id)
+        chosen.write({ ...chosen.read(), [thread]: out.conversation_id });
+      void client.invalidateQueries({ queryKey: keys.conversations });
+      // Whatever she did shows up everywhere, even if the live connection is down.
+      if (out.reply?.cards.length)
+        void client.invalidateQueries({
+          predicate: (q) => !["messages", "conversations", "me"].includes(String(q.queryKey[0])),
+        });
+      void client.invalidateQueries({ queryKey: keys.usage });
+      if (me?.tts_enabled && out.reply) speaker.say(out.reply.content, me.voice_lang, me.tts_voice);
+    },
+    [client, me, thread],
+  );
+
+  const go = useCallback(
+    async (message: Waiting) => {
+      const out = await deliver(message);
+      if (out) land(out);
+    },
+    [land],
+  );
+  const send = useCallback(
+    (text: string, { voice = false, harder = false } = {}) => {
+      speaker.stop();
+      void go(put({ thread, conversation, text, voice, harder, agent }));
+    },
+    [go, thread, conversation, agent],
+  );
+  /** A message that broke on the server's side. The same id, so it can't be answered twice. */
+  const again = useCallback(
+    async (m: Message) => {
+      const out = await calls.send({
+        client_message_id: m.client_message_id!,
+        conversation_id: m.conversation_id,
+        text: m.content,
+        input_mode: m.input_mode === "voice" ? "voice" : "text",
+        agent,
+        think_harder: false,
+      });
+      land(out);
+    },
+    [agent, land],
+  );
+
+  // Back online, or back from a reload: deliver what's still here, in order.
+  const [started] = useState(() => new Date().toISOString());
+  useEffect(() => {
+    if (!online) return;
+    const flush = async () => {
+      for (const w of outbox.read()) {
+        const stuck = w.state === "sending" && w.at < started;
+        if (w.thread === thread && (w.state === "waiting" || stuck)) await go(w);
+      }
+    };
+    void flush();
+    const timer = setInterval(() => void flush(), 30_000);
+    return () => clearInterval(timer);
+  }, [online, go, thread, started]);
+
+  return {
+    thread,
+    conversation,
+    conversations: mine,
+    history,
+    messages,
+    waiting,
+    loading: list.isPending || (Boolean(conversation) && history.isPending),
+    trouble: conversation && history.isError && !history.data ? history : null,
+    thinking:
+      waiting.some((w) => w.state === "sending") || messages.at(-1)?.status === "processing",
+    send,
+    again,
+    go,
+    choose,
+  };
+}
+export type Thread = ReturnType<typeof useThread>;

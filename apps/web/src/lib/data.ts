@@ -1,13 +1,14 @@
 "use client";
 
-import { type Topic, createCalls, keys, messageOf } from "@alita/api-client";
+import { type Topic, createCalls, everything, keys, messageOf } from "@alita/api-client";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/components/toast";
 import { api } from "./api";
 
 export const calls = createCalls(api);
 
-export const useMe = () => useQuery({ queryKey: keys.me, queryFn: calls.me, staleTime: 300_000 });
+export const useMe = (enabled = true) =>
+  useQuery({ queryKey: keys.me, queryFn: calls.me, staleTime: 300_000, enabled });
 
 /** The profile's zone, so a trip abroad doesn't move the calendar until the user says so. */
 export const useTz = () =>
@@ -47,3 +48,24 @@ export function useAction<A = void, R = unknown>(
     onError: (error) => toast({ text: messageOf(error), bad: true }),
   });
 }
+
+// ---------------------------------------------------------------- what several screens read
+export const useLife = () => useQuery({ queryKey: keys.life, queryFn: calls.life });
+
+export const useOpenTasks = () =>
+  useQuery({
+    queryKey: [...keys.tasks, "open"],
+    queryFn: () =>
+      everything((cursor) => calls.tasks({ status: ["todo", "in_progress"], cursor, limit: 100 })),
+  });
+
+export const usePromises = () =>
+  useQuery({ queryKey: keys.commitments, queryFn: calls.commitments });
+
+export const useApprovals = () =>
+  useQuery({ queryKey: [...keys.approvals, "pending"], queryFn: () => calls.approvals("pending") });
+
+export const useDrafts = () => useQuery({ queryKey: keys.drafts, queryFn: calls.drafts });
+
+export const PLAN = ["tasks", "planner", "today", "commitments"] as const;
+export const TRUST = ["approvals", "drafts", "today"] as const;

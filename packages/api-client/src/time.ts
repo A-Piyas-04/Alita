@@ -80,7 +80,8 @@ export function fromLocal(day: string, clock: string, tz: string): string {
 
 export function clock(value: string | Date, tz: string): string {
   const { hour, minute } = localParts(value, tz);
-  return `${hour % 12 || 12}:${two(minute)} ${hour < 12 ? "AM" : "PM"}`;
+  const minutes = minute ? `:${two(minute)}` : "";
+  return `${hour % 12 || 12}${minutes} ${hour < 12 ? "AM" : "PM"}`;
 }
 
 /** 'HH:MM' for form fields. */
@@ -109,11 +110,15 @@ export function relativeDay(value: string | Date, tz: string, now = new Date()):
   return `${dayNumber(key)} ${monthName(key)}`;
 }
 
-/** 'Tomorrow, 6:00 PM', or only the day for an end-of-day deadline. */
+/** The same day in the middle of a sentence: "tomorrow", but still "Thursday". */
+export const midSentence = (text: string) =>
+  text.replace(/^(Today|Tomorrow|Yesterday)/, (word) => word.toLowerCase());
+
+/** 'Tomorrow at 6 PM', or only the day for an end-of-day deadline. */
 export function when(value: string | Date, tz: string, now = new Date()): string {
   const { hour, minute } = localParts(value, tz);
   const day = relativeDay(value, tz, now);
-  return hour === 23 && minute === 59 ? day : `${day}, ${clock(value, tz)}`;
+  return hour === 23 && minute === 59 ? day : `${day} at ${clock(value, tz)}`;
 }
 
 export function duration(minutes: number): string {

@@ -70,5 +70,6 @@ export function createStored<T>(key: string, empty: T) {
       window.removeEventListener("storage", tell);
     };
   };
-  return { read, write, use: () => useSyncExternalStore(subscribe, read, () => empty) };
+  // Named like a hook, so React's compiler treats it as one.
+  return { read, write, useValue: () => useSyncExternalStore(subscribe, read, () => empty) };
 }

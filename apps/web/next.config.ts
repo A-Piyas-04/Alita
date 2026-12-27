@@ -12,6 +12,8 @@ if (process.env.VERCEL) {
 }
 
 const nextConfig: NextConfig = {
+  // The browser tests build against their own API without touching the normal build.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   reactCompiler: true,
   poweredByHeader: false,
   transpilePackages: ["@alita/api-client", "@alita/tokens"],
