@@ -39,6 +39,12 @@ def create_memory(body: m.MemoryIn, user: CurrentUser) -> m.Memory:
         return m.Memory(**memories.create(tx, body.model_dump())[0])
 
 
+@router.get("/memories/{memory_id}")
+def get_memory(memory_id: UUID, user: CurrentUser) -> m.Memory:
+    with user_tx(user.id) as tx:
+        return m.Memory(**memories.one(tx, memory_id))
+
+
 @router.patch("/memories/{memory_id}")
 def update_memory(memory_id: UUID, body: m.MemoryPatch, user: CurrentUser) -> m.Memory:
     values = body.model_dump(exclude_unset=True)

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Literal
 from uuid import UUID, uuid4
 
 from .. import models as m
@@ -54,8 +55,59 @@ def next_try(now: datetime) -> datetime:
     return ledger.resets_at(now) + timedelta(minutes=2)
 
 
-def message_model(row: Row) -> m.Message:
-    return m.Message(**row)
+CardState = Literal["undone", "approved", "rejected", "expired"]
+SETTLED: dict[str, CardState] = {
+    "executed": "approved",
+    "approved": "approved",
+    "rejected": "rejected",
+}
+
+
+def message_models(tx: Tx, rows: Sequence[Row]) -> list[m.Message]:
+    """Messages with cards that say what is true now, not when they were written."""
+    out = [m.Message(**r) for r in rows]
+    cards = [c for message in out for c in message.cards]
+    undoable = [c.undo_activity_id for c in cards if c.undo_activity_id]
+    asked = [c.entity_id for c in cards if c.entity_id and _asks(c)]
+    undone = (
+        tx.all(
+            """select id from activity_log
+               where user_id = %(uid)s and id = any(%(ids)s) and undone_at is not null""",
+            {"ids": undoable},
+        )
+        if undoable
+        else []
+    )
+    settled = (
+        tx.all(
+            """select id, status, expires_at from approvals
+               where user_id = %(uid)s and id = any(%(ids)s)""",
+            {"ids": asked},
+        )
+        if asked
+        else []
+    )
+    gone = {r["id"] for r in undone}
+    now = clock.now()
+    state: dict[UUID, CardState] = {
+        r["id"]: SETTLED.get(r["status"], "expired")
+        for r in settled
+        if r["status"] != "pending" or r["expires_at"] <= now
+    }
+    for c in cards:
+        if c.undo_activity_id in gone:
+            c.state, c.undo_activity_id, c.actions = "undone", None, []
+        elif c.entity_id in state and _asks(c):
+            c.state, c.actions = state[c.entity_id], []
+    return out
+
+
+def _asks(card: m.Card) -> bool:
+    return any(a.kind == "review" for a in card.actions)
+
+
+def message_model(tx: Tx, row: Row) -> m.Message:
+    return message_models(tx, [row])[0]
 
 
 def _conversation(tx: Tx, body: m.ChatIn) -> UUID:
@@ -99,17 +151,18 @@ def _repeat(tx: Tx, user_id: UUID, client_id: UUID) -> m.ChatOut | None:
            and status = 'complete' order by created_at desc limit 1""",
         {"id": row["id"]},
     )
-    if reply is None and row["status"] == "processing":
+    if reply is None and row["status"] in ("processing", "failed"):
         age = tx.value("select now() - %(at)s::timestamptz", {"at": row["created_at"]})
-        if age > STUCK:
-            tx.run("update messages set status = 'queued' where id = %(id)s", {"id": row["id"]})
+        if row["status"] == "failed" or age > STUCK:
+            _mark(tx, row["id"], "queued")
+            row["status"] = "queued"
             queue.enqueue(
                 tx, "chat.retry", clock.now(), {"message_id": str(row["id"])}, f"chat:{row['id']}"
             )
     return m.ChatOut(
         conversation_id=row["conversation_id"],
-        user_message=message_model(row),
-        reply=message_model(reply) if reply else None,
+        user_message=message_model(tx, row),
+        reply=message_model(tx, reply) if reply else None,
         ai=ai_status(world.profile(tx)["timezone"]),
     )
 
@@ -169,8 +222,8 @@ def _out(tx: Tx, user_row: Row, reply: Row) -> m.ChatOut:
     assert fresh is not None
     return m.ChatOut(
         conversation_id=user_row["conversation_id"],
-        user_message=message_model(fresh),
-        reply=message_model(reply),
+        user_message=message_model(tx, fresh),
+        reply=message_model(tx, reply),
         ai=ai_status(world.profile(tx)["timezone"]),
     )
 

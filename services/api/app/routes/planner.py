@@ -146,6 +146,12 @@ def create_event(
         return m.Event(**row)
 
 
+@router.get("/events/{event_id}")
+def get_event(event_id: UUID, user: CurrentUser) -> m.Event:
+    with user_tx(user.id) as tx:
+        return m.Event(**entities.get(tx, "event", event_id))
+
+
 @router.patch("/events/{event_id}")
 def update_event(event_id: UUID, body: m.EventPatch, user: CurrentUser) -> m.Event:
     with user_tx(user.id) as tx:

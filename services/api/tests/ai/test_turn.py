@@ -65,6 +65,29 @@ def test_cards_can_be_undone(a: Person, fake: FakeProvider) -> None:
     assert a.get("/tasks")["items"] == []
 
 
+def test_a_card_says_what_became_of_it(a: Person, fake: FakeProvider) -> None:
+    rafi = a.post("/people", {"name": "Rafi"})["id"]
+    a.post("/commitments", {"title": "Client feature", "person_id": rafi})
+    fake.script(
+        turn(
+            tasks_create=[task("N1", "Report")],
+            drafts=[{"recipient": "Rafi", "body": "Hi Rafi, a day more?", "why": "It is late"}],
+        )
+    )
+    out = a.say("add the report, and write to Rafi")
+    made = next(c for c in out["reply"]["cards"] if c["type"] == "task_created")
+    asked = next(c for c in out["reply"]["cards"] if c["actions"][0]["kind"] == "review")
+    assert made["state"] is None and asked["state"] is None
+    a.post(f"/activity/{made['undo_activity_id']}/undo")
+    a.post(f"/approvals/{asked['entity_id']}/reject")
+    page = a.get(f"/conversations/{out['conversation_id']}/messages")
+    cards = {c["title"]: c for c in page["items"][-1]["cards"]}
+    assert cards[made["title"]]["state"] == "undone"
+    assert cards[made["title"]]["undo_activity_id"] is None
+    assert cards[asked["title"]]["state"] == "rejected"
+    assert cards[asked["title"]]["actions"] == []
+
+
 def test_the_same_message_twice_is_one_turn(a: Person, fake: FakeProvider) -> None:
     fake.script(turn(tasks_create=[task("N1", "Buy milk")]))
     body = {"text": "buy milk", "client_message_id": str(uuid4())}
@@ -212,8 +235,11 @@ def test_a_broken_turn_leaves_nothing_half_done(
 
     monkeypatch.setattr(apply_turn, "_memories", explode)
     fake.script(turn(tasks_create=[task("N1", "Buy milk")]))
-    a.post("/chat", {"text": "buy milk", "client_message_id": str(uuid4())}, expect=500)
+    body = {"text": "buy milk", "client_message_id": str(uuid4())}
+    a.post("/chat", body, expect=500)
     assert a.get("/tasks")["items"] == []
+    # Sending it again puts it in line for an answer.
+    assert a.post("/chat", body)["user_message"]["status"] == "queued"
 
 
 def test_the_ledger_keeps_a_share_for_the_user(clean: None) -> None:

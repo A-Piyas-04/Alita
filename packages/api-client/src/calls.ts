@@ -114,6 +114,8 @@ export function createCalls(api: Api) {
     replan: (scope: Scope) => unwrap(api.POST("/v1/planner/replan", { body: { scope } })),
     applyPlan: (proposal_id: string) =>
       unwrap(api.POST("/v1/planner/apply", { body: { proposal_id } })),
+    event: (event_id: string) =>
+      unwrap(api.GET("/v1/events/{event_id}", { params: { path: { event_id } } })),
     createEvent: (body: S["EventIn"]) =>
       unwrap(api.POST("/v1/events", { params: { header: once() }, body })),
     updateEvent: (event_id: string, body: S["EventPatch"]) =>
@@ -174,6 +176,8 @@ export function createCalls(api: Api) {
     // ---- memory and research
     memories: (q?: string, kind?: Memory["kind"]) =>
       unwrap(api.GET("/v1/memories", { params: { query: { q: q || undefined, kind } } })),
+    memory: (memory_id: string) =>
+      unwrap(api.GET("/v1/memories/{memory_id}", { params: { path: { memory_id } } })),
     createMemory: (body: S["MemoryIn"]) => unwrap(api.POST("/v1/memories", { body })),
     updateMemory: (memory_id: string, body: S["MemoryPatch"]) =>
       unwrap(api.PATCH("/v1/memories/{memory_id}", { params: { path: { memory_id } }, body })),

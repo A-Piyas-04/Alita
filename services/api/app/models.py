@@ -609,6 +609,8 @@ class Card(Out):
     actions: list[CardAction] = []
     lines: list[CardLine] = []
     undo_activity_id: UUID | None = None
+    # What became of it since: worked out when it is read, never stored.
+    state: Literal["undone", "approved", "rejected", "expired"] | None = None
 
 
 class Message(Out):

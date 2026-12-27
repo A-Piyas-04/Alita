@@ -21,7 +21,7 @@ Database: `user_tx` runs `set local role authenticated` and `set_config('request
 | `GET/POST /tasks` · `GET/PATCH/DELETE /tasks/{id}` | Filters: status, area, project, due range. Includes `why` |
 | `POST /tasks/{id}/complete` · `/postpone` · `/recover` | Recover finds the next realistic place after a missed deadline |
 | `PUT /tasks/{id}/dependencies` | Rejects cycles |
-| `GET/POST /events` · `PATCH/DELETE /events/{id}` | |
+| `GET/POST /events` · `GET/PATCH/DELETE /events/{id}` | |
 | `GET /planner?from=&to=` | Events, blocks, due markers, capacity per day |
 | `POST /planner/replan` | `{scope}` -> proposal, writes nothing |
 | `POST /planner/apply` | `{proposal_id}`: re-checked, then applied |
@@ -33,7 +33,7 @@ Database: `user_tx` runs `set local role authenticated` and `set_config('request
 | `CRUD /areas /responsibilities /goals /projects /people /habits` | Archive rather than delete by default |
 | `POST /habits/{id}/log` | |
 | `GET/POST /decisions` · `PATCH /decisions/{id}` | |
-| `GET /memories?q=&kind=` · `POST` · `PATCH/DELETE /memories/{id}` | `q` uses vector and text search. Delete is permanent |
+| `GET /memories?q=&kind=` · `POST` · `GET/PATCH/DELETE /memories/{id}` | `q` uses vector and text search. Delete is permanent |
 | `GET /agents` · `PATCH /agents/{slug}` · `GET /agents/{slug}/runs` | |
 | `GET /approvals?status=` · `GET /approvals/{id}` · `POST /approvals/{id}/approve` · `/reject` | Approve accepts an edited payload |
 | `GET /drafts` · `PATCH /drafts/{id}` · `POST /drafts/{id}/sent` | |

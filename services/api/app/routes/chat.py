@@ -76,7 +76,7 @@ def messages(
                 "id": point[1] if point else None,
             },
         )
-    items = [chat.message_model(r) for r in reversed(rows)]
+        items = chat.message_models(tx, rows[::-1])
     return m.Page(items=items, next_cursor=next_cursor(rows, limit))
 
 

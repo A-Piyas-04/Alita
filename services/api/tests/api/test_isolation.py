@@ -42,6 +42,9 @@ def test_a_stranger_finds_nothing(
     assert mine in [x["id"] for x in _list(a, path)]
     assert mine not in [x["id"] for x in _list(b, path)]
     b.patch(f"{path}/{mine}", patch, expect=404)
+    if path in ("/tasks", "/events", "/memories"):
+        assert a.get(f"{path}/{mine}")["id"] == mine
+        b.get(f"{path}/{mine}", expect=404)
     if path not in ("/commitments", "/decisions"):
         b.delete(f"{path}/{mine}", expect=404)
     assert mine in [x["id"] for x in _list(a, path)]
