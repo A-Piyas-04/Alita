@@ -1,0 +1,24 @@
+{
+  "tasks_create": [],
+  "tasks_update": [],
+  "events_create": [],
+  "events_update": [],
+  "commitments_create": [],
+  "commitments_update": [],
+  "memories": [],
+  "profile_changes": [],
+  "drafts": [],
+  "replan": "today",
+  "agents": [
+    {
+      "agent": "planning",
+      "did": "evaluated workload and identified critical items for today"
+    },
+    {
+      "agent": "monitoring",
+      "did": "highlighted overloaded schedule and unyielding deadlines"
+    }
+  ],
+  "question": null,
+  "reply": "Your lab report first, because it is due tonight. Then the slides. The side project can wait."
+}

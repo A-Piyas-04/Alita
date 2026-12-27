@@ -1,0 +1,45 @@
+{
+  "tasks_create": [],
+  "tasks_update": [],
+  "events_create": [],
+  "events_update": [],
+  "commitments_create": [],
+  "commitments_update": [],
+  "memories": [
+    {
+      "kind": "goal",
+      "content": "Sam graduated on 2027-01-10.",
+      "importance": 5,
+      "confidence": 1.0
+    },
+    {
+      "kind": "fact",
+      "content": "Sam is starting full time at BrightSoft on 2027-02-01.",
+      "importance": 5,
+      "confidence": 1.0
+    }
+  ],
+  "profile_changes": [
+    {
+      "kind": "goal",
+      "change": "add",
+      "title": "Start full time at BrightSoft",
+      "target_date": "2027-02-01",
+      "evidence": "Starting full time at BrightSoft on the first of February."
+    }
+  ],
+  "drafts": [],
+  "replan": "none",
+  "agents": [
+    {
+      "agent": "memory",
+      "did": "Saved graduation and BrightSoft job start details."
+    },
+    {
+      "agent": "goal",
+      "did": "Noted career transition to BrightSoft."
+    }
+  ],
+  "question": null,
+  "reply": "Congratulations on graduating. I've noted your start at BrightSoft on February 1st."
+}

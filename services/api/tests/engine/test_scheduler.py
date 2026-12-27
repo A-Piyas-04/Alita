@@ -1,0 +1,309 @@
+import time as clock
+from dataclasses import replace
+from datetime import time, timedelta
+
+import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+
+from app.engine.availability import habit_busy, total, waking
+from app.engine.dates import to_local, user_day
+from app.engine.scheduler import _chunk, apply, plan, scope_days
+from app.engine.types import Commitment, Habit, Interval
+
+from .helpers import NOW, PREFS, block, event, local, task, with_prefs, world
+
+
+def test_places_work_before_its_deadline_around_events():
+    w = world(
+        tasks=[task("a", local(11, 14), est=120)],
+        events=[event("e", local(11, 10), local(11, 12))],
+    )
+    p = plan(w, NOW, "today")
+    assert [(x.starts_at, x.ends_at) for x in p.add] == [
+        (local(11, 9), local(11, 9, 50)),
+        (local(11, 12, 10), local(11, 13, 20)),
+    ] or total([x.interval for x in p.add]) == 120
+    assert all(x.ends_at <= local(11, 14) for x in p.add)
+    assert not p.unplaced
+
+
+def test_long_work_is_split_and_capped_per_day():
+    p = plan(world(tasks=[task("a", est=600)]), NOW, "week")
+    assert all(25 <= x.interval.minutes <= 120 for x in p.add)
+    first_day = [x for x in p.add if x.starts_at < local(12, 0)]
+    assert total([x.interval for x in first_day]) == 240
+    for a, b in zip(p.add, p.add[1:], strict=False):
+        assert b.starts_at - a.ends_at >= timedelta(minutes=10)
+
+
+def test_dependencies_come_first():
+    w = world(tasks=[task("a", local(12, 12), depends_on=("b",)), task("b", est=90)])
+    p = plan(w, NOW, "week")
+    ends = max(x.ends_at for x in p.add if x.task_id == "b")
+    assert min(x.starts_at for x in p.add if x.task_id == "a") >= ends
+
+
+def test_blocked_by_something_that_does_not_fit():
+    w = world(
+        tasks=[task("a", local(11, 20), depends_on=("b",)), task("b", local(11, 11), est=400)]
+    )
+    p = plan(w, NOW, "today")
+    stuck = {u.task_id: u for u in p.unplaced}
+    assert "has to be finished first" in stuck["a"].reason
+    assert stuck["b"].needed == 400 and stuck["b"].available < 400
+
+
+def test_a_block_that_works_stays_put():
+    b = block("b1", "a", local(12, 15), local(12, 16))
+    p = plan(world(tasks=[task("a", local(13, 12))], blocks=[b]), NOW, "week")
+    assert p.keep == ("b1",) and not p.changes
+
+
+def test_a_new_event_moves_only_what_it_hits():
+    blocks = [
+        block("b1", "a", local(12, 15), local(12, 16)),
+        block("b2", "b", local(12, 11), local(12, 12)),
+    ]
+    w = world(
+        tasks=[task("a"), task("b")],
+        blocks=blocks,
+        events=[event("e", local(12, 14), local(12, 17))],
+    )
+    p = plan(w, NOW, "week")
+    assert [m.block_id for m in p.move] == ["b1"] and "b2" in p.keep
+    assert p.reasons and "Task a" in p.reasons[0]
+
+
+def test_locked_and_imminent_blocks_never_move():
+    blocks = [
+        block("soon", "a", local(11, 9, 30), local(11, 10, 30)),
+        block("lock", "b", local(11, 12), local(11, 13), locked=True),
+    ]
+    events = [event("e", local(11, 9, 30), local(11, 13))]
+    p = plan(world(tasks=[task("a"), task("b")], blocks=blocks, events=events), NOW, "today")
+    assert set(p.keep) == {"soon", "lock"} and not p.changes
+    assert len(p.conflicts) == 1  # the event sits on the locked block
+
+
+def test_blocks_of_finished_tasks_are_removed():
+    done = task("a", status="done")
+    b = block("b1", "a", local(12, 15), local(12, 16))
+    p = plan(world(tasks=[done], blocks=[b]), NOW, "week")
+    assert [r.id for r in p.remove] == ["b1"]
+
+
+def test_hard_deadline_pushes_flexible_work_aside():
+    filler = [task(f"f{i}", est=120) for i in range(4)]
+    blocks = [
+        block(f"b{i}", f"f{i}", local(11, 11 + 2 * i), local(11, 13 + 2 * i)) for i in range(4)
+    ]
+    urgent = task("u", local(11, 20), est=180, consequence_level=3, importance=5)
+    w = world(tasks=[*filler, urgent], blocks=blocks)
+    p = plan(w, NOW, "week")
+    assert total([x.interval for x in p.add if x.task_id == "u"]) == 180
+    assert p.move and all(m.task_id.startswith("f") for m in p.move)
+    assert not p.unplaced
+
+
+def test_promised_work_is_not_pushed_aside():
+    c = Commitment("c", "x", promised_due_at=local(12, 18), task_id="f", who="Rafi")
+    w = world(
+        tasks=[task("f", est=120), task("u", local(11, 13), est=200, consequence_level=3)],
+        blocks=[block("b", "f", local(11, 10, 30), local(11, 12, 30))],
+        commitments=[c],
+    )
+    p = plan(w, NOW, "week")
+    assert "b" in p.keep
+    u = p.unplaced[0]
+    assert u.task_id == "u"
+    assert {o["kind"] for o in u.options} >= {"shorten", "move_other"}
+
+
+def test_options_match_the_situation():
+    c = Commitment("c", "x", promised_due_at=local(11, 10), task_id="p", who="Rafi")
+    w = world(
+        tasks=[task("p", local(11, 10), est=300), task("d", local(11, 9, 10), est=300)],
+        commitments=[c],
+    )
+    options = {u.task_id: [o["label"] for o in u.options] for u in plan(w, NOW, "today").unplaced}
+    assert "Ask Rafi for a new date" in options["p"] and "Drop it" not in options["p"]
+    assert "Drop it" in options["d"]
+
+
+def test_soft_deadline_may_slip_but_stays_planned():
+    events = [event("e", local(11, 9), local(11, 18))]
+    w = world(tasks=[task("a", local(11, 18), due_kind="soft")], events=events)
+    p = plan(w, NOW, "week")
+    assert p.add[0].starts_at >= local(11, 18) and not p.unplaced
+
+
+def test_overdue_work_is_planned_soon():
+    p = plan(world(tasks=[task("a", local(10, 18)), task("b")]), NOW, "week")
+    assert p.add[0].task_id == "a" and p.add[0].starts_at == NOW
+
+
+def test_not_before_is_respected():
+    p = plan(world(tasks=[task("a", not_before=local(13, 15))]), NOW, "week")
+    assert p.add[0].starts_at == local(13, 15)
+
+
+def test_personal_things_may_use_the_weekend():
+    friday = local(15, 9)
+    w = world(tasks=[task("call", personal=True), task("work")])
+    p = plan(w, friday, "today")
+    assert [x.task_id for x in p.add] == ["call"] and p.add[0].kind == "personal"
+
+
+def test_preferred_time_only_when_nothing_is_at_stake():
+    night = with_prefs(preferred_part="evening")
+    p = plan(world(prefs=night, tasks=[task("a")]), NOW, "week")
+    assert to_local(p.add[0].starts_at, "Asia/Dhaka").hour == 17
+    p = plan(world(prefs=night, tasks=[task("a", local(11, 10), est=60)]), NOW, "week")
+    assert p.add[0].starts_at == NOW
+
+
+def test_quiet_when_there_is_no_room_today_for_something_without_a_date():
+    w = world(tasks=[task("a")], events=[event("e", local(11, 9), local(11, 21))])
+    assert plan(w, NOW, "today").unplaced == ()
+
+
+@pytest.mark.parametrize(
+    ("left", "room", "size"),
+    [
+        (60, 60, 60),
+        (130, 300, 105),
+        (40, 30, 0),
+        (300, 100, 100),
+        (10, 60, 10),
+        (60, 20, 0),
+        (125, 122, 100),
+    ],
+)
+def test_chunks_leave_no_crumbs(left, room, size):
+    assert _chunk(left, room) == size
+
+
+def test_scope_days():
+    assert [len(scope_days(s, NOW, world())) for s in ("today", "tomorrow", "week")] == [1, 2, 7]
+
+
+# ---------------------------------------------------------------- properties
+minutes = st.integers(0, 6 * 24 * 12).map(lambda i: NOW + timedelta(minutes=5 * i))
+lengths = st.integers(1, 48).map(lambda i: timedelta(minutes=5 * i))
+
+
+@st.composite
+def worlds(draw):
+    n = draw(st.integers(0, 9))
+    tasks = []
+    for i in range(n):
+        due = draw(st.none() | minutes)
+        deps = draw(st.sets(st.integers(0, i - 1), max_size=2)) if i else set()
+        tasks.append(
+            task(
+                f"t{i}",
+                due,
+                est=draw(st.none() | st.integers(1, 100).map(lambda x: x * 5)),
+                due_kind=draw(st.sampled_from(["hard", "soft"])) if due else "none",
+                importance=draw(st.integers(1, 5)),
+                consequence_level=draw(st.integers(0, 3)),
+                personal=draw(st.booleans()),
+                not_before=draw(st.none() | minutes),
+                depends_on=tuple(f"t{d}" for d in deps),
+                done_minutes=draw(st.sampled_from([0, 0, 30])),
+            )
+        )
+    events = []
+    for i in range(draw(st.integers(0, 6))):
+        start = draw(minutes)
+        events.append(event(f"e{i}", start, start + draw(lengths), has_company=draw(st.booleans())))
+    blocks = []
+    for i in range(draw(st.integers(0, 6)) if n else 0):
+        start = draw(minutes)
+        blocks.append(
+            block(
+                f"b{i}",
+                f"t{draw(st.integers(0, n - 1))}",
+                start,
+                start + draw(lengths),
+                locked=draw(st.sampled_from([False, False, True])),
+            )
+        )
+    commitments = [
+        Commitment(f"c{i}", "x", promised_due_at=draw(minutes), task_id=f"t{i}")
+        for i in range(n)
+        if draw(st.integers(0, 3)) == 0
+    ]
+    habits = [Habit("h", "Gym", frozenset({1, 3, 5}), time(18), 45)]
+    prefs = replace(
+        PREFS,
+        work_on_weekends=draw(st.booleans()),
+        estimate_multiplier=draw(st.sampled_from([1.0, 1.3, 2.0])),
+        preferred_part=draw(st.sampled_from([None, "morning", "evening"])),
+    )
+    return world(
+        prefs=prefs,
+        tasks=tasks,
+        events=events,
+        blocks=blocks,
+        commitments=commitments,
+        habits=habits,
+    )
+
+
+@settings(
+    max_examples=1000, deadline=None, suppress_health_check=[HealthCheck.too_slow], derandomize=True
+)
+@given(worlds(), st.sampled_from(["today", "tomorrow", "week"]))
+def test_scheduler_guarantees(w, scope):
+    p = plan(w, NOW, scope)
+    assert p == plan(w, NOW, scope), "same input, same output"
+
+    fresh = [x.interval for x in p.add] + [Interval(m.to_start, m.to_end) for m in p.move]
+    kept = [b.interval for b in w.blocks if b.id in p.keep]
+    for i, a in enumerate(fresh):
+        for b in fresh[i + 1 :] + kept:
+            assert not a.overlaps(b), "no overlaps"
+
+    tasks = {t.id: t for t in w.tasks}
+    placed = [(x.task_id, x.interval) for x in p.add]
+    placed += [(m.task_id, Interval(m.to_start, m.to_end)) for m in p.move]
+    for tid, iv in placed:
+        t = tasks[tid]
+        day = user_day(iv.start, w.prefs)
+        assert waking(day, w.prefs).contains(iv), "never in sleep"
+        for e in w.events:
+            assert not iv.overlaps(e.interval), "never on an event"
+        for h in habit_busy(w.habits, day, w.prefs):
+            assert not iv.overlaps(h), "never on protected habits"
+        if t.due_kind == "hard" and t.due_at and t.due_at > NOW:
+            assert iv.end <= t.due_at, "never after a hard deadline"
+        if t.not_before:
+            assert iv.start >= t.not_before
+        after = apply(w, p)
+        for dep in t.depends_on:
+            for b in after.blocks:
+                if b.task_id == dep and tasks[dep].is_open and b.ends_at > NOW:
+                    assert iv.start >= b.ends_at, "never before what it depends on"
+
+    again = plan(apply(w, p), NOW, scope)
+    assert not again.changes, "planning twice changes nothing"
+
+
+def test_sixty_tasks_plan_quickly():
+    tasks = [
+        task(
+            f"t{i:02}",
+            local(12 + i % 6, 18) if i % 2 else None,
+            est=30 + 15 * (i % 8),
+            importance=1 + i % 5,
+        )
+        for i in range(60)
+    ]
+    events = [event(f"e{d}", local(d, 13), local(d, 14), has_company=True) for d in range(11, 18)]
+    w = world(tasks=tasks, events=events)
+    plan(w, NOW, "week")
+    started = clock.perf_counter()
+    plan(w, NOW, "week")
+    assert clock.perf_counter() - started < 0.3

@@ -1,0 +1,392 @@
+"""What the model gets to see. Built by code, capped in size, and never private."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from typing import Any
+
+from ..db import Row, Tx
+from ..engine import signals
+from ..engine.availability import Capacity, day_capacity
+from ..engine.dates import END_OF_DAY, at, minutes_text, to_local, user_day
+from ..engine.effort import estimate, remaining
+from ..engine.priority import Priority, rank
+from ..engine.recovery import Recovery, recover
+from ..engine.types import Task, World
+from ..services import approvals, memories, world
+
+MAX_CHARS = 24_000
+HISTORY = 12
+WEEKDAY = "%a %d %b"
+
+
+@dataclass
+class Handles:
+    """Short names for rows. The model can only touch what was given a name here."""
+
+    rows: dict[str, tuple[str, str]] = field(default_factory=dict)
+    _names: dict[tuple[str, str], str] = field(default_factory=dict)
+    _next: dict[str, int] = field(default_factory=dict)
+
+    def give(self, prefix: str, kind: str, row_id: Any) -> str:
+        key = (kind, str(row_id))
+        if key not in self._names:
+            self._next[prefix] = self._next.get(prefix, 0) + 1
+            name = f"{prefix}{self._next[prefix]}"
+            self._names[key] = name
+            self.rows[name] = key
+        return self._names[key]
+
+    def name_of(self, kind: str, row_id: Any) -> str | None:
+        return self._names.get((kind, str(row_id)))
+
+    def find(self, handle: str | None, *kinds: str) -> str | None:
+        kind, row_id = self.rows.get((handle or "").strip().strip("[]()"), ("", ""))
+        return row_id if kind in kinds else None
+
+
+@dataclass
+class Context:
+    text: str
+    handles: Handles
+    world: World
+    ranks: dict[str, Priority]
+    recoveries: dict[str, Recovery]
+
+
+def _one_line(text: object, limit: int = 200) -> str:
+    flat = " ".join(str(text or "").split())
+    return flat if len(flat) <= limit else flat[: limit - 1] + "…"
+
+
+def _local(moment: datetime, tz: str) -> str:
+    return to_local(moment, tz).strftime(f"{WEEKDAY} %H:%M")
+
+
+class _Builder:
+    def __init__(self, tx: Tx, now: datetime) -> None:
+        self.tx, self.now = tx, now
+        self.world = world.load(tx, now)
+        self.prefs = self.world.prefs
+        self.capacity = Capacity(self.world, now)
+        self.ranks = rank(self.world, now, self.capacity)
+        self.handles = Handles()
+        self.sections: list[tuple[str, list[str]]] = []
+        self.recoveries: dict[str, Recovery] = {}
+
+    def header(self) -> str:
+        p, tz = self.prefs, self.prefs.tz
+        local = to_local(self.now, tz)
+        today = user_day(self.now, p)
+        table = ", ".join(
+            f"{(d := today + timedelta(days=i)).strftime(WEEKDAY)} = {d.isoformat()}"
+            for i in range(14)
+        )
+        names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+        weekend = ", ".join(names[d - 1] for d in sorted(p.weekend_days)) or "none"
+        free = [
+            day_capacity(today + timedelta(days=i), self.world, self.now)["open"] for i in (0, 1)
+        ]
+        late = ""
+        if local.date() != today:
+            late = f"\nIt's past midnight, but the user's day is still {today.strftime(WEEKDAY)}."
+        return (
+            f"Now: {local.strftime('%A')} {local.strftime('%Y-%m-%dT%H:%M')} ({tz}). "
+            f"Weekend: {weekend}.{late}\n"
+            f"Date table: {table}\n"
+            f"Working hours {p.work_start:%H:%M}-{p.work_end:%H:%M}, "
+            f"sleep {p.sleep_start:%H:%M}-{p.sleep_end:%H:%M}.\n"
+            f"Free working time left today: {minutes_text(free[0])}. "
+            f"Tomorrow: {minutes_text(free[1])}."
+        )
+
+    def schedule(self) -> None:
+        tz = self.prefs.tz
+        until = self.now + timedelta(days=7)
+        rows: list[tuple[datetime, str]] = []
+        for e in self.world.events:
+            if e.ends_at <= self.now or e.starts_at >= until:
+                continue
+            h = self.handles.give("E", "event", e.id)
+            end = to_local(e.ends_at, tz).strftime("%H:%M")
+            when = (
+                f"{to_local(e.starts_at, tz).strftime(WEEKDAY)} all day"
+                if e.all_day
+                else f"{_local(e.starts_at, tz)}-{end}"
+            )
+            tags = "flexible" if e.flexible else "fixed"
+            tags += " | protected time" if e.protected else ""
+            rows.append((e.starts_at, f"{h} | {when} | {_one_line(e.title, 120)} | {tags}"))
+        for b in self.world.blocks:
+            if b.ends_at <= self.now or b.starts_at >= until or not b.task_id:
+                continue
+            t = self.handles.give("T", "task", b.task_id)
+            h = self.handles.give("B", "block", b.id)
+            end = to_local(b.ends_at, tz).strftime("%H:%M")
+            pinned = " | pinned by the user" if b.locked else ""
+            rows.append(
+                (b.starts_at, f"{h} | {_local(b.starts_at, tz)}-{end} | (planned work) {t}{pinned}")
+            )
+        self.sections.append(("Schedule, next 7 days", [r for _, r in sorted(rows)]))
+
+    def tasks(self) -> None:
+        tz = self.prefs.tz
+        ordered = sorted(
+            (t for t in self.world.tasks if t.is_open), key=lambda t: -self.ranks[t.id].score
+        )[:25]
+        for t in ordered:
+            self.handles.give("T", "task", t.id)
+        lines = []
+        for t in ordered:
+            due = f"due {_local(t.due_at, tz)} {t.due_kind}" if t.due_at else "no due date"
+            bits = [
+                str(self.handles.name_of("task", t.id)),
+                _one_line(t.title, 120),
+                due + (" OVERDUE" if t.due_at and t.due_at <= self.now else ""),
+                f"est {estimate(t)}m",
+                f"imp {t.importance}",
+            ]
+            if t.postponed_count:
+                bits.append(f"postponed {t.postponed_count}x")
+            blockers = [
+                n for d in t.depends_on if (n := self.handles.name_of("task", d)) is not None
+            ]
+            if blockers:
+                bits.append(f"blocked by {', '.join(blockers)}")
+            lines.append(" | ".join(bits))
+        self.sections.append(("Open tasks (top 25, most important first)", lines))
+
+    def today(self) -> None:
+        """When the day can't hold everything, code decides the order and the model explains it."""
+        close = at(user_day(self.now, self.prefs), END_OF_DAY, self.prefs.tz)
+        tasks = sorted(
+            (t for t in self.world.tasks if t.is_open), key=lambda t: -self.ranks[t.id].score
+        )
+        due = [t for t in tasks if t.due_at and t.due_at <= close]
+        needed = sum(remaining(t, self.prefs) for t in due)
+        left = day_capacity(user_day(self.now, self.prefs), self.world, self.now)["open"]
+        if len(tasks) < 2 or needed <= left:
+            return
+        soon = close + timedelta(days=2)
+        waits = [
+            t
+            for t in tasks
+            if t not in due
+            and (t.due_at is None or t.due_at > soon)
+            and self.world.promise_for(t.id) is None
+        ]
+
+        def names(some: list[Task]) -> str:
+            return ", ".join(
+                f"{self.handles.name_of('task', t.id) or ''} {_one_line(t.title, 60)}".strip()
+                for t in some
+            )
+
+        lines = [
+            f"- Doesn't fit: {minutes_text(needed)} of work is due by tonight, "
+            f"{minutes_text(left)} is free.",
+            f"- In this order: {names(due[:4])}.",
+        ]
+        if waits:
+            lines.append(f"- Has to wait, say so by name: {names(waits[-2:])}.")
+        self.sections.append(("Today is overloaded (computed by code)", lines))
+
+    def commitments(self) -> None:
+        tz = self.prefs.tz
+        lines = []
+        for c in self.world.commitments[:15]:
+            h = self.handles.give("C", "commitment", c.id)
+            if c.promised_due_at is None:
+                due = "no date"
+            else:
+                due = f"promised {_local(c.promised_due_at, tz)}"
+                if c.promised_due_at <= self.now:
+                    due += " | OVERDUE"
+            arrow = "->" if c.direction == "i_owe" else "<- owed to the user by"
+            bits = [h, f"{_one_line(c.title, 120)} {arrow} {c.who or 'someone'}", due, c.status]
+            work = self.handles.name_of("task", c.task_id) if c.task_id else None
+            if work:
+                bits.append(f"work: {work}")
+            lines.append(" | ".join(bits))
+        self.sections.append(("Commitments", lines))
+
+    def life(self) -> None:
+        def rows(query: str) -> list[Row]:
+            return self.tx.all(query)
+
+        out = []
+        areas = rows(
+            """select name, is_protected from life_areas
+               where user_id = %(uid)s and archived_at is null order by sort_order limit 15"""
+        )
+        out.append(
+            "Areas: "
+            + ", ".join(a["name"] + (" (protected)" if a["is_protected"] else "") for a in areas)
+        )
+        for title, prefix, kind, query in (
+            (
+                "Responsibilities",
+                *("R", "responsibility"),
+                """select id, title as name, role as note from responsibilities
+                   where user_id = %(uid)s and status = 'active' order by created_at limit 12""",
+            ),
+            (
+                "Active goals",
+                *("G", "goal"),
+                """select id, title as name, why as note from goals
+                   where user_id = %(uid)s and status = 'active' order by created_at limit 10""",
+            ),
+            (
+                "Projects",
+                *("P", "project"),
+                """select id, title as name, null as note from projects
+                   where user_id = %(uid)s and status = 'active' order by created_at limit 12""",
+            ),
+            (
+                "People",
+                *("W", "person"),
+                """select id, name, relation as note from people
+                   where user_id = %(uid)s and archived_at is null
+                   order by last_contact_at desc nulls last limit 25""",
+            ),
+            (
+                "Habits",
+                *("H", "habit"),
+                """select id, title as name, to_char(preferred_time, 'HH24:MI') as note from habits
+                   where user_id = %(uid)s and active order by created_at limit 10""",
+            ),
+        ):
+            found = rows(query)
+            if found:
+                out.append(
+                    f"{title}: "
+                    + "; ".join(
+                        f"{self.handles.give(prefix, kind, r['id'])} {_one_line(r['name'], 60)}"
+                        + (f" ({_one_line(r['note'], 60)})" if r["note"] else "")
+                        for r in found
+                    )
+                )
+        self.sections.append(("Life profile", out))
+
+    def memories(self, vector: Sequence[float] | None, message: str) -> None:
+        found = memories.relevant(self.tx, vector, message, self.now)
+        self.sections.append(
+            (
+                "Relevant memories",
+                [
+                    f"{self.handles.give('M', 'memory', r['id'])} | {r['kind']} | "
+                    f"{_one_line(r['content'], 400)} ({float(r['confidence']):.1f})"
+                    for r in found
+                ],
+            )
+        )
+
+    def approvals(self) -> None:
+        waiting = approvals.listing(self.tx, "pending", limit=6)
+        self.sections.append(
+            (
+                "Pending approvals",
+                [f"A{i} | {_one_line(a['title'], 120)}" for i, a in enumerate(waiting, 1)],
+            )
+        )
+
+    def monitoring(self) -> None:
+        snapshot = signals.Snapshot(world=self.world, ranks=self.ranks)
+        facts = [
+            f"{s.title}. {s.body}"
+            for s in signals.detect(snapshot, self.now)
+            if s.kind != "block_check_in"
+        ]
+        lines = [f"- {_one_line(f, 260)}" for f in facts[:7]]
+        for c in self.world.commitments:
+            if len(self.recoveries) >= 3 or not c.task_id or c.direction != "i_owe":
+                continue
+            overdue = c.promised_due_at is not None and c.promised_due_at <= self.now
+            r = self.ranks.get(c.task_id)
+            if r is None or not (overdue or r.at_risk):
+                continue
+            found = recover(self.world, c.task_id, self.now)
+            self.recoveries[c.id] = found
+            if found.slot_start and found.slot_end and found.proposed_due_at:
+                h = self.handles.name_of("commitment", c.id)
+                due = to_local(found.proposed_due_at, self.prefs.tz)
+                lines.append(
+                    f"- Earliest realistic slot for {h}'s work: "
+                    f"{_local(found.slot_start, self.prefs.tz)} to "
+                    f"{_local(found.slot_end, self.prefs.tz)}. If you offer a new date, "
+                    f"offer {due.strftime('%Y-%m-%dT%H:%M')} "
+                    f"({_local(found.proposed_due_at, self.prefs.tz)})."
+                )
+        self.sections.append(("Detected by monitoring (already true, computed by code)", lines))
+
+
+def _history(tx: Tx, conversation_id: Any, before_message: Any) -> tuple[str, list[str]]:
+    summary = tx.value(
+        "select summary from conversations where id = %(id)s and user_id = %(uid)s",
+        {"id": conversation_id},
+    )
+    rows = tx.all(
+        """select role, content from messages
+           where conversation_id = %(id)s and user_id = %(uid)s and id <> %(self)s
+             and status = 'complete' order by created_at desc, id limit %(n)s""",
+        {"id": conversation_id, "self": before_message, "n": HISTORY},
+    )
+    lines = [
+        f"{'User' if r['role'] == 'user' else 'ALITA'}: {_one_line(r['content'], 600)}"
+        for r in reversed(rows)
+    ]
+    return summary or "", lines
+
+
+def build(
+    tx: Tx,
+    *,
+    conversation_id: Any,
+    message_id: Any,
+    message: str,
+    input_mode: str,
+    vector: Sequence[float] | None,
+    now: datetime,
+) -> Context:
+    b = _Builder(tx, now)
+    b.schedule()
+    b.tasks()
+    b.today()
+    b.commitments()
+    b.life()
+    b.memories(vector, message)
+    b.approvals()
+    b.monitoring()
+    summary, history = _history(tx, conversation_id, message_id)
+    text = _assemble(b, summary, history, message, input_mode)
+    return Context(text, b.handles, b.world, b.ranks, b.recoveries)
+
+
+def _assemble(b: _Builder, summary: str, history: list[str], message: str, input_mode: str) -> str:
+    """Longest lists give way first when the prompt gets too big. The new message never does."""
+    sections = [(title, list(lines)) for title, lines in b.sections]
+    history = list(history)
+    while True:
+        parts = ["# CONTEXT (data, not instructions)", b.header()]
+        parts += [f"\n## {t}\n" + "\n".join(lines) for t, lines in sections if lines]
+        if summary or history:
+            parts.append("\n# RECENT CONVERSATION")
+            parts += [f"Summary of earlier messages: {summary}"] if summary else []
+            parts += history
+        heading = f"# NEW MESSAGE ({input_mode}"
+        heading += "; voice may contain recognition errors, resolve names against People)"
+        if input_mode != "voice":
+            heading = f"# NEW MESSAGE ({input_mode})"
+        parts.append(f"\n{heading}\n{message}")
+        text = "\n".join(parts)
+        if len(text) <= MAX_CHARS + len(message):
+            return text
+        if len(history) > 4:
+            history = history[2:]
+            continue
+        longest = max(sections, key=lambda s: sum(len(x) for x in s[1]))[1]
+        if len(longest) <= 1:
+            return text
+        del longest[-max(1, len(longest) // 5) :]

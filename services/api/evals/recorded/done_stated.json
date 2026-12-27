@@ -1,0 +1,28 @@
+{
+  "tasks_create": [],
+  "tasks_update": [
+    {
+      "id": "T1",
+      "status": "done",
+      "actual_minutes": 240,
+      "user_confirmed": true,
+      "reason": "User stated backend integration is finished."
+    }
+  ],
+  "events_create": [],
+  "events_update": [],
+  "commitments_create": [],
+  "commitments_update": [],
+  "memories": [],
+  "profile_changes": [],
+  "drafts": [],
+  "replan": "none",
+  "agents": [
+    {
+      "agent": "planning",
+      "did": "Marked backend integration task as done."
+    }
+  ],
+  "question": null,
+  "reply": "I've marked backend integration as done."
+}

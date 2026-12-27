@@ -1,0 +1,391 @@
+"""Outside calendars: connecting, syncing, writing back, and letting go cleanly."""
+
+from __future__ import annotations
+
+import logging
+import secrets
+from collections.abc import Sequence
+from datetime import datetime, timedelta
+from typing import Any, Literal
+from uuid import UUID
+
+from psycopg.types.json import Jsonb
+
+from .. import crypto
+from .. import models as m
+from ..config import get_settings
+from ..db import Row, Tx, system, user_tx
+from ..errors import ApiError
+from ..tools import fetch, google_calendar, ics
+from ..tools.ics import CalendarEvent
+from . import audit, clock, queue, world
+
+log = logging.getLogger("alita")
+Provider = Literal["google_calendar", "ics"]
+PAST = timedelta(days=1)
+AHEAD = timedelta(days=60)
+FULL_EVERY = timedelta(days=7)
+STATE_LIFE = timedelta(minutes=10)
+CALENDAR_TYPES = ("text/calendar", "text/plain", "application/octet-stream")
+CALENDAR_BYTES = 5_000_000
+SOURCE = {"google_calendar": "google", "ics": "ics"}
+
+
+def _load(tx: Tx, provider: str) -> Row | None:
+    with tx.elevated():
+        return tx.one(
+            "select * from integrations where user_id = %(uid)s and provider = %(p)s",
+            {"p": provider},
+        )
+
+
+def _store(tx: Tx, provider: str, **values: Any) -> None:
+    names = list(values)
+    with tx.elevated():
+        tx.run(
+            f"""insert into integrations (user_id, provider{"".join(", " + n for n in names)})
+                values (%(uid)s, %(p)s{"".join(f", %({n})s" for n in names)})
+                on conflict (user_id, provider) do update set
+                {", ".join(f"{n} = excluded.{n}" for n in names)}""",
+            {**values, "p": provider},
+        )
+
+
+def listing(tx: Tx) -> list[m.Integration]:
+    out = []
+    for provider in ("google_calendar", "ics"):
+        row = _load(tx, provider)
+        if row is not None:
+            out.append(m.Integration(**{**row, "label": row["settings"].get("label")}))
+        else:
+            ready = provider == "ics" or get_settings().google_enabled
+            out.append(
+                m.Integration(provider=provider, status="disconnected" if ready else "unavailable")
+            )
+    return out
+
+
+def connected(tx: Tx) -> bool:
+    with tx.elevated():
+        return bool(
+            tx.one("select 1 from integrations where user_id = %(uid)s and status = 'connected'")
+        )
+
+
+def _log(tx: Tx, action: str, summary: str, reason: str | None = None) -> None:
+    audit.record(
+        tx,
+        actor="automation" if reason else "user",
+        action=action,
+        summary=summary,
+        entity_type="integration",
+        reason=reason,
+    )
+
+
+# ---------------------------------------------------------------- a private calendar link
+def connect_ics(user_id: UUID, url: str) -> m.Integration:
+    link = "https://" + url.removeprefix("webcal://") if url.startswith("webcal://") else url
+    sealed = crypto.seal(link)
+    now = clock.now()
+    with user_tx(user_id) as tx:
+        tz = world.profile(tx)["timezone"]
+    events = _read_ics(link, tz, now)
+    host = link.split("/")[2]
+    with user_tx(user_id) as tx:
+        _store(
+            tx,
+            "ics",
+            credentials_enc=sealed,
+            status="connected",
+            last_error=None,
+            last_synced_at=now,
+            settings=Jsonb({"label": host}),
+        )
+        _log(tx, "integration.connect", f"Connected a calendar from {host}")
+        _write(tx, "ics", events, now, whole=True)
+        _keep_syncing(tx, now)
+        row = _load(tx, "ics")
+    assert row is not None
+    return m.Integration(**{**row, "label": host})
+
+
+def _keep_syncing(tx: Tx, now: datetime) -> None:
+    from ..jobs import schedule
+
+    schedule.ensure(tx, now)
+
+
+def _read_ics(link: str, tz: str, now: datetime) -> list[CalendarEvent]:
+    try:
+        page = fetch.get(link, CALENDAR_TYPES, max_bytes=CALENDAR_BYTES)
+        return ics.parse(page.text, tz, now - PAST, now + AHEAD)
+    except (fetch.Blocked, ics.BadCalendar) as exc:
+        raise ApiError("invalid", str(exc)) from exc
+
+
+# ---------------------------------------------------------------- Google
+def google_start(tx: Tx) -> str:
+    if not get_settings().google_enabled:
+        raise ApiError("conflict", "Google Calendar isn't set up yet. A private link works too.")
+    state, verifier = secrets.token_urlsafe(32), google_calendar.new_verifier()
+    with tx.elevated():
+        tx.run(
+            """insert into oauth_states (state, user_id, code_verifier_enc)
+               values (%(state)s, %(uid)s, %(verifier)s)""",
+            {"state": state, "verifier": crypto.seal(verifier)},
+        )
+    return google_calendar.auth_url(state, verifier)
+
+
+def google_finish(state: str, code: str) -> UUID:
+    """The state is used up whatever happens next, so a link can't be replayed."""
+    with system() as conn:
+        row = conn.execute(
+            """delete from oauth_states where state = %s and created_at > now() - %s
+               returning user_id, code_verifier_enc""",
+            (state, STATE_LIFE),
+        ).fetchone()
+    if row is None:
+        raise ApiError("conflict", "That connection link has expired. Start again from Settings.")
+    user_id: UUID = row["user_id"]
+    with google_calendar.client() as http:
+        token = google_calendar.exchange(http, code, crypto.unseal(row["code_verifier_enc"]))
+    now = clock.now()
+    with user_tx(user_id) as tx:
+        _store(
+            tx,
+            "google_calendar",
+            credentials_enc=crypto.seal(token),
+            status="connected",
+            sync_token=None,
+            last_error=None,
+            settings=Jsonb({"label": "Google Calendar"}),
+        )
+        _log(tx, "integration.connect", "Connected Google Calendar")
+        queue.enqueue(tx, "calendar.sync", now, {"once": True}, "calendar.sync:soon")
+        _keep_syncing(tx, now)
+    return user_id
+
+
+# ---------------------------------------------------------------- syncing
+def sync(user_id: UUID, now: datetime) -> int:
+    """Both providers, one at a time. A broken one is marked and never stops the other."""
+    changed = 0
+    for provider in ("google_calendar", "ics"):
+        with user_tx(user_id) as tx:
+            row = _load(tx, provider)
+            tz = world.profile(tx)["timezone"]
+        if row is None or row["status"] != "connected":
+            continue
+        last = row["last_synced_at"]
+        # A link is only worth asking hourly.
+        if provider == "ics" and last and now - last < timedelta(minutes=55):
+            continue
+        try:
+            changed += (
+                _sync_google(user_id, row, tz, now)
+                if provider == "google_calendar"
+                else _sync_ics(user_id, row, tz, now)
+            )
+        except google_calendar.NeedsReauth:
+            _mark(user_id, provider, "needs_reauth", "Google needs you to connect again.")
+        except google_calendar.GoogleDown:
+            _mark(user_id, provider, "connected", "Google didn't answer. I'll try again.")
+        except ApiError as exc:
+            _mark(user_id, provider, "connected", exc.message)
+    return changed
+
+
+def _mark(user_id: UUID, provider: str, status: str, error: str) -> None:
+    with user_tx(user_id) as tx:
+        _store(tx, provider, status=status, last_error=error)
+
+
+def _sync_ics(user_id: UUID, row: Row, tz: str, now: datetime) -> int:
+    events = _read_ics(crypto.unseal(row["credentials_enc"]), tz, now)
+    with user_tx(user_id) as tx:
+        count = _write(tx, "ics", events, now, whole=True)
+        _store(tx, "ics", last_synced_at=now, last_error=None)
+        return count
+
+
+def _sync_google(user_id: UUID, row: Row, tz: str, now: datetime) -> int:
+    settings = row["settings"]
+    full_at = settings.get("full_sync_at")
+    stale = full_at is None or now - datetime.fromisoformat(full_at) > FULL_EVERY
+    token = None if stale else row["sync_token"]
+    with google_calendar.client() as http:
+        access = google_calendar.access_token(http, crypto.unseal(row["credentials_enc"]))
+        window = (now - PAST, now + AHEAD)
+        try:
+            items, next_token = google_calendar.changes(http, access, token, *window)
+        except google_calendar.FullSyncNeeded:
+            token = None
+            items, next_token = google_calendar.changes(http, access, None, *window)
+    whole = token is None
+    found = {i["id"]: google_calendar.read(i, tz) for i in items if "id" in i}
+    events = [e for e in found.values() if e is not None]
+    gone = [i for i, e in found.items() if e is None]
+    if whole:
+        settings = {**settings, "full_sync_at": now.isoformat()}
+    with user_tx(user_id) as tx:
+        count = _write(tx, "google_calendar", events, now, whole, gone)
+        _store(
+            tx,
+            "google_calendar",
+            sync_token=next_token,
+            last_synced_at=now,
+            last_error=None,
+            settings=Jsonb(settings),
+        )
+        return count
+
+
+def _write(
+    tx: Tx,
+    provider: Provider,
+    events: Sequence[CalendarEvent],
+    now: datetime,
+    whole: bool,
+    gone: Sequence[str] = (),
+) -> int:
+    """Bring our copies in line. `whole` means anything missing from `events` was deleted."""
+    source = SOURCE[provider]
+    changed = 0
+    for e in events:
+        values = {
+            "title": e.title,
+            "starts": e.starts_at,
+            "ends": e.ends_at,
+            "all_day": e.all_day,
+            "location": e.location,
+            "notes": e.notes,
+            "etag": e.etag,
+            "ext": e.external_id,
+            "status": "tentative" if e.tentative else "confirmed",
+            "source": source,
+            "flex": "flexible" if e.free else "fixed",
+        }
+        known = tx.run(
+            """update events set title = %(title)s, starts_at = %(starts)s, ends_at = %(ends)s,
+                 all_day = %(all_day)s, location = %(location)s, notes = %(notes)s,
+                 external_etag = %(etag)s, status = %(status)s
+               where user_id = %(uid)s and external_id = %(ext)s
+                 and source = any(array[%(source)s, 'alita'])
+                 and (title, starts_at, ends_at, all_day, status) is distinct from
+                   (%(title)s, %(starts)s, %(ends)s, %(all_day)s, %(status)s)""",
+            values,
+        )
+        changed += known
+        if known:
+            continue
+        changed += tx.run(
+            """insert into events (user_id, title, starts_at, ends_at, all_day, location, notes,
+                 external_etag, status, source, external_id, flexibility)
+               select %(uid)s, %(title)s, %(starts)s, %(ends)s, %(all_day)s, %(location)s,
+                 %(notes)s, %(etag)s, %(status)s, %(source)s, %(ext)s, %(flex)s
+               where not exists (select 1 from events where user_id = %(uid)s
+                 and external_id = %(ext)s and source = any(array[%(source)s, 'alita']))""",
+            values,
+        )
+    if whole:
+        changed += tx.run(
+            """delete from events where user_id = %(uid)s and source = %(source)s
+               and ends_at > %(from)s and external_id <> all(%(ids)s)""",
+            {"source": source, "from": now - PAST, "ids": [e.external_id for e in events]},
+        )
+    if gone:
+        changed += tx.run(
+            """delete from events where user_id = %(uid)s and source = %(source)s
+               and external_id = any(%(ids)s)""",
+            {"source": source, "ids": list(gone)},
+        )
+        changed += tx.run(
+            """update events set status = 'cancelled' where user_id = %(uid)s
+               and source = 'alita' and external_id = any(%(ids)s) and status <> 'cancelled'""",
+            {"ids": list(gone)},
+        )
+    if changed:
+        name = "Google Calendar" if source == "google" else "your calendar link"
+        _log(tx, "calendar.sync", f"Took over {changed} changes from {name}", "Regular sync")
+        queue.scan_soon(tx)
+    return changed
+
+
+def push(user_id: UUID, event_id: str, now: datetime) -> None:
+    """Writes one event to Google. Only called for approved or user-made changes."""
+    with user_tx(user_id) as tx:
+        connection = _load(tx, "google_calendar")
+        tz = world.profile(tx)["timezone"]
+        event = tx.one(
+            "select * from events where id = %(id)s and user_id = %(uid)s", {"id": event_id}
+        )
+    if event is None or connection is None or connection["status"] != "connected":
+        return
+    if event["source"] == "ics":
+        return
+    known = event["external_id"] is not None
+    remote_id = event["external_id"] or UUID(str(event["id"])).hex
+    try:
+        with google_calendar.client() as http:
+            access = google_calendar.access_token(
+                http, crypto.unseal(connection["credentials_enc"])
+            )
+            if event["status"] == "cancelled":
+                if known:
+                    google_calendar.remove(http, access, remote_id)
+                return
+            body = google_calendar.body_of(event, tz)
+            _, etag = google_calendar.save(http, access, remote_id, body, known)
+    except google_calendar.NeedsReauth:
+        _mark(user_id, "google_calendar", "needs_reauth", "Google needs you to connect again.")
+        return
+    with user_tx(user_id) as tx:
+        tx.run(
+            """update events set external_id = %(ext)s, external_etag = %(etag)s
+               where id = %(id)s and user_id = %(uid)s""",
+            {"ext": remote_id, "etag": etag, "id": event_id},
+        )
+        audit.record(
+            tx,
+            actor="automation",
+            action="calendar.push",
+            summary=f'Wrote "{event["title"]}" to Google Calendar',
+            entity_type="event",
+            entity_id=event_id,
+            reason="You approved it or changed it yourself",
+        )
+
+
+def disconnect(user_id: UUID, provider: Provider) -> None:
+    """Takes the permission back, and the imported events with it."""
+    with user_tx(user_id) as tx:
+        row = _load(tx, provider)
+    if row is None:
+        return
+    if provider == "google_calendar" and row["credentials_enc"]:
+        try:
+            token = crypto.unseal(row["credentials_enc"])
+        except ApiError:
+            token = None
+        if token:
+            with google_calendar.client() as http:
+                google_calendar.revoke(http, token)
+    with user_tx(user_id) as tx:
+        tx.run(
+            "delete from events where user_id = %(uid)s and source = %(source)s",
+            {"source": SOURCE[provider]},
+        )
+        if provider == "google_calendar":
+            tx.run(
+                """update events set external_id = null, external_etag = null
+                   where user_id = %(uid)s and source = 'alita'"""
+            )
+        with tx.elevated():
+            tx.run(
+                "delete from integrations where user_id = %(uid)s and provider = %(p)s",
+                {"p": provider},
+            )
+        _log(tx, "integration.disconnect", "Disconnected a calendar and removed its events")
+        queue.scan_soon(tx)

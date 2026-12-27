@@ -1,0 +1,19 @@
+{
+  "tasks_create": [],
+  "tasks_update": [],
+  "events_create": [],
+  "events_update": [],
+  "commitments_create": [],
+  "commitments_update": [],
+  "memories": [],
+  "profile_changes": [],
+  "drafts": [],
+  "replan": "none",
+  "agents": [
+    {
+      "agent": "planning",
+      "did": "checked the schedule for the day"
+    }
+  ],
+  "reply": "Good morning! I hope you had a restful weekend. I'm ready to help you tackle the week ahead—what's on your mind?"
+}

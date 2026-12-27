@@ -1,0 +1,336 @@
+"""One chat turn: save, understand, act, answer. One model call, two at the very most."""
+
+from __future__ import annotations
+
+import logging
+from datetime import datetime, timedelta
+from typing import Any
+from uuid import UUID, uuid4
+
+from .. import models as m
+from ..ai import context, gateway, ledger, prompt
+from ..ai.redact import redact
+from ..ai.schemas import TurnResult
+from ..config import get_settings
+from ..db import Row, Tx, user_tx
+from ..engine.dates import clock_text
+from ..engine.templates import OFFLINE_REPLY, queued_reply
+from ..errors import ApiError, not_found
+from . import apply_turn, clock, queue, runs, world
+
+log = logging.getLogger("alita")
+PER_MINUTE = 20
+STUCK = timedelta(minutes=3)
+SUMMARISE_AFTER = 30
+KEEP_VERBATIM = context.HISTORY
+CONFUSED = (
+    "I got tangled up on that one and changed nothing. Could you say it another way, "
+    "maybe one thing at a time?"
+)
+
+
+def ai_status(tz: str) -> m.AiStatus:
+    s = get_settings()
+    if s.llm_mode == "down":
+        return m.AiStatus(state="unavailable", message="My thinking is switched off right now.")
+    if s.use_fake_llm:
+        return m.AiStatus(
+            state="demo", message="Demo brain: add a Gemini key to wake the real ALITA."
+        )
+    now = clock.now()
+    if any(ledger.usage(x).available for x in (s.gemini_model_main, s.gemini_model_backup)):
+        return m.AiStatus(state="ready")
+    reset = ledger.resets_at(now)
+    return m.AiStatus(
+        state="out_of_quota",
+        message=f"Out of thinking time until {clock_text(reset, tz)}. "
+        "Plans and reminders still work.",
+        resets_at=reset,
+    )
+
+
+def next_try(now: datetime) -> datetime:
+    """Just after the daily quota comes back."""
+    return ledger.resets_at(now) + timedelta(minutes=2)
+
+
+def message_model(row: Row) -> m.Message:
+    return m.Message(**row)
+
+
+def _conversation(tx: Tx, body: m.ChatIn) -> UUID:
+    if body.conversation_id:
+        row = tx.one(
+            "select id from conversations where id = %(id)s and user_id = %(uid)s",
+            {"id": body.conversation_id},
+        )
+        if row is None:
+            raise not_found("That conversation")
+        return UUID(str(row["id"]))
+    title = body.text if len(body.text) <= 60 else body.text[:59].rstrip() + "…"
+    row = tx.one(
+        """insert into conversations (user_id, title, agent)
+           values (%(uid)s, %(title)s, %(agent)s) returning id""",
+        {"title": redact(title)[0], "agent": body.agent},
+    )
+    assert row is not None
+    return UUID(str(row["id"]))
+
+
+def _limit(tx: Tx) -> None:
+    count = tx.value(
+        """select count(*) from messages where user_id = %(uid)s and role = 'user'
+           and created_at > now() - interval '1 minute'"""
+    )
+    if count >= PER_MINUTE:
+        raise ApiError("rate_limited", "That's a lot at once. Give me a minute to catch up.")
+
+
+def _repeat(tx: Tx, user_id: UUID, client_id: UUID) -> m.ChatOut | None:
+    """The same message sent twice gets the first answer, not a second turn."""
+    row = tx.one(
+        "select * from messages where user_id = %(uid)s and client_message_id = %(id)s",
+        {"id": client_id},
+    )
+    if row is None:
+        return None
+    reply = tx.one(
+        """select * from messages where user_id = %(uid)s and reply_to = %(id)s
+           and status = 'complete' order by created_at desc limit 1""",
+        {"id": row["id"]},
+    )
+    if reply is None and row["status"] == "processing":
+        age = tx.value("select now() - %(at)s::timestamptz", {"at": row["created_at"]})
+        if age > STUCK:
+            tx.run("update messages set status = 'queued' where id = %(id)s", {"id": row["id"]})
+            queue.enqueue(
+                tx, "chat.retry", clock.now(), {"message_id": str(row["id"])}, f"chat:{row['id']}"
+            )
+    return m.ChatOut(
+        conversation_id=row["conversation_id"],
+        user_message=message_model(row),
+        reply=message_model(reply) if reply else None,
+        ai=ai_status(world.profile(tx)["timezone"]),
+    )
+
+
+def send(user_id: UUID, body: m.ChatIn) -> m.ChatOut:
+    text, _ = redact(body.text)
+    with user_tx(user_id) as tx:
+        # Serialises two copies of the same message, so only one of them starts a turn.
+        tx.run(
+            "select pg_advisory_xact_lock(hashtextextended(%(key)s, 0))",
+            {"key": f"{user_id}:{body.client_message_id}"},
+        )
+        earlier = _repeat(tx, user_id, body.client_message_id)
+        if earlier is not None:
+            return earlier
+        _limit(tx)
+        conversation_id = _conversation(tx, body)
+        row = tx.one(
+            """insert into messages (user_id, conversation_id, role, content, input_mode, status,
+                 client_message_id)
+               values (%(uid)s, %(conv)s, 'user', %(text)s, %(mode)s, 'processing', %(client)s)
+               returning *""",
+            {
+                "conv": conversation_id,
+                "text": text,
+                "mode": body.input_mode,
+                "client": body.client_message_id,
+            },
+        )
+        assert row is not None
+        tx.run(
+            "update conversations set updated_at = now() where id = %(id)s",
+            {"id": conversation_id},
+        )
+    try:
+        reply = answer(user_id, row, think_harder=body.think_harder, agent=body.agent)
+    except gateway.AiUnavailable as exc:
+        return _queue(user_id, row, exc.out_of_quota)
+    except Exception:
+        # Whatever broke, the message is saved. Mark it so a retry isn't mistaken for a repeat.
+        with user_tx(user_id) as tx:
+            _mark(tx, row["id"], "failed")
+        raise
+    with user_tx(user_id) as tx:
+        return _out(tx, row, reply)
+
+
+def _mark(tx: Tx, message_id: Any, status: str) -> None:
+    tx.run(
+        "update messages set status = %(s)s where id = %(id)s and user_id = %(uid)s",
+        {"s": status, "id": message_id},
+    )
+
+
+def _out(tx: Tx, user_row: Row, reply: Row) -> m.ChatOut:
+    fresh = tx.one("select * from messages where id = %(id)s", {"id": user_row["id"]})
+    assert fresh is not None
+    return m.ChatOut(
+        conversation_id=user_row["conversation_id"],
+        user_message=message_model(fresh),
+        reply=message_model(reply),
+        ai=ai_status(world.profile(tx)["timezone"]),
+    )
+
+
+def _queue(user_id: UUID, row: Row, out_of_quota: bool) -> m.ChatOut:
+    """No model now. Keep the message, say so plainly, and answer when there is one."""
+    now = clock.now()
+    with user_tx(user_id) as tx:
+        tz = world.profile(tx)["timezone"]
+        reset = ledger.resets_at(now)
+        when = next_try(now) if out_of_quota else now + timedelta(minutes=5)
+        text = queued_reply(clock_text(reset, tz)) if out_of_quota else OFFLINE_REPLY
+        _mark(tx, row["id"], "queued")
+        queue.enqueue(tx, "chat.retry", when, {"message_id": str(row["id"])}, f"chat:{row['id']}")
+        card = m.Card(
+            type="notice",
+            title="Saved for later",
+            detail="Need it on your list right now?",
+            actions=[m.CardAction(kind="quick_add", label="Add it myself")],
+        )
+        reply = _insert_reply(tx, row, text, [card.model_dump(mode="json")])
+        out = _out(tx, row, reply)
+        if out.ai.state == "ready":
+            out.ai = m.AiStatus(state="unavailable", message="My thinking is out of reach for now.")
+        return out
+
+
+def _insert_reply(tx: Tx, row: Row, text: str, cards: list[dict[str, Any]]) -> Row:
+    from psycopg.types.json import Jsonb
+
+    reply = tx.one(
+        """insert into messages (user_id, conversation_id, role, content, cards, reply_to,
+             created_at)
+           values (%(uid)s, %(conv)s, 'alita', %(text)s, %(cards)s, %(to)s, clock_timestamp())
+           returning *""",
+        {
+            "conv": row["conversation_id"],
+            "text": text,
+            "cards": Jsonb(cards),
+            "to": row["id"],
+        },
+    )
+    assert reply is not None
+    return reply
+
+
+def _think(prompt_text: str, handles: context.Handles, harder: bool) -> TurnResult | None:
+    """One call, plus one repair if the JSON or a handle is wrong. None if it still is."""
+    purpose: gateway.Purpose = "hard_decision" if harder else "chat"
+    try:
+        result = gateway.generate(purpose, prompt_text, TurnResult)
+        problem = _unknown_handles(result, handles)
+        if not problem:
+            return result
+        fallback: TurnResult | None = result
+    except gateway.BadJson as exc:
+        problem, fallback = exc.problem, None
+    log.info("turn needs repair")
+    try:
+        return gateway.generate("chat", prompt.repair(prompt_text, problem), TurnResult)
+    except (gateway.BadJson, gateway.AiUnavailable):
+        return fallback
+
+
+def _unknown_handles(r: TurnResult, handles: context.Handles) -> str:
+    """Names the handles that don't exist, so the model can fix them."""
+    refs = {x.ref for x in r.tasks_create} | {x.ref for x in r.events_create}
+    used = [(x.id, "task") for x in r.tasks_update if x.id not in refs]
+    used += [(x.id, "event") for x in r.events_update]
+    used += [(x.id, "commitment") for x in r.commitments_update]
+    used += [(x.replaces, "memory") for x in r.memories if x.replaces]
+    bad = [f"{h} is not a {kind} in CONTEXT" for h, kind in used if not handles.find(h, kind)]
+    return "; ".join(bad)
+
+
+def answer(
+    user_id: UUID,
+    row: Row,
+    *,
+    think_harder: bool = False,
+    agent: str | None = None,
+) -> Row:
+    """Runs a turn for a saved user message. No transaction is open while the model thinks."""
+    now = clock.now()
+    text = row["content"]
+    vector = gateway.embed_query(text)
+    with user_tx(user_id) as tx:
+        profile = world.profile(tx)
+        enabled = runs.enabled_agents(tx)
+        thread = tx.one(
+            "select agent from conversations where id = %(id)s", {"id": row["conversation_id"]}
+        )
+        ctx = context.build(
+            tx,
+            conversation_id=row["conversation_id"],
+            message_id=row["id"],
+            message=text,
+            input_mode=row["input_mode"],
+            vector=vector,
+            now=now,
+        )
+    first = agent or (thread["agent"] if thread else None)
+    parts = prompt.fragments(enabled, first)
+    prompt_text = prompt.chat(profile["display_name"], parts, ctx.text)
+    result = _think(prompt_text, ctx.handles, think_harder)
+    with user_tx(user_id) as tx:
+        if result is None:
+            _mark(tx, row["id"], "complete")
+            return _insert_reply(tx, row, CONFUSED, [])
+        reply_row = _insert_reply(tx, row, "", [])
+        turn = apply_turn.Turn(
+            tx=tx,
+            ctx=ctx,
+            message=text,
+            message_id=row["id"],
+            reply_id=reply_row["id"],
+            now=now,
+            enabled=enabled,
+            autonomy=profile["autonomy"],
+        )
+        done = apply_turn.apply(turn, result)
+        apply_turn.save_cards(tx, reply_row["id"], done.reply, done.cards)
+        _mark(tx, row["id"], "complete")
+        _maybe_summarise(tx, row["conversation_id"])
+        fresh = tx.one("select * from messages where id = %(id)s", {"id": reply_row["id"]})
+        assert fresh is not None
+        return fresh
+
+
+def _maybe_summarise(tx: Tx, conversation_id: Any) -> None:
+    count = tx.value(
+        """select count(*) from messages m join conversations c on c.id = m.conversation_id
+           where c.id = %(id)s and m.user_id = %(uid)s
+             and (c.summarized_until is null or m.created_at > c.summarized_until)""",
+        {"id": conversation_id},
+    )
+    if count > SUMMARISE_AFTER:
+        queue.enqueue(
+            tx,
+            "conversation.summarize",
+            clock.now(),
+            {"conversation_id": str(conversation_id)},
+            f"summarize:{conversation_id}",
+        )
+
+
+def say(tx: Tx, text: str, cards: list[dict[str, Any]] | None = None) -> Row:
+    """ALITA speaks first, in the most recent conversation (or a new one)."""
+    row = tx.one(
+        """select id from conversations where user_id = %(uid)s and agent is null
+           and archived_at is null order by updated_at desc limit 1"""
+    ) or tx.one("insert into conversations (user_id, title) values (%(uid)s, 'ALITA') returning id")
+    assert row is not None
+    from psycopg.types.json import Jsonb
+
+    message = tx.one(
+        """insert into messages (id, user_id, conversation_id, role, content, input_mode, cards)
+           values (%(id)s, %(uid)s, %(conv)s, 'alita', %(text)s, 'proactive', %(cards)s)
+           returning *""",
+        {"id": uuid4(), "conv": row["id"], "text": text, "cards": Jsonb(cards or [])},
+    )
+    assert message is not None
+    return message

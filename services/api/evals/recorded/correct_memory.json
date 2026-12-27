@@ -1,0 +1,38 @@
+{
+  "tasks_create": [],
+  "tasks_update": [],
+  "events_create": [],
+  "events_update": [],
+  "commitments_create": [],
+  "commitments_update": [],
+  "memories": [
+    {
+      "kind": "fact",
+      "content": "Works at BrightSoft",
+      "importance": 5,
+      "confidence": 1.0,
+      "replaces": "M1"
+    }
+  ],
+  "profile_changes": [
+    {
+      "kind": "responsibility",
+      "change": "update",
+      "id": null,
+      "title": "Work at BrightSoft",
+      "details": "User changed employment from Nexa Labs to BrightSoft.",
+      "target_date": null,
+      "evidence": "I don't work at Nexa any more, I moved to BrightSoft."
+    }
+  ],
+  "drafts": [],
+  "replan": "none",
+  "agents": [
+    {
+      "agent": "memory",
+      "did": "Recorded employment change to BrightSoft"
+    }
+  ],
+  "question": null,
+  "reply": "I've updated that you're now at BrightSoft."
+}

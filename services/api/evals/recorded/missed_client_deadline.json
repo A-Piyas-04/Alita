@@ -1,0 +1,55 @@
+{
+  "tasks_create": [],
+  "tasks_update": [],
+  "events_create": [],
+  "events_update": [],
+  "commitments_create": [],
+  "commitments_update": [
+    {
+      "id": "C1",
+      "status": "renegotiating",
+      "proposed_due": "2027-01-11T10:00",
+      "reason": "User could not finish the authentication feature on time."
+    }
+  ],
+  "memories": [],
+  "profile_changes": [],
+  "drafts": [
+    {
+      "recipient": "Client",
+      "channel": "email",
+      "subject": "Authentication feature update",
+      "body": "Hi, I'm running a bit behind on the authentication feature. I'll have it ready for you today by 10 AM. Let me know if that works.",
+      "commitment": "C1",
+      "why": "To inform the client about the delay and propose a new time."
+    }
+  ],
+  "decision": {
+    "title": "Handling the overdue authentication feature",
+    "options": [
+      "Finish feature immediately and send at 10 AM - Client gets update quickly - Might feel rushed - Low risk",
+      "Take more time today - High quality work - Client waits longer - Medium risk"
+    ],
+    "recommendation": "Finish the feature immediately and send by 10 AM.",
+    "confidence": "high",
+    "what_would_change_it": "If unexpected technical roadblocks require more than an hour of work."
+  },
+  "research_question": null,
+  "replan": "today",
+  "agents": [
+    {
+      "agent": "monitoring",
+      "did": "Tracked overdue commitment C1."
+    },
+    {
+      "agent": "communication",
+      "did": "Prepared a draft message to the client."
+    },
+    {
+      "agent": "planning",
+      "did": "Triggered replanning for today."
+    }
+  ],
+  "question": null,
+  "reply": "I'll propose moving the deadline to today at 10 AM and prepared a note for your client. I suggest finishing the feature right now so we can send it off."
+}
