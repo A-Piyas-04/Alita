@@ -1,0 +1,936 @@
+{
+  "$defs": {
+    "AgentNote": {
+      "properties": {
+        "agent": {
+          "enum": [
+            "planning",
+            "memory",
+            "monitoring",
+            "decision",
+            "communication",
+            "goal",
+            "research",
+            "personal_life",
+            "automation"
+          ],
+          "title": "Agent",
+          "type": "string"
+        },
+        "did": {
+          "description": "What this agent contributed this turn, past tense, a few words",
+          "title": "Did",
+          "type": "string"
+        }
+      },
+      "required": [
+        "agent",
+        "did"
+      ],
+      "title": "AgentNote",
+      "type": "object"
+    },
+    "CommitmentCreate": {
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "to_person": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "To Person"
+        },
+        "direction": {
+          "default": "i_owe",
+          "enum": [
+            "i_owe",
+            "they_owe"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "promised_due": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Promised Due"
+        },
+        "task": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "T-handle or N-ref of the work that fulfils it",
+          "title": "Task"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "CommitmentCreate",
+      "type": "object"
+    },
+    "CommitmentUpdate": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "renegotiating",
+                "fulfilled",
+                "cancelled"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "proposed_due": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A date to PROPOSE. Never means agreed.",
+          "title": "Proposed Due"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reason"
+      ],
+      "title": "CommitmentUpdate",
+      "type": "object"
+    },
+    "DecisionAnalysis": {
+      "properties": {
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "options": {
+          "description": "Each: 'Option - upside - downside - risk'",
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        },
+        "recommendation": {
+          "title": "Recommendation",
+          "type": "string"
+        },
+        "confidence": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "title": "Confidence",
+          "type": "string"
+        },
+        "what_would_change_it": {
+          "title": "What Would Change It",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "options",
+        "recommendation",
+        "confidence",
+        "what_would_change_it"
+      ],
+      "title": "DecisionAnalysis",
+      "type": "object"
+    },
+    "Draft": {
+      "properties": {
+        "recipient": {
+          "title": "Recipient",
+          "type": "string"
+        },
+        "channel": {
+          "default": "other",
+          "enum": [
+            "email",
+            "whatsapp",
+            "sms",
+            "other"
+          ],
+          "title": "Channel",
+          "type": "string"
+        },
+        "subject": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Subject"
+        },
+        "body": {
+          "title": "Body",
+          "type": "string"
+        },
+        "commitment": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Commitment"
+        },
+        "why": {
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "recipient",
+        "body",
+        "why"
+      ],
+      "title": "Draft",
+      "type": "object"
+    },
+    "EventCreate": {
+      "properties": {
+        "ref": {
+          "title": "Ref",
+          "type": "string"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "start": {
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+          "title": "Start",
+          "type": "string"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End"
+        },
+        "all_day": {
+          "default": false,
+          "title": "All Day",
+          "type": "boolean"
+        },
+        "flexibility": {
+          "default": "fixed",
+          "enum": [
+            "fixed",
+            "flexible"
+          ],
+          "title": "Flexibility",
+          "type": "string"
+        },
+        "area": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Area"
+        },
+        "people": {
+          "items": {
+            "type": "string"
+          },
+          "title": "People",
+          "type": "array"
+        }
+      },
+      "required": [
+        "ref",
+        "title",
+        "start"
+      ],
+      "title": "EventCreate",
+      "type": "object"
+    },
+    "EventUpdate": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Start"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "End"
+        },
+        "cancel": {
+          "default": false,
+          "title": "Cancel",
+          "type": "boolean"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reason"
+      ],
+      "title": "EventUpdate",
+      "type": "object"
+    },
+    "MemoryWrite": {
+      "properties": {
+        "kind": {
+          "enum": [
+            "fact",
+            "episode",
+            "commitment",
+            "preference",
+            "relationship",
+            "behavior",
+            "decision",
+            "goal"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "content": {
+          "description": "Third person, self-contained, absolute dates",
+          "maxLength": 500,
+          "title": "Content",
+          "type": "string"
+        },
+        "importance": {
+          "default": 3,
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Importance",
+          "type": "integer"
+        },
+        "confidence": {
+          "default": 0.8,
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "replaces": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "M-handle this corrects or supersedes",
+          "title": "Replaces"
+        },
+        "person": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Person"
+        },
+        "expires": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Expires"
+        }
+      },
+      "required": [
+        "kind",
+        "content"
+      ],
+      "title": "MemoryWrite",
+      "type": "object"
+    },
+    "ProfileChange": {
+      "description": "Always becomes an approval. Never applied directly.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "responsibility",
+            "goal",
+            "project",
+            "person",
+            "habit",
+            "life_area"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "change": {
+          "enum": [
+            "add",
+            "archive",
+            "pause",
+            "update"
+          ],
+          "title": "Change",
+          "type": "string"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Id"
+        },
+        "title": {
+          "title": "Title",
+          "type": "string"
+        },
+        "details": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Details"
+        },
+        "target_date": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Date"
+        },
+        "evidence": {
+          "description": "What the user said that supports this",
+          "title": "Evidence",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "change",
+        "title",
+        "evidence"
+      ],
+      "title": "ProfileChange",
+      "type": "object"
+    },
+    "TaskCreate": {
+      "properties": {
+        "ref": {
+          "description": "Temporary id for this turn: 'N1', 'N2'...",
+          "title": "Ref",
+          "type": "string"
+        },
+        "title": {
+          "maxLength": 300,
+          "title": "Title",
+          "type": "string"
+        },
+        "due": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Due"
+        },
+        "due_kind": {
+          "default": "none",
+          "enum": [
+            "hard",
+            "soft",
+            "none"
+          ],
+          "title": "Due Kind",
+          "type": "string"
+        },
+        "importance": {
+          "default": 3,
+          "maximum": 5,
+          "minimum": 1,
+          "title": "Importance",
+          "type": "integer"
+        },
+        "consequence_level": {
+          "default": 1,
+          "description": "0 nobody notices .. 3 serious harm to money, career, health or trust",
+          "maximum": 3,
+          "minimum": 0,
+          "title": "Consequence Level",
+          "type": "integer"
+        },
+        "miss_consequence": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Miss Consequence"
+        },
+        "estimate_minutes": {
+          "anyOf": [
+            {
+              "maximum": 6000,
+              "minimum": 5,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimate Minutes"
+        },
+        "estimate_is_from_user": {
+          "default": false,
+          "title": "Estimate Is From User",
+          "type": "boolean"
+        },
+        "area": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Existing life-area name",
+          "title": "Area"
+        },
+        "project": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "P-handle, if any",
+          "title": "Project"
+        },
+        "depends_on": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Depends On",
+          "type": "array"
+        },
+        "not_before": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Not Before"
+        },
+        "work_at": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only if the user named a time to WORK on it",
+          "title": "Work At"
+        }
+      },
+      "required": [
+        "ref",
+        "title"
+      ],
+      "title": "TaskCreate",
+      "type": "object"
+    },
+    "TaskUpdate": {
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "todo",
+                "in_progress",
+                "done",
+                "cancelled",
+                "delegated"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Status"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Title"
+        },
+        "due": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Due"
+        },
+        "importance": {
+          "anyOf": [
+            {
+              "maximum": 5,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Importance"
+        },
+        "estimate_minutes": {
+          "anyOf": [
+            {
+              "maximum": 6000,
+              "minimum": 5,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Estimate Minutes"
+        },
+        "actual_minutes": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Actual Minutes"
+        },
+        "work_at": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only if the user named a time to WORK on it. Does not change the deadline",
+          "title": "Work At"
+        },
+        "user_confirmed": {
+          "default": false,
+          "description": "True only if the user explicitly said this in the current message",
+          "title": "User Confirmed",
+          "type": "boolean"
+        },
+        "reason": {
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "reason"
+      ],
+      "title": "TaskUpdate",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "tasks_create": {
+      "items": {
+        "$ref": "#/$defs/TaskCreate"
+      },
+      "maxItems": 15,
+      "title": "Tasks Create",
+      "type": "array"
+    },
+    "tasks_update": {
+      "items": {
+        "$ref": "#/$defs/TaskUpdate"
+      },
+      "maxItems": 15,
+      "title": "Tasks Update",
+      "type": "array"
+    },
+    "events_create": {
+      "items": {
+        "$ref": "#/$defs/EventCreate"
+      },
+      "maxItems": 10,
+      "title": "Events Create",
+      "type": "array"
+    },
+    "events_update": {
+      "items": {
+        "$ref": "#/$defs/EventUpdate"
+      },
+      "maxItems": 10,
+      "title": "Events Update",
+      "type": "array"
+    },
+    "commitments_create": {
+      "items": {
+        "$ref": "#/$defs/CommitmentCreate"
+      },
+      "maxItems": 10,
+      "title": "Commitments Create",
+      "type": "array"
+    },
+    "commitments_update": {
+      "items": {
+        "$ref": "#/$defs/CommitmentUpdate"
+      },
+      "maxItems": 10,
+      "title": "Commitments Update",
+      "type": "array"
+    },
+    "memories": {
+      "items": {
+        "$ref": "#/$defs/MemoryWrite"
+      },
+      "maxItems": 8,
+      "title": "Memories",
+      "type": "array"
+    },
+    "profile_changes": {
+      "items": {
+        "$ref": "#/$defs/ProfileChange"
+      },
+      "maxItems": 5,
+      "title": "Profile Changes",
+      "type": "array"
+    },
+    "drafts": {
+      "items": {
+        "$ref": "#/$defs/Draft"
+      },
+      "maxItems": 3,
+      "title": "Drafts",
+      "type": "array"
+    },
+    "decision": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DecisionAnalysis"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "research_question": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Queue background research, only when the user asked to look something up",
+      "title": "Research Question"
+    },
+    "replan": {
+      "default": "none",
+      "enum": [
+        "none",
+        "today",
+        "tomorrow",
+        "week"
+      ],
+      "title": "Replan",
+      "type": "string"
+    },
+    "agents": {
+      "items": {
+        "$ref": "#/$defs/AgentNote"
+      },
+      "maxItems": 6,
+      "title": "Agents",
+      "type": "array"
+    },
+    "question": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "At most one clarifying question, only if the answer changes the plan",
+      "title": "Question"
+    },
+    "reply": {
+      "description": "What ALITA says. Spoken-friendly. No claims that something external was sent or agreed.",
+      "title": "Reply",
+      "type": "string"
+    }
+  },
+  "required": [
+    "reply"
+  ],
+  "title": "TurnResult",
+  "type": "object"
+}

@@ -1,0 +1,43 @@
+export interface VoiceLike {
+  id: string;
+  name: string;
+  lang: string;
+}
+
+// Devices don't say how a voice sounds, so this goes by the names their makers use.
+const LIKELY_FEMALE =
+  /(aria|jenny|zira|samantha|victoria|karen|moira|tessa|veena|heera|neerja|swara|nabanita|tanishaa|google us english|female|libby|sonia|natasha|en-us-x-(sfg|tpf|iob|iog)|en-gb-x-(gba|gbc|fis)|en-in-x-(ena|enc|ahp)|bn-(bd|in)-x-(ban|bnf|bnx))/i;
+
+const base = (lang: string) => lang.toLowerCase().split(/[-_]/)[0];
+
+/** The user's pick if the device still has it, else the best match for the language. */
+export function pickVoice<V extends VoiceLike>(
+  voices: readonly V[],
+  lang: string,
+  chosen?: string | null,
+): V | null {
+  const mine = voices.find((v) => v.id === chosen);
+  if (mine) return mine;
+  const wanted = lang.toLowerCase().replace("_", "-");
+  const exact = voices.filter((v) => v.lang.toLowerCase().replace("_", "-") === wanted);
+  const close = voices.filter((v) => base(v.lang) === base(lang));
+  for (const pool of [exact, close]) {
+    const best = pool.find((v) => LIKELY_FEMALE.test(v.name) || LIKELY_FEMALE.test(v.id));
+    if (best) return best;
+  }
+  return exact[0] ?? close[0] ?? null;
+}
+
+/** What gets read aloud: plain words, and her name said the way it should be. */
+export const speakable = (text: string) =>
+  text
+    .replace(/https?:\/\/\S+/g, "a link")
+    .replace(/[*_#`]/g, "")
+    .replace(/\bALITA\b/g, "Aleeta");
+
+export const LANGUAGES = [
+  { code: "en-US", label: "English (US)" },
+  { code: "en-IN", label: "English (India)" },
+  { code: "en-GB", label: "English (UK)" },
+  { code: "bn-BD", label: "বাংলা (Bangla)" },
+] as const;

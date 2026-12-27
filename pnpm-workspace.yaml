@@ -1,0 +1,18 @@
+packages:
+  - apps/*
+  - packages/*
+  - services/*
+# Metro and Gradle expect a flat node_modules, and Windows path limits are kinder to it.
+nodeLinker: hoisted
+allowBuilds:
+  sharp: true
+  unrs-resolver: true
+  esbuild: true
+  supabase: true
+  "@parcel/watcher": false
+minimumReleaseAgeExclude:
+  - "@tanstack/query-core@5.108.11"
+  - "@tanstack/react-query@5.108.11"
+# Large platform binaries need patience on slow connections.
+fetchTimeout: 900000
+networkConcurrency: 4

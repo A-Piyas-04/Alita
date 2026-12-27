@@ -1,0 +1,40 @@
+# Decisions
+Append-only. Newest last. Format: `D-nn | date | decision | why`.
+
+- D-01 | 2026-12-28 | API runs as FastAPI on Vercel Functions, not Render | Render's free service sleeps and wakes slowly; Vercel Hobby needs no card and one account hosts web and API.
+- D-02 | 2026-12-28 | Scheduling by Supabase pg_cron waking the API only when a job is due | True background work at $0 with no always-on server.
+- D-03 | 2026-12-28 | Custom supervisor, no LangGraph | One call per turn. A graph framework adds size and calls without benefit here.
+- D-04 | 2026-12-28 | `gemini-3.5-flash-lite` for almost everything | About 500 free requests/day against 20 for the Flash models.
+- D-05 | 2026-12-28 | Clients read and write only through the API | One place for rules, permissions and audit.
+- D-06 | 2026-12-28 | V1 drafts messages, never sends | The brief puts email and messaging integrations in V2; approval stays meaningful.
+- D-07 | 2026-12-28 | React Native StyleSheet with shared tokens, not NativeWind | Fewer moving parts across fast Expo releases.
+- D-08 | 2026-12-28 | Android and web only | iOS distribution needs a paid Apple account.
+- D-09 | 2026-12-28 | Region Mumbai for database and API | Closest to the owner's time zone (Asia/Dhaka); keep both in the same region.
+- D-10 | 2026-12-28 | **Nothing is deployed by the build.** Phase 10 ends at "ready to deploy" with `DEPLOY.md` | The owner asked to deploy by hand later. This overrides docs 09 and 10.
+- D-11 | 2026-12-28 | Synchronous psycopg in FastAPI threads, not async | Simplest code that fits short functions; LLM and HTTP calls never hold a transaction.
+- D-12 | 2026-12-28 | `elevated()` runs single statements on server-only tables (usage, jobs, OAuth state) inside user requests | Those tables have no client grants, by design.
+- D-13 | 2026-12-28 | Background work also uses `user_tx` once it knows the user | RLS then protects jobs as well as requests.
+- D-14 | 2026-12-28 | API tests use a throwaway pgvector container with small stand-ins for auth, vault, pg_net and pg_cron | Fast and offline. The real migrations and `smoke.sql` also ran on the full local Supabase.
+- D-15 | 2026-12-28 | `.env.example` is gitignored; the committed template is `env.example` | The owner's `.env.example` holds what looks like a real key.
+- D-16 | 2026-12-28 | One React version (19.3.0) and pnpm's hoisted linker | Expo and Metro need a single copy; the hoisted layout is the one Expo documents for pnpm.
+- D-17 | 2026-12-28 | Next's `cacheComponents` is off; `style-src-attr 'unsafe-inline'` is allowed | A nonce CSP needs dynamic rendering, and the calendar positions blocks with inline styles. Scripts stay strict.
+- D-18 | 2026-12-28 | A user's day starts at the end of sleep, 04:00 at the latest | "Tonight" at 00:30 should still mean the same evening.
+- D-19 | 2026-12-28 | Third migration: `plan_proposals`, `llm_limits`, `oauth_states`, `work_at` and tighter grants | Replan previews, quota shared between function instances, and safe Google sign-in need storage.
+- D-20 | 2026-12-28 | Approving a renegotiation creates the draft and moves the work; the promise itself moves only on "They agreed" | Non-negotiable 5.
+- D-21 | 2026-12-28 | When code can compute a date from the user's words, it wins over the model's date | Non-negotiable 3.
+- D-22 | 2026-12-28 | Extra endpoints beyond the first draft of doc 06 (now listed there) | "They said no", recovery, own blocks, sync now, usage and account deletion needed one each.
+- D-23 | 2026-12-28 | Agent runs are summarised from what code did, not from the model's own account | Non-negotiable 6.
+- D-24 | 2026-12-28 | Briefs and reviews don't count toward the daily nudge cap; reminders are events 15 minutes ahead plus work the user pinned | The user asked for those times explicitly. Everything else is a nudge.
+- D-25 | 2026-12-28 | The morning job marks silent past blocks as missed, and replans only if autonomy is "auto" | Unconfirmed work must not vanish, and calendars must not move without permission.
+- D-26 | 2026-12-28 | With autonomy "ask", new work is placed automatically but moving existing blocks needs a yes | Placing a new task disturbs nothing.
+- D-27 | 2026-12-28 | Late evening and weekly reviews are skipped when their period has passed | A review of yesterday at noon is noise.
+- D-28 | 2026-12-28 | ICS files up to 5 MB; full Google resync weekly; failed pushes are not retried | Bounded work; the in-app notification always exists.
+- D-29 | 2026-12-28 | The schema sent to Gemini has no bounds or patterns; they become hints, and Pydantic still enforces them | The API refuses the full schema with "too many states".
+- D-30 | 2026-12-28 | `reply` is the last field, and lists and enums are required, in the model's output | Measured on the real model: it then extracts first and describes what it extracted.
+- D-31 | 2026-12-28 | `services/api/app/ai` is the source for schemas and prompts; `scripts/sync-spec.mjs` copies them to `spec/`, and a test compares them | One place to edit.
+- D-32 | 2026-12-28 | Any error from the Gemini SDK that isn't an API answer counts as temporary | A read timeout must queue the message, not return a 500.
+- D-33 | 2026-12-28 | Memory similarity floors 0.60 (maybe) and 0.66 (clearly) for `gemini-embedding-2` | Measured on real sentence pairs.
+- D-34 | 2026-12-28 | Pinned blocks count as planned work in capacity | Otherwise a full day looks free.
+- D-35 | 2026-12-28 | One `calls` object in `packages/api-client` names every server call for both clients | Web and Android cannot drift apart.
+- D-36 | 2026-12-28 | The Supabase CLI is a dev dependency; Vercel's daily cron stays as a backup to pg_cron | No global installs; one missed scheduler doesn't silence ALITA.
+- D-37 | 2026-12-28 | jsdom 27 and the TypeScript versions chosen by each scaffold | Newest that support Node 22.14 and the frameworks.

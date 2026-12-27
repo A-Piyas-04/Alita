@@ -1,0 +1,949 @@
+"""What goes over the wire. The OpenAPI contract, and so the TypeScript client, comes from here."""
+
+from __future__ import annotations
+
+from datetime import date, datetime, time
+from typing import Annotated, Any, Literal
+from uuid import UUID
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+
+from .engine.dates import is_timezone
+
+Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+Weekday = Annotated[int, Field(ge=1, le=7)]
+
+
+def _aware(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        raise ValueError("needs a timezone")
+    return value
+
+
+def _zone(value: str) -> str:
+    if not is_timezone(value):
+        raise ValueError("unknown time zone")
+    return value
+
+
+Moment = Annotated[datetime, AfterValidator(_aware)]
+
+
+class In(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Out(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+
+class Row(Out):
+    id: UUID
+    created_at: datetime
+    updated_at: datetime
+
+
+class Page[T](Out):
+    items: list[T]
+    next_cursor: str | None = None
+
+
+class Done(Out):
+    ok: bool = True
+    activity_id: UUID | None = None
+
+
+# ---------------------------------------------------------------- profile
+AutonomyLevel = Literal["auto", "ask"]
+
+
+class Autonomy(BaseModel):
+    move_flexible_blocks: AutonomyLevel = "auto"
+    send_reminders: AutonomyLevel = "auto"
+    create_calendar_events: AutonomyLevel = "ask"
+
+
+class ProfileFields(BaseModel):
+    display_name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] = ""
+    timezone: Annotated[str, AfterValidator(_zone)] = "Asia/Dhaka"
+    locale: Annotated[str, StringConstraints(max_length=20)] = "en"
+    voice_lang: Annotated[str, StringConstraints(max_length=20)] = "en-US"
+    work_start: time = time(9)
+    work_end: time = time(21)
+    sleep_start: time = time(0)
+    sleep_end: time = time(7, 30)
+    weekend_days: list[Weekday] = [5, 6]
+    work_on_weekends: bool = False
+    quiet_start: time = time(22, 30)
+    quiet_end: time = time(8)
+    briefing_time: time = time(8, 15)
+    evening_review_time: time = time(21, 30)
+    weekly_review_dow: Weekday = 6
+    weekly_review_time: time = time(18)
+    max_daily_nudges: Annotated[int, Field(ge=0, le=20)] = 5
+    proactive_paused_until: Moment | None = None
+    autonomy: Autonomy = Autonomy()
+    tts_enabled: bool = False
+    tts_voice: str | None = None
+    theme: Literal["dark", "light", "system"] = "dark"
+    voice_send_immediately: bool = False
+    lock_screen_detail: bool = True
+    notification_prefs: dict[str, bool] = {}
+
+
+class Profile(ProfileFields, Out):
+    user_id: UUID
+    email: str = ""
+    estimate_multiplier: float
+    privacy_ack_at: datetime | None
+    onboarded_at: datetime | None
+
+
+class ProfilePatch(ProfileFields, In):
+    privacy_acknowledged: bool = False
+    onboarded: bool = False
+
+
+# ---------------------------------------------------------------- life
+AreaKind = Literal[
+    "professional",
+    "education",
+    "social",
+    "family",
+    "personal_projects",
+    "recreation",
+    "personal_growth",
+    "life_decisions",
+    "custom",
+]
+
+
+class AreaFields(BaseModel):
+    kind: AreaKind = "custom"
+    color: Annotated[str, StringConstraints(pattern=r"^#[0-9A-Fa-f]{6}$")] | None = None
+    is_protected: bool = False
+    weekly_target_minutes: Annotated[int, Field(ge=0, le=10080)] | None = None
+    sort_order: int = 0
+
+
+class AreaIn(AreaFields, In):
+    name: Title
+
+
+class AreaPatch(AreaFields, In):
+    name: Title = ""
+
+
+class Area(AreaFields, Row):
+    name: str
+    archived_at: datetime | None
+
+
+class ResponsibilityFields(BaseModel):
+    area_id: UUID | None = None
+    role: Text | None = None
+    status: Literal["active", "paused", "archived"] = "active"
+    started_on: date | None = None
+    ended_on: date | None = None
+    notes: Text | None = None
+
+
+class ResponsibilityIn(ResponsibilityFields, In):
+    title: Title
+
+
+class ResponsibilityPatch(ResponsibilityFields, In):
+    title: Title = ""
+
+
+class Responsibility(ResponsibilityFields, Row):
+    title: str
+
+
+class PersonFields(BaseModel):
+    area_id: UUID | None = None
+    aliases: list[Title] = []
+    relation: Text | None = None
+    notes: Text | None = None
+    contact: dict[Literal["email", "phone", "whatsapp"], str] = {}
+    desired_contact_days: Annotated[int, Field(gt=0, le=3650)] | None = None
+    last_contact_at: Moment | None = None
+
+
+class PersonIn(PersonFields, In):
+    name: Title
+
+
+class PersonPatch(PersonFields, In):
+    name: Title = ""
+
+
+class Person(PersonFields, Row):
+    name: str
+    archived_at: datetime | None
+
+
+class GoalFields(BaseModel):
+    area_id: UUID | None = None
+    why: Text | None = None
+    horizon: Literal["short", "medium", "long"] = "medium"
+    target_date: date | None = None
+    status: Literal["active", "paused", "achieved", "dropped"] = "active"
+    progress: Annotated[int, Field(ge=0, le=100)] = 0
+
+
+class GoalIn(GoalFields, In):
+    title: Title
+
+
+class GoalPatch(GoalFields, In):
+    title: Title = ""
+
+
+class Goal(GoalFields, Row):
+    title: str
+    last_reviewed_at: datetime | None
+
+
+class ProjectFields(BaseModel):
+    area_id: UUID | None = None
+    goal_id: UUID | None = None
+    notes: Text | None = None
+    status: Literal["active", "paused", "done", "dropped"] = "active"
+    target_date: date | None = None
+
+
+class ProjectIn(ProjectFields, In):
+    title: Title
+
+
+class ProjectPatch(ProjectFields, In):
+    title: Title = ""
+
+
+class Project(ProjectFields, Row):
+    title: str
+
+
+class HabitFields(BaseModel):
+    area_id: UUID | None = None
+    days: list[Weekday] = [1, 2, 3, 4, 5, 6, 7]
+    preferred_time: time | None = None
+    duration_minutes: Annotated[int, Field(ge=5, le=480)] = 30
+    active: bool = True
+
+
+class HabitIn(HabitFields, In):
+    title: Title
+
+
+class HabitPatch(HabitFields, In):
+    title: Title = ""
+
+
+class Habit(HabitFields, Row):
+    title: str
+    done_dates: list[date] = []
+
+
+class HabitLogIn(In):
+    done_on: date | None = None
+    done: bool = True
+
+
+# ---------------------------------------------------------------- planner
+TaskStatus = Literal["todo", "in_progress", "done", "cancelled", "delegated"]
+
+
+class TaskFields(BaseModel):
+    area_id: UUID | None = None
+    project_id: UUID | None = None
+    goal_id: UUID | None = None
+    notes: Text | None = None
+    importance: Annotated[int, Field(ge=1, le=5)] = 3
+    consequence_level: Annotated[int, Field(ge=0, le=3)] = 1
+    miss_consequence: Text | None = None
+    estimate_minutes: Annotated[int, Field(ge=5, le=6000)] | None = None
+    due_at: Moment | None = None
+    due_kind: Literal["hard", "soft", "none"] | None = None
+    not_before: Moment | None = None
+
+
+class TaskIn(TaskFields, In):
+    title: Title
+
+
+class TaskPatch(TaskFields, In):
+    title: Title = ""
+    status: TaskStatus = "todo"
+    delegated_to: UUID | None = None
+
+
+class Task(TaskFields, Row):
+    title: str
+    status: TaskStatus
+    due_kind: Literal["hard", "soft", "none"]
+    estimate_source: Literal["user", "ai", "default"]
+    actual_minutes: int | None
+    delegated_to: UUID | None
+    postponed_count: int
+    completed_at: datetime | None
+    source_message_id: UUID | None
+    depends_on: list[UUID] = []
+    why: str | None = None
+    at_risk: bool = False
+
+
+class TaskComplete(In):
+    actual_minutes: Annotated[int, Field(ge=0, le=6000)] | None = None
+
+
+class TaskPostpone(In):
+    not_before: Moment
+    due_at: Moment | None = None
+
+
+class DependenciesIn(In):
+    depends_on: Annotated[list[UUID], Field(max_length=20)]
+
+
+class EventFields(BaseModel):
+    area_id: UUID | None = None
+    notes: Text | None = None
+    location: Text | None = None
+    all_day: bool = False
+    flexibility: Literal["fixed", "flexible"] = "fixed"
+    status: Literal["confirmed", "tentative", "cancelled"] = "confirmed"
+    person_ids: list[UUID] = []
+
+
+class EventIn(EventFields, In):
+    title: Title
+    starts_at: Moment
+    ends_at: Moment
+
+
+class EventPatch(EventFields, In):
+    title: Title = ""
+    starts_at: Moment | None = None
+    ends_at: Moment | None = None
+
+
+class Event(EventFields, Row):
+    title: str
+    starts_at: datetime
+    ends_at: datetime
+    source: Literal["alita", "google", "ics"]
+
+
+class BlockPatch(In):
+    starts_at: Moment | None = None
+    ends_at: Moment | None = None
+    is_locked: bool | None = None
+    status: Literal["planned", "done", "missed"] | None = None
+
+
+class BlockIn(In):
+    task_id: UUID
+    starts_at: Moment
+    ends_at: Moment | None = None
+
+
+class Block(Row):
+    task_id: UUID | None
+    habit_id: UUID | None
+    title: str
+    starts_at: datetime
+    ends_at: datetime
+    kind: Literal["work", "personal", "leisure", "habit"]
+    status: Literal["planned", "done", "missed", "moved"]
+    is_locked: bool
+
+
+class CommitmentFields(BaseModel):
+    person_id: UUID | None = None
+    counterparty: Text | None = None
+    task_id: UUID | None = None
+    direction: Literal["i_owe", "they_owe"] = "i_owe"
+
+
+class CommitmentIn(CommitmentFields, In):
+    title: Title
+    promised_due_at: Moment | None = None
+
+
+CommitmentStatus = Literal["open", "renegotiating", "fulfilled", "cancelled"]
+
+
+class CommitmentPatch(CommitmentFields, In):
+    title: Title = ""
+    promised_due_at: Moment | None = None
+    proposed_due_at: Moment | None = None
+    status: Literal["open", "renegotiating", "fulfilled", "cancelled"] = "open"
+
+
+class Commitment(CommitmentFields, Row):
+    title: str
+    promised_due_at: datetime | None
+    proposed_due_at: datetime | None
+    status: Literal["open", "renegotiating", "fulfilled", "cancelled"]
+    fulfilled_at: datetime | None
+    who: str | None = None
+
+
+class PlanOption(Out):
+    kind: str
+    label: str
+
+
+class Declined(Out):
+    message: str
+    options: list[PlanOption]
+
+
+class ConfirmNewDate(In):
+    new_due_at: Moment
+
+
+# ---------------------------------------------------------------- plans
+Scope = Literal["today", "tomorrow", "week"]
+
+
+class Capacity(Out):
+    day: date
+    usable: int
+    planned: int
+    open: int
+
+
+class Protected(Out):
+    title: str
+    starts_at: datetime
+    ends_at: datetime
+
+
+class Planner(Out):
+    events: list[Event]
+    blocks: list[Block]
+    due: list[Task]
+    protected: list[Protected]
+    capacity: list[Capacity]
+
+
+class PlanChange(Out):
+    task_id: UUID
+    title: str
+    starts_at: datetime
+    ends_at: datetime
+    block_id: UUID | None = None
+    from_start: datetime | None = None
+    from_end: datetime | None = None
+
+
+class Unplaced(Out):
+    task_id: UUID
+    title: str
+    needed: int
+    available: int
+    reason: str
+    options: list[PlanOption]
+
+
+class Clash(Out):
+    first_id: UUID
+    first_title: str
+    second_id: UUID
+    second_title: str
+    second_kind: str
+    starts_at: datetime
+    ends_at: datetime
+
+
+class Proposal(Out):
+    id: UUID | None
+    scope: Scope
+    add: list[PlanChange]
+    move: list[PlanChange]
+    remove: list[PlanChange]
+    unplaced: list[Unplaced]
+    conflicts: list[Clash]
+    summary: str
+
+
+class ReplanIn(In):
+    scope: Scope = "today"
+
+
+class ApplyIn(In):
+    proposal_id: UUID
+
+
+class Recovered(Out):
+    action: Literal["slot", "suggest_drop", "no_room"]
+    message: str
+    proposal: Proposal | None
+    approval_id: UUID | None = None
+    proposed_due_at: datetime | None = None
+
+
+# ---------------------------------------------------------------- mind
+MemoryKind = Literal[
+    "fact", "episode", "commitment", "preference", "relationship", "behavior", "decision", "goal"
+]
+
+
+class MemoryIn(In):
+    kind: MemoryKind = "fact"
+    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+    importance: Annotated[int, Field(ge=1, le=5)] = 3
+    sensitivity: Literal["normal", "private"] = "normal"
+    pinned: bool = False
+    person_id: UUID | None = None
+
+
+class MemoryPatch(In):
+    kind: MemoryKind = "fact"
+    content: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)
+    ] = " "
+    importance: Annotated[int, Field(ge=1, le=5)] = 3
+    sensitivity: Literal["normal", "private"] = "normal"
+    pinned: bool = False
+    person_id: UUID | None = None
+
+
+class Memory(Row):
+    kind: MemoryKind
+    content: str
+    importance: int
+    confidence: float
+    sensitivity: Literal["normal", "private"]
+    status: Literal["active", "superseded", "archived"]
+    pinned: bool
+    edited_by_user: bool
+    person_id: UUID | None
+    source_message_id: UUID | None
+    source_text: str | None = None
+    source_at: datetime | None = None
+    last_confirmed_at: datetime
+    expires_at: datetime | None
+
+
+class DecisionOption(BaseModel):
+    name: str
+    upside: str | None = None
+    downside: str | None = None
+    risk: str | None = None
+
+
+class DecisionFields(BaseModel):
+    context: Text | None = None
+    options: list[DecisionOption] = []
+    recommendation: Text | None = None
+    choice: Text | None = None
+    reasoning: Text | None = None
+    status: Literal["open", "decided", "dropped"] = "open"
+    revisit_at: Moment | None = None
+
+
+class DecisionIn(DecisionFields, In):
+    title: Title
+
+
+class DecisionPatch(DecisionFields, In):
+    title: Title = ""
+
+
+class Decision(DecisionFields, Row):
+    title: str
+    decided_at: datetime | None
+
+
+# ---------------------------------------------------------------- chat
+AgentSlug = Literal[
+    "planning",
+    "memory",
+    "monitoring",
+    "decision",
+    "communication",
+    "goal",
+    "research",
+    "personal_life",
+    "automation",
+]
+CardType = Literal[
+    "task_created",
+    "task_updated",
+    "event_created",
+    "event_updated",
+    "commitment",
+    "plan_proposal",
+    "conflict",
+    "approval",
+    "draft",
+    "memory_saved",
+    "decision",
+    "research_queued",
+    "notice",
+]
+
+
+class CardAction(Out):
+    kind: str
+    label: str
+    target: str | None = None
+
+
+class CardLine(Out):
+    label: str
+    before: str | None = None
+    after: str | None = None
+
+
+class Card(Out):
+    type: CardType
+    title: str
+    detail: str | None = None
+    entity_id: UUID | None = None
+    actions: list[CardAction] = []
+    lines: list[CardLine] = []
+    undo_activity_id: UUID | None = None
+
+
+class Message(Out):
+    id: UUID
+    conversation_id: UUID
+    role: Literal["user", "alita"]
+    content: str
+    input_mode: Literal["text", "voice", "proactive"]
+    cards: list[Card]
+    status: Literal["complete", "queued", "processing", "failed"]
+    client_message_id: UUID | None
+    reply_to: UUID | None
+    created_at: datetime
+
+
+class ChatIn(In):
+    conversation_id: UUID | None = None
+    client_message_id: UUID
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    input_mode: Literal["text", "voice"] = "text"
+    agent: AgentSlug | None = None
+    think_harder: bool = False
+
+
+class AiStatus(Out):
+    state: Literal["ready", "demo", "out_of_quota", "unavailable"]
+    message: str | None = None
+    resets_at: datetime | None = None
+
+
+class ChatOut(Out):
+    conversation_id: UUID
+    user_message: Message
+    reply: Message | None
+    ai: AiStatus
+
+
+class Conversation(Row):
+    title: str | None
+    agent: AgentSlug | None
+    last_message_at: datetime | None = None
+    preview: str | None = None
+
+
+class Transcript(Out):
+    text: str
+
+
+# ---------------------------------------------------------------- agents, approvals, activity
+class Agent(Out):
+    slug: AgentSlug
+    name: str
+    description: str
+    enabled: bool
+    can_disable: bool
+    extra_instructions: str | None
+    last_run_at: datetime | None
+    last_summary: str | None
+
+
+class AgentPatch(In):
+    enabled: bool = True
+    extra_instructions: Annotated[str, StringConstraints(max_length=1000)] | None = None
+
+
+class AgentRun(Out):
+    id: UUID
+    agent: str
+    trigger: Literal["chat", "schedule", "event", "user"]
+    status: Literal["running", "done", "failed", "skipped"]
+    summary: str | None
+    llm_calls: int
+    started_at: datetime
+    finished_at: datetime | None
+
+
+class Draft(Row):
+    person_id: UUID | None
+    commitment_id: UUID | None
+    recipient: str | None
+    channel: Literal["email", "whatsapp", "sms", "other"]
+    subject: str | None
+    body: str
+    status: Literal["draft", "approved", "sent", "discarded"]
+    sent_at: datetime | None
+    contact: dict[str, str] = {}
+
+
+class DraftPatch(In):
+    recipient: Text | None = None
+    channel: Literal["email", "whatsapp", "sms", "other"] = "other"
+    subject: Text | None = None
+    body: Text = ""
+    status: Literal["discarded"] | None = None
+
+
+class Approval(Row):
+    agent: str
+    action_type: str
+    title: str
+    rationale: str
+    payload: dict[str, Any]
+    lines: list[CardLine] = []
+    draft: Draft | None = None
+    status: Literal["pending", "approved", "rejected", "expired", "executed", "failed"]
+    expires_at: datetime
+    decided_at: datetime | None
+    result: dict[str, Any] | None
+
+
+class ApprovalEdit(In):
+    title: Title | None = None
+    details: Text | None = None
+    subject: Text | None = None
+    body: Text | None = None
+    proposed_due_at: Moment | None = None
+    starts_at: Moment | None = None
+    ends_at: Moment | None = None
+
+
+class ApproveIn(In):
+    edits: ApprovalEdit | None = None
+
+
+class ApproveOut(Out):
+    approval: Approval
+    message: str
+    replaced_by: UUID | None = None
+    activity_id: UUID | None = None
+
+
+class Activity(Out):
+    id: UUID
+    actor: str
+    action: str
+    entity_type: str | None
+    entity_id: UUID | None
+    summary: str
+    reason: str | None
+    changes: list[CardLine] = []
+    undoable: bool
+    undone_at: datetime | None
+    created_at: datetime
+
+
+# ---------------------------------------------------------------- proactive
+class InsightAction(Out):
+    kind: str
+    label: str
+
+
+class Insight(Row):
+    kind: str
+    severity: Literal["low", "normal", "urgent"]
+    title: str
+    body: str
+    entity_type: str | None
+    entity_id: UUID | None
+    actions: list[InsightAction]
+    status: Literal["new", "shown", "acted", "dismissed", "snoozed"]
+    snoozed_until: datetime | None
+
+
+class ActIn(In):
+    action: str
+
+
+class ActOut(Out):
+    message: str
+    route: str | None = None
+    prompt: str | None = None
+    proposal: Proposal | None = None
+    approval_id: UUID | None = None
+
+
+class SnoozeIn(In):
+    until: Moment | None = None
+
+
+class Notification(Out):
+    id: UUID
+    insight_id: UUID | None
+    title: str
+    body: str
+    data: dict[str, Any]
+    urgent: bool
+    status: Literal["pending", "sent", "failed", "suppressed"]
+    sent_at: datetime | None
+    read_at: datetime | None
+    created_at: datetime
+
+
+class ReadIn(In):
+    ids: list[UUID] | None = None
+
+
+class Reminder(Out):
+    key: str
+    title: str
+    body: str
+    at: datetime
+    route: str
+    urgent: bool = False
+    task_id: UUID | None = None
+
+
+class Reminders(Out):
+    items: list[Reminder]
+    generated_at: datetime
+
+
+class DeviceIn(In):
+    platform: Literal["android", "ios", "web"]
+    expo_push_token: Annotated[str, StringConstraints(max_length=200)] | None = None
+    push_mode: Literal["remote", "local", "none"] = "none"
+
+
+class Device(Out):
+    id: UUID
+    platform: Literal["android", "ios", "web"]
+    push_mode: Literal["remote", "local", "none"]
+    last_seen_at: datetime
+
+
+class Review(Out):
+    id: UUID
+    kind: Literal["morning", "evening", "weekly"]
+    period_start: date
+    headline: str
+    body: str
+    suggestion: str | None = None
+    questions: list[str] = []
+    patterns: list[str] = []
+    next_week_focus: list[str] = []
+    generated_by: Literal["llm", "template"]
+    created_at: datetime
+
+
+class NextItem(Out):
+    kind: Literal["event", "block", "due", "habit"]
+    id: UUID
+    task_id: UUID | None = None
+    title: str
+    starts_at: datetime
+    ends_at: datetime | None = None
+    note: str
+
+
+class Today(Out):
+    day: date
+    greeting: str
+    name: str
+    brief: Review | None
+    next: list[NextItem]
+    attention: list[Insight]
+    approvals: list[Approval]
+    suggestion: Insight | None
+    pending_approvals: int
+    unread_notifications: int
+    free_minutes: int
+    usable_minutes: int
+    ai: AiStatus
+
+
+# ---------------------------------------------------------------- life hub, research, integrations
+class Life(Out):
+    areas: list[Area]
+    responsibilities: list[Responsibility]
+    goals: list[Goal]
+    projects: list[Project]
+    people: list[Person]
+    habits: list[Habit]
+    decisions: list[Decision]
+    proposals: list[Approval]
+
+
+class ResearchIn(In):
+    question: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=500)]
+
+
+class Finding(Out):
+    claim: str
+    source_ids: list[str]
+
+
+class Source(Out):
+    id: str
+    title: str
+    url: str
+
+
+class Research(Row):
+    question: str
+    status: Literal["queued", "running", "done", "failed"]
+    summary: str | None
+    findings: list[Finding]
+    sources: list[Source]
+    limited: bool = False
+
+
+class Integration(Out):
+    provider: Literal["google_calendar", "ics"]
+    status: Literal["connected", "needs_reauth", "disconnected", "unavailable"]
+    last_synced_at: datetime | None = None
+    last_error: str | None = None
+    label: str | None = None
+
+
+class IcsIn(In):
+    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=2000)]
+
+
+class AuthStart(Out):
+    url: str
+
+
+class ModelUse(Out):
+    role: Literal["main", "backup", "smart"]
+    model: str
+    used: int
+    limit: int
+    available: bool
+
+
+class AiUsage(Out):
+    status: AiStatus
+    models: list[ModelUse]
+    resets_at: datetime
+    background_share: float
+
+
+class HealthDeep(Out):
+    ok: bool
+    database: bool
+    models: dict[str, bool]
+    late_jobs: int
+    dead_jobs: int
+    ai: AiUsage

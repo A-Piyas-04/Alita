@@ -1,0 +1,11 @@
+{
+  "name": "api",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "node ../../scripts/uv.mjs run uvicorn app.main:app --port 8000 --reload --reload-dir app",
+    "lint": "node ../../scripts/uv.mjs run ruff check . && node ../../scripts/uv.mjs run ruff format --check .",
+    "typecheck": "node ../../scripts/uv.mjs run mypy app",
+    "test": "node ../../scripts/uv.mjs run pytest -q"
+  }
+}

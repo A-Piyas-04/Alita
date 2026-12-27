@@ -1,0 +1,32 @@
+{
+  "name": "alita",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@11.9.0",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "setup": "node scripts/setup-secrets.mjs && node scripts/check-env.mjs",
+    "check-env": "node scripts/check-env.mjs",
+    "dev": "turbo run dev --filter=web --filter=api",
+    "mobile": "pnpm --filter mobile start",
+    "build": "turbo run build",
+    "test": "node scripts/test-db.mjs up && turbo run test",
+    "lint": "turbo run lint && prettier --check --log-level warn .",
+    "format": "prettier --write --log-level warn . && node scripts/uv.mjs run ruff format .",
+    "typecheck": "turbo run typecheck",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "e2e": "pnpm --filter web e2e",
+    "eval": "node scripts/uv.mjs run python -m evals.run",
+    "gen:api": "node scripts/gen-api.mjs",
+    "db:start": "supabase start -x studio,imgproxy,mailpit,logflare,vector,storage-api,edge-runtime,postgres-meta,supavisor,postgrest",
+    "db:cron": "node scripts/local-cron.mjs",
+    "db:stop": "supabase stop"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "supabase": "^3.8.0",
+    "turbo": "^2.11.17"
+  }
+}
