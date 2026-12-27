@@ -18,6 +18,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
               count < 2 &&
               !(error instanceof ApiError && error.status >= 400 && error.status < 500),
           },
+          // Without a connection, say so at once instead of holding the button down.
+          mutations: { networkMode: "always" },
         },
       }),
   );

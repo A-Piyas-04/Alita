@@ -1,0 +1,173 @@
+import { type AgentSlug, type Message, relativeDay } from "@alita/api-client";
+import { History, SquarePen } from "@/components/icons";
+import { useState } from "react";
+import { FlatList, KeyboardAvoidingView, View } from "react-native";
+import { composer, focusWish } from "@/lib/ask";
+import { useTz } from "@/lib/data";
+import type { Waiting } from "@/lib/outbox";
+import { type Thread, useThread } from "@/lib/thread";
+import { Sheet } from "../sheet";
+import { Trouble } from "../show";
+import { T } from "../text";
+import { Button, IconButton, Loading, RowButton, Wrap } from "../ui";
+import { Composer } from "./composer";
+import { MessageRow, WaitingRow } from "./message";
+
+const STARTERS = ["Here's what's on my plate today: ", "I couldn't finish ", "Help me decide "];
+
+type Line =
+  | { key: string; kind: "message"; message: Message; day: string | null; said?: string }
+  | { key: string; kind: "waiting"; message: Waiting };
+
+export function ChatView({
+  agent,
+  header,
+}: {
+  agent: AgentSlug | null;
+  header: (tools: React.ReactNode) => React.ReactNode;
+}) {
+  const thread = useThread(agent);
+  const { messages, waiting, history } = thread;
+  const tz = useTz();
+  const start = (text: string) => {
+    composer.write({ ...composer.read(), [thread.thread]: text });
+    focusWish.make();
+  };
+  const dayOf = (m: Message) => relativeDay(m.created_at, tz);
+  const lines: Line[] = [
+    ...messages.map((m, i): Line => ({
+      key: m.client_message_id ?? m.id,
+      kind: "message",
+      message: m,
+      day: i === 0 || dayOf(messages[i - 1]!) !== dayOf(m) ? dayOf(m) : null,
+      said: messages.find((x) => x.id === m.reply_to)?.content,
+    })),
+    ...waiting.map((w): Line => ({ key: w.id, kind: "waiting", message: w })),
+  ];
+  return (
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      {header(<ChatTools thread={thread} />)}
+      <View style={{ flex: 1 }}>
+        {thread.loading || thread.trouble || !lines.length ? (
+          <View style={{ flex: 1, paddingHorizontal: 20, justifyContent: "center" }}>
+            {thread.loading ? (
+              <View style={{ flex: 1 }}>
+                <Loading label="Loading the conversation" />
+              </View>
+            ) : thread.trouble ? (
+              <Trouble error={thread.trouble.error} retry={() => void thread.trouble!.refetch()} />
+            ) : (
+              <Opening start={start} />
+            )}
+          </View>
+        ) : (
+          <FlatList
+            inverted
+            data={[...lines].reverse()}
+            keyExtractor={(l) => l.key}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            contentContainerStyle={{ paddingHorizontal: 20, paddingVertical: 16, gap: 12 }}
+            ListFooterComponent={
+              history.hasNextPage ? (
+                <Button
+                  small
+                  look="bare"
+                  busy={history.isFetchingNextPage}
+                  onPress={() => void history.fetchNextPage()}
+                >
+                  Show earlier messages
+                </Button>
+              ) : undefined
+            }
+            renderItem={({ item: l }) =>
+              l.kind === "waiting" ? (
+                <WaitingRow message={l.message} go={thread.go} />
+              ) : (
+                <View style={{ gap: 12 }}>
+                  {l.day && (
+                    <T size="caption" tone="faint" style={{ textAlign: "center", paddingTop: 8 }}>
+                      {l.day}
+                    </T>
+                  )}
+                  <MessageRow message={l.message} said={l.said} again={thread.again} />
+                </View>
+              )
+            }
+          />
+        )}
+      </View>
+      <Composer key={thread.thread} thread={thread} />
+    </KeyboardAvoidingView>
+  );
+}
+
+const Opening = ({ start }: { start: (text: string) => void }) => (
+  <View style={{ gap: 8 }}>
+    <T display size="title">
+      Tell me what’s on your plate.
+    </T>
+    <T tone="muted">Say it the way it comes out. I’ll sort it into your day.</T>
+    <Wrap style={{ paddingTop: 12 }}>
+      {STARTERS.map((s) => (
+        <Button key={s} small onPress={() => start(s)}>
+          {`${s.trim().replace(/:$/, "")}…`}
+        </Button>
+      ))}
+    </Wrap>
+  </View>
+);
+
+function ChatTools({ thread }: { thread: Thread }) {
+  const tz = useTz();
+  const [open, setOpen] = useState(false);
+  return (
+    <View style={{ flexDirection: "row" }}>
+      {thread.conversations.length > 0 && (
+        <IconButton icon={History} label="Earlier conversations" onPress={() => setOpen(true)} />
+      )}
+      <IconButton
+        icon={SquarePen}
+        label="New conversation"
+        onPress={() => {
+          thread.choose(null);
+          focusWish.make();
+        }}
+      />
+      {open && (
+        <Sheet title="Earlier conversations" onClose={() => setOpen(false)} fixed>
+          <FlatList
+            data={thread.conversations}
+            keyExtractor={(c) => c.id}
+            renderItem={({ item: c }) => (
+              <RowButton
+                onPress={() => {
+                  thread.choose(c.id);
+                  setOpen(false);
+                }}
+              >
+                <View style={{ flexDirection: "row", gap: 12, alignItems: "baseline" }}>
+                  <T
+                    numberOfLines={1}
+                    weight={c.id === thread.conversation ? "600" : "500"}
+                    style={{ flex: 1 }}
+                  >
+                    {c.title ?? "Conversation"}
+                  </T>
+                  <T size="caption" tone="faint" num>
+                    {relativeDay(c.last_message_at ?? c.created_at, tz)}
+                  </T>
+                </View>
+                {c.preview && (
+                  <T size="label" tone="muted" numberOfLines={1}>
+                    {c.preview}
+                  </T>
+                )}
+              </RowButton>
+            )}
+          />
+        </Sheet>
+      )}
+    </View>
+  );
+}

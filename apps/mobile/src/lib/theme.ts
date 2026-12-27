@@ -12,6 +12,13 @@ export function useScheme(): "dark" | "light" {
 }
 export const useColors = (): Palette => tokens.color[useScheme()];
 
-export const space = tokens.space;
-export const radius = tokens.radius;
+export const { type, radius, motion } = tokens;
 export const TOUCH = tokens.touchTarget;
+
+/** Android has no weight for a loaded font, so every weight is a family of its own. */
+export const FONTS = {
+  "400": "Inter_400Regular",
+  "500": "Inter_500Medium",
+  "600": "Inter_600SemiBold",
+  display: "Montserrat_600SemiBold",
+} as const;

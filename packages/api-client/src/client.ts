@@ -19,6 +19,7 @@ export class ApiError extends Error {
 }
 
 export const OFFLINE_MESSAGE = "I can't reach the server. Check your connection and try again.";
+export const offlineError = () => new ApiError("offline", OFFLINE_MESSAGE);
 
 export interface ClientOptions {
   baseUrl: string;
@@ -41,7 +42,7 @@ export function createApi({ baseUrl, getToken, onSignedOut, fetch: custom }: Cli
         response = await send(request);
       } catch (cause) {
         if (cause instanceof Error && cause.name === "AbortError") throw cause;
-        throw new ApiError("offline", OFFLINE_MESSAGE);
+        throw offlineError();
       }
       if (response.status === 401 && token) onSignedOut?.();
       return response;

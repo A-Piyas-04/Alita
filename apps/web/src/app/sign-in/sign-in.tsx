@@ -1,21 +1,12 @@
 "use client";
 
+import { SIGN_IN_WORDS } from "@alita/api-client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FullLogo } from "@/components/logo";
 import { Button, Field, Input } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
-
-const WORDS: Record<string, string> = {
-  invalid_credentials: "That email and password don't match.",
-  user_already_exists: "There's already an account with this email. Sign in instead.",
-  email_exists: "There's already an account with this email. Sign in instead.",
-  weak_password: "Pick a password with at least 8 characters.",
-  signup_disabled: "New accounts are closed. Ask the owner to let you in.",
-  email_not_confirmed: "Open the link in the email we sent you, then sign in.",
-  over_request_rate_limit: "Too many tries. Wait a minute, then try again.",
-};
 
 export function SignIn() {
   const router = useRouter();
@@ -45,7 +36,7 @@ export function SignIn() {
     setBusy(false);
     if (failed) {
       setError(
-        WORDS[failed.code ?? ""] ??
+        SIGN_IN_WORDS[failed.code ?? ""] ??
           "I couldn't reach the sign-in server. Check your connection and try again.",
       );
     } else if (!data.session) {

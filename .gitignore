@@ -39,3 +39,7 @@ apps/mobile/ios/
 credentials.json
 *.jks
 *.pem
+
+# Local Android build tools
+.android-sdk/
+.gradle-home/

@@ -1,6 +1,6 @@
 "use client";
 
-import { ApiError, messageOf } from "@alita/api-client";
+import { ApiError, messageOf, offlineError } from "@alita/api-client";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Button, Loading } from "./ui";
 
@@ -18,6 +18,8 @@ export function Show<T>({
 }) {
   if (query.data !== undefined) return children(query.data);
   if (query.isError) return <Trouble error={query.error} retry={() => void query.refetch()} />;
+  if (query.fetchStatus === "paused")
+    return <Trouble error={offlineError()} retry={() => void query.refetch()} />;
   return <Loading lines={lines} label={label} />;
 }
 

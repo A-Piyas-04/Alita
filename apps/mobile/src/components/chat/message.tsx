@@ -1,0 +1,169 @@
+import { type Message, clock, messageOf } from "@alita/api-client";
+import * as Clipboard from "expo-clipboard";
+import * as Haptics from "expo-haptics";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
+import { useMe, useTz } from "@/lib/data";
+import { type Waiting, forget } from "@/lib/outbox";
+import { radius, useColors } from "@/lib/theme";
+import { speaker, useSpeaking } from "@/lib/voice";
+import { useDialog } from "../dialogs/context";
+import { Sheet } from "../sheet";
+import { T } from "../text";
+import { useToast } from "../toast";
+import { Button, RowButton, Wrap } from "../ui";
+import { ResultCard } from "./card";
+
+function Bubble({ children, faded }: { children: string; faded?: boolean }) {
+  const c = useColors();
+  return (
+    <View
+      style={{
+        alignSelf: "flex-end",
+        maxWidth: "85%",
+        borderRadius: radius.card,
+        borderBottomRightRadius: 4,
+        borderWidth: 1,
+        borderColor: c.border,
+        backgroundColor: c.surfaceRaised,
+        paddingHorizontal: 16,
+        paddingVertical: 10,
+        opacity: faded ? 0.6 : 1,
+      }}
+    >
+      <T>{children}</T>
+    </View>
+  );
+}
+
+export function MessageRow({
+  message: m,
+  said,
+  again,
+}: {
+  message: Message;
+  /** What the user had said, for cards that offer to save it by hand. */
+  said?: string;
+  again: (m: Message) => Promise<void>;
+}) {
+  const tz = useTz();
+  const mine = m.role === "user";
+  const [tools, setTools] = useState(false);
+  const show = () => {
+    void Haptics.selectionAsync();
+    setTools(true);
+  };
+  return (
+    <View style={{ gap: 4 }}>
+      <Pressable
+        onLongPress={show}
+        accessibilityLabel={`${mine ? "You said" : "ALITA said"}: ${m.content}`}
+        accessibilityActions={[{ name: "tools", label: "Copy and more" }]}
+        onAccessibilityAction={() => setTools(true)}
+      >
+        {mine ? <Bubble>{m.content}</Bubble> : <T style={{ maxWidth: "94%" }}>{m.content}</T>}
+      </Pressable>
+      {m.cards.length > 0 && (
+        <View style={{ gap: 8, paddingTop: 8 }} accessibilityLabel="What changed">
+          {m.cards.map((c, i) => (
+            <ResultCard key={i} card={c} said={said} />
+          ))}
+        </View>
+      )}
+      <Wrap style={{ alignItems: "center", justifyContent: mine ? "flex-end" : "flex-start" }}>
+        <T size="caption" tone="faint" num>
+          {clock(m.created_at, tz)}
+          {mine && m.status === "queued" ? ", saved for later" : ""}
+        </T>
+        {mine && m.status === "failed" && <Failed message={m} again={again} />}
+      </Wrap>
+      {tools && <Tools message={m} onClose={() => setTools(false)} />}
+    </View>
+  );
+}
+
+function Failed({ message, again }: { message: Message; again: (m: Message) => Promise<void> }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const retry = async () => {
+    setBusy(true);
+    try {
+      await again(message);
+    } catch (error) {
+      toast({ text: messageOf(error), bad: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <T size="caption" tone="danger">
+        I couldn’t answer this.
+      </T>
+      <Button small look="bare" busy={busy} onPress={() => void retry()}>
+        Try again
+      </Button>
+    </>
+  );
+}
+
+function Tools({ message: m, onClose }: { message: Message; onClose: () => void }) {
+  const toast = useToast();
+  const open = useDialog();
+  const me = useMe().data;
+  const speaking = useSpeaking();
+  const row = (label: string, run: () => void) => (
+    <RowButton
+      onPress={() => {
+        onClose();
+        run();
+      }}
+    >
+      <T>{label}</T>
+    </RowButton>
+  );
+  return (
+    <Sheet title="This message" onClose={onClose}>
+      {row("Copy", () => {
+        void Clipboard.setStringAsync(m.content).then(() => toast({ text: "Copied." }));
+      })}
+      {m.role === "alita" &&
+        row(speaking ? "Stop reading" : "Read aloud", () =>
+          speaking
+            ? speaker.stop()
+            : speaker.say(m.content, me?.voice_lang ?? "en-US", me?.tts_voice),
+        )}
+      {m.role === "user" &&
+        row("Remember this", () =>
+          open({ kind: "memory", draft: { content: m.content.slice(0, 2000) } }),
+        )}
+    </Sheet>
+  );
+}
+
+export function WaitingRow({
+  message: w,
+  go,
+}: {
+  message: Waiting;
+  go: (w: Waiting) => Promise<unknown>;
+}) {
+  return (
+    <View style={{ gap: 4 }}>
+      <Bubble faded={w.state !== "refused"}>{w.text}</Bubble>
+      {w.state !== "sending" && (
+        <Wrap gap={4} style={{ alignItems: "center", justifyContent: "flex-end" }}>
+          <T size="caption" tone={w.state === "refused" ? "danger" : "muted"}>
+            {w.state === "refused" ? w.problem : "Saved here. I'll send it when I can."}
+          </T>
+          <Button small look="bare" onPress={() => void go(w)}>
+            Send now
+          </Button>
+          <Button small look="bare" onPress={() => forget(w.id)}>
+            Delete
+          </Button>
+        </Wrap>
+      )}
+    </View>
+  );
+}

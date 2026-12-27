@@ -1,10 +1,10 @@
-import { View } from "react-native";
-import { Mark } from "@/components/logo";
+import { Redirect } from "expo-router";
+import { useMe } from "@/lib/data";
+import { useSession } from "@/lib/session";
 
-export default function Opening() {
-  return (
-    <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-      <Mark size={72} />
-    </View>
-  );
+export default function Index() {
+  const inside = useSession().status === "in";
+  const me = useMe(inside);
+  if (!inside) return <Redirect href="/sign-in" />;
+  return <Redirect href={me.data?.onboarded_at ? "/today" : "/welcome"} />;
 }

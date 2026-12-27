@@ -4,9 +4,12 @@ import {
   type Approval,
   type Area,
   type Habit,
+  LIFE_TYPES,
   type Life,
+  type LifeForm,
+  type LifeGroup,
   addDays,
-  ago,
+  inArea,
   monthName,
   relativeDay,
   todayKey,
@@ -15,7 +18,7 @@ import {
 } from "@alita/api-client";
 import { Check, Plus } from "lucide-react";
 import { useState } from "react";
-import { type LifeForm, useDialog } from "@/components/dialogs/context";
+import { useDialog } from "@/components/dialogs/context";
 import { Page } from "@/components/shell";
 import { Show } from "@/components/show";
 import { Button, Dialog, Empty, PageTitle, Section, Tabs, cx } from "@/components/ui";
@@ -63,22 +66,12 @@ export function LifeScreen() {
   );
 }
 
-const TYPES: { type: LifeForm; label: string; hint: string }[] = [
-  { type: "responsibilities", label: "Role", hint: "Student, intern, older sibling" },
-  { type: "goals", label: "Goal", hint: "Something you want to reach" },
-  { type: "projects", label: "Project", hint: "Work with an end" },
-  { type: "people", label: "Person", hint: "Someone who matters" },
-  { type: "habits", label: "Habit", hint: "Something you do regularly" },
-  { type: "decisions", label: "Decision", hint: "A question you're weighing" },
-  { type: "areas", label: "Area", hint: "A part of your life" },
-];
-
 function Add({ onClose }: { onClose: () => void }) {
   const open = useDialog();
   return (
     <Dialog title="What would you like to add?" onClose={onClose}>
       <ul className="-mx-3">
-        {TYPES.map((t) => (
+        {LIFE_TYPES.map((t) => (
           <li key={t.type}>
             <button
               type="button"
@@ -123,8 +116,6 @@ function Proposals({ items }: { items: Approval[] }) {
   );
 }
 
-const LIVE = new Set(["active", "paused"]);
-
 function Now({ life }: { life: Life }) {
   const areas = life.areas.filter((a) => !a.archived_at);
   const rest = inArea(life, null, new Set(areas.map((a) => a.id)));
@@ -141,82 +132,6 @@ function Now({ life }: { life: Life }) {
     </div>
   );
 }
-
-interface Group {
-  label: string;
-  type: LifeForm;
-  rows: { id: string; name: string; note: string | null; habit?: Habit }[];
-}
-
-function inArea(life: Life, area: string | null, known?: Set<string>): Group[] {
-  const here = (x: { area_id?: string | null }) =>
-    area ? x.area_id === area : !x.area_id || !known?.has(x.area_id);
-  const paused = (s: string) => (s === "paused" ? "Paused" : null);
-  return [
-    {
-      label: "Roles",
-      type: "responsibilities",
-      rows: life.responsibilities
-        .filter((r) => here(r) && LIVE.has(r.status))
-        .map((r) => ({ id: r.id, name: r.title, note: paused(r.status) ?? r.notes ?? null })),
-    },
-    {
-      label: "Goals",
-      type: "goals",
-      rows: life.goals
-        .filter((g) => here(g) && LIVE.has(g.status))
-        .map((g) => ({
-          id: g.id,
-          name: g.title,
-          note:
-            [
-              paused(g.status),
-              g.progress > 0 && `${g.progress}% there`,
-              g.target_date && `by ${shortDate(g.target_date)}`,
-            ]
-              .filter(Boolean)
-              .join(", ") ||
-            (g.why ?? null),
-        })),
-    },
-    {
-      label: "Projects",
-      type: "projects",
-      rows: life.projects
-        .filter((p) => here(p) && LIVE.has(p.status))
-        .map((p) => ({
-          id: p.id,
-          name: p.title,
-          note:
-            paused(p.status) ??
-            (p.target_date ? `By ${shortDate(p.target_date)}` : (p.notes ?? null)),
-        })),
-    },
-    {
-      label: "People",
-      type: "people",
-      rows: life.people
-        .filter((p) => here(p) && !p.archived_at)
-        .map((p) => ({
-          id: p.id,
-          name: p.name,
-          note:
-            [p.relation, p.last_contact_at && `last talked ${ago(p.last_contact_at)}`]
-              .filter(Boolean)
-              .join(", ") || null,
-        })),
-    },
-    {
-      label: "Habits",
-      type: "habits",
-      rows: life.habits
-        .filter((h) => here(h) && h.active)
-        .map((h) => ({ id: h.id, name: h.title, note: null, habit: h })),
-    },
-  ];
-}
-
-const shortDate = (day: string) => `${Number(day.slice(8))} ${monthName(day)}`;
 
 function AreaBlock({ area, life }: { area: Area; life: Life }) {
   const open = useDialog();
@@ -249,7 +164,7 @@ function AreaBlock({ area, life }: { area: Area; life: Life }) {
   );
 }
 
-const Groups = ({ groups }: { groups: Group[] }) => (
+const Groups = ({ groups }: { groups: LifeGroup[] }) => (
   <dl className="border-t border-line">
     {groups.map(
       (g) =>
@@ -272,7 +187,7 @@ const Groups = ({ groups }: { groups: Group[] }) => (
   </dl>
 );
 
-function Row({ row, type }: { row: Group["rows"][number]; type: LifeForm }) {
+function Row({ row, type }: { row: LifeGroup["rows"][number]; type: LifeForm }) {
   const open = useDialog();
   return (
     <li className="flex items-center gap-2">

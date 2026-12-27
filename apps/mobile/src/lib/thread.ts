@@ -1,0 +1,131 @@
+import { type AgentSlug, type ChatOut, type Message, keys, newId } from "@alita/api-client";
+import {
+  type InfiniteData,
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import { useCallback } from "react";
+import { threadOf } from "./ask";
+import { calls, useMe } from "./data";
+import { type Waiting, deliver, outbox, put } from "./outbox";
+import { createStored } from "./stored";
+import { speaker } from "./voice";
+
+/** Which conversation each thread shows. `new:…` is one the server hasn't seen yet. */
+export const chosen = createStored<Record<string, string>>("thread", {});
+const FRESH = "new:";
+
+type Page = { items: Message[]; next_cursor?: string | null };
+type Pages = InfiniteData<Page, string | undefined>;
+
+/** Sends what's in the box, and puts the answer straight into the open chat. */
+export function useDelivery() {
+  const client = useQueryClient();
+  const me = useMe().data;
+  const land = useCallback(
+    (out: ChatOut, thread: string) => {
+      const fresh = out.reply ? [out.user_message, out.reply] : [out.user_message];
+      client.setQueryData<Pages>([...keys.messages, out.conversation_id], (old) => {
+        if (!old) return { pages: [{ items: fresh, next_cursor: null }], pageParams: [undefined] };
+        const ids = new Set(fresh.map((m) => m.id));
+        const [first, ...rest] = old.pages as [Page, ...Page[]];
+        const items = [...first.items.filter((m) => !ids.has(m.id)), ...fresh];
+        return { ...old, pages: [{ ...first, items }, ...rest] };
+      });
+      if (chosen.read()[thread] !== out.conversation_id)
+        chosen.write({ ...chosen.read(), [thread]: out.conversation_id });
+      void client.invalidateQueries({ queryKey: keys.conversations });
+      // Whatever she did shows up everywhere, even if the live connection is down.
+      if (out.reply?.cards.length)
+        void client.invalidateQueries({
+          predicate: (q) => !["messages", "conversations", "me"].includes(String(q.queryKey[0])),
+        });
+      void client.invalidateQueries({ queryKey: keys.usage });
+      if (me?.tts_enabled && out.reply) speaker.say(out.reply.content, me.voice_lang, me.tts_voice);
+    },
+    [client, me],
+  );
+  const go = useCallback(
+    async (message: Waiting) => {
+      const out = await deliver(message);
+      if (out) land(out, message.thread);
+      return Boolean(out);
+    },
+    [land],
+  );
+  return { go, land };
+}
+
+export function useThread(agent: AgentSlug | null) {
+  const { go, land } = useDelivery();
+  const thread = threadOf(agent);
+  const list = useQuery({
+    queryKey: [...keys.conversations, thread],
+    queryFn: () => calls.conversations(agent ?? undefined),
+  });
+  const mine = list.data?.items.filter((c) => c.agent === agent) ?? [];
+  const pick = chosen.useValue()[thread];
+  const fresh = pick?.startsWith(FRESH) ? pick : null;
+  const conversation = fresh ? null : (pick ?? mine[0]?.id ?? null);
+
+  const history = useInfiniteQuery({
+    queryKey: [...keys.messages, conversation],
+    queryFn: ({ pageParam }) => calls.messages(conversation!, pageParam),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    enabled: Boolean(conversation),
+  });
+  const messages = [...(history.data?.pages ?? [])].reverse().flatMap((p) => p.items);
+  const known = new Set(messages.map((m) => m.client_message_id));
+  const waiting = outbox.useValue().filter((w) => w.thread === thread && !known.has(w.id));
+
+  const choose = useCallback(
+    (id: string | null) => chosen.write({ ...chosen.read(), [thread]: id ?? `${FRESH}${newId()}` }),
+    [thread],
+  );
+  const send = useCallback(
+    (text: string, { voice = false, harder = false } = {}) => {
+      speaker.stop();
+      void go(put({ thread, conversation, fresh, text, voice, harder, agent }));
+    },
+    [go, thread, conversation, fresh, agent],
+  );
+  /** A message that broke on the server's side. The same id, so it can't be answered twice. */
+  const again = useCallback(
+    async (m: Message) => {
+      const out = await calls.send({
+        client_message_id: m.client_message_id!,
+        conversation_id: m.conversation_id,
+        text: m.content,
+        input_mode: m.input_mode === "voice" ? "voice" : "text",
+        agent,
+        think_harder: false,
+      });
+      land(out, thread);
+    },
+    [agent, land, thread],
+  );
+
+  const stuck = (q: { data: unknown; isError: boolean; fetchStatus: string }) =>
+    q.data === undefined && (q.isError || q.fetchStatus === "paused");
+  return {
+    thread,
+    conversation,
+    conversations: mine,
+    history,
+    messages,
+    waiting,
+    loading:
+      (list.isPending && list.fetchStatus !== "paused") ||
+      (Boolean(conversation) && history.isPending && history.fetchStatus !== "paused"),
+    trouble: conversation && stuck(history) ? history : stuck(list) ? list : null,
+    thinking:
+      waiting.some((w) => w.state === "sending") || messages.at(-1)?.status === "processing",
+    send,
+    again,
+    go,
+    choose,
+  };
+}
+export type Thread = ReturnType<typeof useThread>;

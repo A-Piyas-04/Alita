@@ -1,0 +1,151 @@
+import * as BackgroundTask from "expo-background-task";
+import * as Notifications from "expo-notifications";
+import { calls } from "./data";
+import { follow } from "./link";
+import { answer, device, releaseDevice, syncDevice } from "./notifications";
+
+const mockExtra: { eas?: { projectId: string } } = {};
+jest.mock("expo-constants", () => ({
+  get expoConfig() {
+    return { extra: mockExtra };
+  },
+}));
+jest.mock("./link", () => ({ follow: jest.fn() }));
+jest.mock("./data", () => ({
+  calls: {
+    reminders: jest.fn(),
+    saveDevice: jest.fn(),
+    dropDevice: jest.fn(),
+    completeTask: jest.fn(),
+  },
+}));
+jest.mock("expo-background-task", () => ({
+  registerTaskAsync: jest.fn(),
+  unregisterTaskAsync: jest.fn(),
+  BackgroundTaskResult: { Success: 1, Failed: 2 },
+}));
+jest.mock("expo-task-manager", () => ({
+  defineTask: jest.fn(),
+  isTaskRegisteredAsync: jest.fn(async () => true),
+}));
+const mockPlanned = new Map<string, unknown>();
+jest.mock("expo-notifications", () => ({
+  DEFAULT_ACTION_IDENTIFIER: "tap",
+  SchedulableTriggerInputTypes: { DATE: "date", TIME_INTERVAL: "timeInterval" },
+  setNotificationHandler: jest.fn(),
+  registerTaskAsync: jest.fn(async () => null),
+  getPermissionsAsync: jest.fn(),
+  getExpoPushTokenAsync: jest.fn(),
+  dismissNotificationAsync: jest.fn(),
+  dismissAllNotificationsAsync: jest.fn(),
+  cancelAllScheduledNotificationsAsync: jest.fn(async () => mockPlanned.clear()),
+  getAllScheduledNotificationsAsync: jest.fn(async () =>
+    [...mockPlanned.keys()].map((identifier) => ({ identifier })),
+  ),
+  cancelScheduledNotificationAsync: jest.fn(async (id: string) => void mockPlanned.delete(id)),
+  scheduleNotificationAsync: jest.fn(
+    async (n: { identifier: string }) => void mockPlanned.set(n.identifier, n),
+  ),
+}));
+
+const allowed = jest.mocked(Notifications.getPermissionsAsync);
+const token = jest.mocked(Notifications.getExpoPushTokenAsync);
+const save = jest.mocked(calls.saveDevice);
+const at = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+const reminder = (key: string, minutes: number, task_id: string | null = null) => ({
+  key,
+  title: "Demo",
+  body: "In 15 minutes",
+  at: at(minutes),
+  route: "/today",
+  urgent: false,
+  task_id,
+});
+
+const plan = (...items: ReturnType<typeof reminder>[]) =>
+  jest.mocked(calls.reminders).mockResolvedValue({ generated_at: at(0), items });
+
+beforeEach(async () => {
+  await releaseDevice();
+  jest.clearAllMocks();
+  mockPlanned.clear();
+  delete mockExtra.eas;
+  allowed.mockResolvedValue({ granted: true } as never);
+  plan(reminder("block:1", 30, "t1"));
+});
+
+test("without permission the phone stays quiet, and the server isn't bothered", async () => {
+  allowed.mockResolvedValue({ granted: false } as never);
+  expect(await syncDevice()).toBe("none");
+  expect(save).not.toHaveBeenCalled();
+  expect(mockPlanned.size).toBe(0);
+});
+
+test("without push set up, the phone plans its own reminders", async () => {
+  expect(await syncDevice()).toBe("local");
+  expect(save).toHaveBeenCalledWith(expect.any(String), {
+    platform: "android",
+    push_mode: "local",
+    expo_push_token: null,
+  });
+  expect([...mockPlanned.keys()]).toEqual(["block:1"]);
+  expect(BackgroundTask.registerTaskAsync).toHaveBeenCalled();
+});
+
+test("with push, nothing is planned here, so nothing arrives twice", async () => {
+  await syncDevice();
+  mockExtra.eas = { projectId: "p" };
+  token.mockResolvedValue({ data: "ExponentPushToken[x]" } as never);
+  expect(await syncDevice()).toBe("remote");
+  expect(mockPlanned.size).toBe(0);
+  expect(BackgroundTask.unregisterTaskAsync).toHaveBeenCalled();
+
+  token.mockRejectedValue(new Error("no connection"));
+  expect(await syncDevice()).toBe("remote");
+  expect(mockPlanned.size).toBe(0);
+});
+
+test("a changed plan replaces the old one, and what's past is left out", async () => {
+  await syncDevice();
+  plan(reminder("block:2", 60), reminder("block:3", -5));
+  await syncDevice();
+  expect([...mockPlanned.keys()]).toEqual(["block:2"]);
+  expect(save).toHaveBeenCalledTimes(1);
+});
+
+test("what the server already decided to say is said once", async () => {
+  plan(reminder("notification:9", -5));
+  await syncDevice();
+  await syncDevice();
+  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
+});
+
+const response = (actionIdentifier: string) =>
+  ({
+    actionIdentifier,
+    notification: {
+      request: { identifier: "block:1", content: { data: { task_id: "t1", route: "/planner" } } },
+    },
+  }) as never;
+
+test("Done finishes the task, a tap opens the right screen", async () => {
+  await answer(response("done"));
+  expect(calls.completeTask).toHaveBeenCalledWith("t1");
+  expect(follow).not.toHaveBeenCalled();
+  await answer(response("tap"));
+  expect(follow).toHaveBeenCalledWith("/planner");
+});
+
+test("In an hour survives the next refresh of the plan", async () => {
+  await answer(response("later"));
+  await syncDevice();
+  expect([...mockPlanned.keys()].sort()).toEqual(["block:1", "later:block:1"]);
+});
+
+test("signing out leaves no reminder and no device behind", async () => {
+  await syncDevice();
+  await releaseDevice();
+  expect(mockPlanned.size).toBe(0);
+  expect(calls.dropDevice).toHaveBeenCalled();
+  expect(device.read()).toMatchObject({ id: "", mode: "none" });
+});

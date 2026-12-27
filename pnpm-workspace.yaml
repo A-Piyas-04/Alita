@@ -10,9 +10,6 @@ allowBuilds:
   esbuild: true
   supabase: true
   "@parcel/watcher": false
-minimumReleaseAgeExclude:
-  - "@tanstack/query-core@5.108.11"
-  - "@tanstack/react-query@5.108.11"
 # Large platform binaries need patience on slow connections.
 fetchTimeout: 900000
 networkConcurrency: 4

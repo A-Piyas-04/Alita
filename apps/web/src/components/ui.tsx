@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useId, useLayoutEffect, useRef } from "react";
+import { createContext, use, useId, useLayoutEffect, useRef } from "react";
 
 export const cx = (...names: (string | false | null | undefined)[]) =>
   names.filter(Boolean).join(" ");
@@ -143,6 +143,9 @@ export function Switch({
   );
 }
 
+/** The short notes. An open dialog covers the page, so it shows them too. */
+export const Notes = createContext<React.ReactNode>(null);
+
 /** A real dialog element: focus stays inside, Escape closes, the page behind is inert. */
 export function Dialog({
   title,
@@ -197,6 +200,7 @@ export function Dialog({
         </div>
         {children}
       </div>
+      {use(Notes)}
     </dialog>
   );
 }

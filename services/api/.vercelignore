@@ -1,0 +1,11 @@
+# Only the app itself goes up. package.json is for the monorepo's own commands.
+.env*
+.venv
+.coverage
+.hypothesis
+.*_cache
+.turbo
+__pycache__
+evals
+package.json
+tests

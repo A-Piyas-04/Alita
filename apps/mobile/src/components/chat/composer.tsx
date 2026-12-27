@@ -1,0 +1,218 @@
+import { LANGUAGES } from "@alita/api-client";
+import * as Haptics from "expo-haptics";
+import { ArrowUp, Sparkles } from "@/components/icons";
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Linking, StyleSheet, TextInput, View } from "react-native";
+import { composer, focusWish, voiceWish } from "@/lib/ask";
+import { useLife, useMe } from "@/lib/data";
+import { useOnline } from "@/lib/online";
+import { FONTS, TOUCH, radius, type, useColors } from "@/lib/theme";
+import type { Thread } from "@/lib/thread";
+import { type Listening, speaker, useListening, useSpeaking } from "@/lib/voice";
+import { OrbitButton, type OrbitState } from "../orbit";
+import { Sheet } from "../sheet";
+import { useUsage } from "../status";
+import { T } from "../text";
+import { Alert, Button, IconButton, Wrap } from "../ui";
+
+const LONGEST = 4000;
+/** More than this and the recogniser stops caring. */
+const MOST_NAMES = 100;
+
+function useNames() {
+  const life = useLife().data;
+  return useMemo(
+    () =>
+      life
+        ? [
+            ...life.people.filter((p) => !p.archived_at).map((p) => p.name),
+            ...life.projects.filter((p) => p.status === "active").map((p) => p.title),
+          ].slice(0, MOST_NAMES)
+        : [],
+    [life],
+  );
+}
+
+export function Composer({ thread }: { thread: Thread }) {
+  const c = useColors();
+  const me = useMe().data;
+  const online = useOnline();
+  const speaking = useSpeaking();
+  const usage = useUsage().data;
+  const names = useNames();
+  const box = useRef<ComponentRef<typeof TextInput>>(null);
+  const text = composer.useValue()[thread.thread] ?? "";
+  const [spoken, setSpoken] = useState(false);
+  const [harder, setHarder] = useState(false);
+  const key = thread.thread;
+  const setText = useCallback(
+    (value: string) => composer.write({ ...composer.read(), [key]: value }),
+    [key],
+  );
+  useEffect(() => focusWish.onMade(() => box.current?.focus()), []);
+
+  const submit = (value: string, voice: boolean) => {
+    const clean = value.trim();
+    if (!clean) return;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    thread.send(clean.slice(0, LONGEST), { voice, harder });
+    setText("");
+    setSpoken(false);
+    setHarder(false);
+  };
+  const lang = me?.voice_lang ?? "en-US";
+  // The recogniser holds on to this for a whole recording, so it always finds the latest one here.
+  const heard = useRef<(said: string) => void>(() => undefined);
+  useEffect(() => {
+    heard.current = (said) => {
+      const all = [composer.read()[key], said].filter(Boolean).join(" ");
+      if (me?.voice_send_immediately) return submit(all, true);
+      setText(all);
+      setSpoken(true);
+    };
+  });
+  const onText = useCallback((said: string) => heard.current(said), []);
+  const listening = useListening(lang, names, onText);
+  const { start } = listening;
+  useEffect(() => voiceWish.onMade(() => void start()), [start]);
+
+  const asleep = usage?.status.state === "out_of_quota" || usage?.status.state === "unavailable";
+  const state: OrbitState = listening.active
+    ? "listening"
+    : thread.thinking && online
+      ? "thinking"
+      : speaking
+        ? "speaking"
+        : !online || asleep
+          ? "off"
+          : "idle";
+  const smart = usage?.models.find((m) => m.role === "smart");
+  const canThinkHarder = Boolean(smart?.available) && usage?.status.state === "ready";
+  const left = LONGEST - text.length;
+
+  return (
+    <View style={styles.around}>
+      {listening.problem && (
+        <Wrap style={{ alignItems: "center", paddingBottom: 8 }}>
+          <Alert>{listening.problem}</Alert>
+          {listening.problem.includes("settings") && (
+            <Button small onPress={() => void Linking.openSettings()}>
+              Open settings
+            </Button>
+          )}
+        </Wrap>
+      )}
+      <View style={[styles.box, { borderColor: c.border, backgroundColor: c.surface }]}>
+        <OrbitButton
+          label={state === "off" ? "Talk to ALITA. She'll answer later" : "Talk to ALITA"}
+          state={state}
+          size={48}
+          onPress={() => void start()}
+        />
+        <TextInput
+          ref={box}
+          accessibilityLabel="Message to ALITA"
+          multiline
+          value={text}
+          maxLength={LONGEST}
+          maxFontSizeMultiplier={2}
+          placeholder="Tell me what's on your plate"
+          placeholderTextColor={c.textFaint}
+          selectionColor={c.accent}
+          cursorColor={c.text}
+          onChangeText={(v) => {
+            speaker.stop();
+            setText(v);
+          }}
+          style={[styles.input, { color: c.text }]}
+        />
+        {canThinkHarder && Boolean(text.trim()) && (
+          <IconButton
+            icon={Sparkles}
+            size={18}
+            label={harder ? "Thinking harder for this one" : "Think harder about this one"}
+            on={harder}
+            tone={harder ? "text" : "muted"}
+            onPress={() => setHarder(!harder)}
+          />
+        )}
+        <IconButton
+          icon={ArrowUp}
+          label="Send"
+          disabled={!text.trim()}
+          filled={Boolean(text.trim())}
+          tone={text.trim() ? "bg" : "muted"}
+          onPress={() => submit(text, spoken)}
+        />
+      </View>
+      {left < 400 && (
+        <T size="caption" tone="muted" num style={{ textAlign: "right", paddingTop: 4 }}>
+          {left} characters left
+        </T>
+      )}
+      {listening.active && <ListeningSheet listening={listening} lang={lang} />}
+    </View>
+  );
+}
+
+/** The live transcript, large, with one obvious way to finish. */
+export function ListeningSheet({
+  listening: l,
+  lang,
+}: {
+  listening: Pick<Listening, "text" | "level" | "quiet"> & { stop: (keep?: boolean) => void };
+  lang: string;
+}) {
+  const language = LANGUAGES.find((x) => x.code === lang)?.label ?? lang;
+  return (
+    <Sheet title="I'm listening" onClose={() => l.stop(false)}>
+      <T
+        accessibilityLiveRegion="polite"
+        tone={l.text ? "text" : "faint"}
+        style={{ fontSize: 24, lineHeight: 36, minHeight: 160 }}
+      >
+        {l.text || "Say whatever's on your mind."}
+      </T>
+      <View style={{ alignItems: "center", gap: 16, paddingTop: 16 }}>
+        <OrbitButton
+          label="Done"
+          state="listening"
+          level={l.level}
+          size={96}
+          onPress={() => l.stop(true)}
+        />
+        <T size="label" tone="muted" style={{ textAlign: "center" }}>
+          {l.quiet && l.text ? "Finished? Tap Done, or keep talking." : `Listening in ${language}`}
+        </T>
+        <Wrap>
+          <Button look="primary" onPress={() => l.stop(true)}>
+            Done
+          </Button>
+          <Button onPress={() => l.stop(false)}>Cancel</Button>
+        </Wrap>
+      </View>
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  around: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12 },
+  box: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: radius.sheet,
+    padding: 5,
+  },
+  input: {
+    flex: 1,
+    minHeight: TOUCH,
+    maxHeight: 200,
+    paddingHorizontal: 6,
+    paddingVertical: 12,
+    fontFamily: FONTS["400"],
+    fontSize: type.body[0],
+    textAlignVertical: "center",
+  },
+});

@@ -32,7 +32,8 @@ export function useThread(agent: AgentSlug | null) {
   });
   const mine = list.data?.items.filter((c) => c.agent === agent) ?? [];
   const pick = chosen.useValue()[thread];
-  const conversation = pick?.startsWith(FRESH) ? null : (pick ?? mine[0]?.id ?? null);
+  const fresh = pick?.startsWith(FRESH) ? pick : null;
+  const conversation = fresh ? null : (pick ?? mine[0]?.id ?? null);
 
   const history = useInfiniteQuery({
     queryKey: [...keys.messages, conversation],
@@ -86,9 +87,9 @@ export function useThread(agent: AgentSlug | null) {
   const send = useCallback(
     (text: string, { voice = false, harder = false } = {}) => {
       speaker.stop();
-      void go(put({ thread, conversation, text, voice, harder, agent }));
+      void go(put({ thread, conversation, fresh, text, voice, harder, agent }));
     },
-    [go, thread, conversation, agent],
+    [go, thread, conversation, fresh, agent],
   );
   /** A message that broke on the server's side. The same id, so it can't be answered twice. */
   const again = useCallback(

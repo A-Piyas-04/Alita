@@ -6,7 +6,7 @@ import { X } from "lucide-react";
 import { createContext, use, useCallback, useState } from "react";
 import { api } from "@/lib/api";
 import { unwrap } from "@alita/api-client";
-import { Button, IconButton, cx } from "./ui";
+import { Button, IconButton, Notes, cx } from "./ui";
 
 export interface Toast {
   text: string;
@@ -46,34 +46,39 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     }
     void client.invalidateQueries();
   };
+  const notes = (
+    <div
+      role="status"
+      aria-live="polite"
+      className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex flex-col items-center gap-2 lg:bottom-8"
+    >
+      {shown.map((t) => (
+        <div
+          key={t.id}
+          className={cx(
+            "pointer-events-auto flex max-w-md items-center gap-3 rounded-card border bg-raised py-1.5 pr-1.5 pl-4 text-label shadow-lg",
+            t.bad ? "border-danger" : "border-line",
+          )}
+        >
+          <span className="py-1.5">{t.text}</span>
+          {t.undo && (
+            <Button small look="quiet" onClick={() => void undo(t)}>
+              Undo
+            </Button>
+          )}
+          <IconButton label="Close this note" onClick={() => drop(t.id)}>
+            <X size={16} aria-hidden />
+          </IconButton>
+        </div>
+      ))}
+    </div>
+  );
   return (
     <Context value={show}>
-      {children}
-      <div
-        role="status"
-        aria-live="polite"
-        className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex flex-col items-center gap-2 lg:bottom-8"
-      >
-        {shown.map((t) => (
-          <div
-            key={t.id}
-            className={cx(
-              "pointer-events-auto flex max-w-md items-center gap-3 rounded-card border bg-raised py-1.5 pr-1.5 pl-4 text-label shadow-lg",
-              t.bad ? "border-danger" : "border-line",
-            )}
-          >
-            <span className="py-1.5">{t.text}</span>
-            {t.undo && (
-              <Button small look="quiet" onClick={() => void undo(t)}>
-                Undo
-              </Button>
-            )}
-            <IconButton label="Close this note" onClick={() => drop(t.id)}>
-              <X size={16} aria-hidden />
-            </IconButton>
-          </div>
-        ))}
-      </div>
+      <Notes value={notes}>
+        {children}
+        {notes}
+      </Notes>
     </Context>
   );
 }

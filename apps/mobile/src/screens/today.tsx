@@ -1,0 +1,341 @@
+import {
+  type Approval,
+  type NextItem,
+  type Review,
+  type Today,
+  clock,
+  duration,
+  keys,
+  longDay,
+  relativeDay,
+  roughly,
+} from "@alita/api-client";
+import { useQuery } from "@tanstack/react-query";
+import { router } from "expo-router";
+import { Bell, ChevronRight, Volume2, VolumeX } from "@/components/icons";
+import { useState } from "react";
+import { Pressable, View } from "react-native";
+import { useDialog } from "@/components/dialogs/context";
+import { InsightRow } from "@/components/insight";
+import { Mark } from "@/components/logo";
+import { OrbitButton } from "@/components/orbit";
+import { Page } from "@/components/page";
+import { CheckCircle } from "@/components/planner/lists";
+import { Show } from "@/components/show";
+import { T } from "@/components/text";
+import { useToast } from "@/components/toast";
+import { Button, Empty, Item, List, RowButton, Section, Wrap } from "@/components/ui";
+import { ask, talk } from "@/lib/ask";
+import { PLAN, calls, useAction, useMe, useTz } from "@/lib/data";
+import { device, turnOn } from "@/lib/notifications";
+import { useOnline } from "@/lib/online";
+import { usePlan } from "@/lib/plan";
+import { TOUCH, useColors } from "@/lib/theme";
+import { speaker, useSpeaking } from "@/lib/voice";
+
+const ORBIT = 76;
+
+export function TodayScreen() {
+  const online = useOnline();
+  const today = useQuery({
+    queryKey: keys.today,
+    queryFn: calls.today,
+    refetchInterval: 5 * 60_000,
+  });
+  const [pulled, setPulled] = useState(false);
+  const refresh = () => {
+    setPulled(true);
+    void today.refetch().finally(() => setPulled(false));
+  };
+  return (
+    <View style={{ flex: 1 }}>
+      <Page refresh={{ busy: pulled, run: refresh }} room={ORBIT + 40}>
+        <Show query={today} label="Loading your day">
+          {(day) => <Day day={day} />}
+        </Show>
+      </Page>
+      <View pointerEvents="box-none" style={styles.orbit}>
+        <OrbitButton
+          label="Talk to ALITA"
+          state={!online || today.data?.ai.state === "out_of_quota" ? "off" : "idle"}
+          size={ORBIT}
+          onPress={talk}
+        />
+      </View>
+    </View>
+  );
+}
+
+const styles = {
+  orbit: { position: "absolute", left: 0, right: 0, bottom: 8, alignItems: "center" },
+} as const;
+
+function Day({ day }: { day: Today }) {
+  const plan = usePlan();
+  const needs = day.approvals.length + day.attention.length > 0;
+  const quiet = !needs && !day.next.length && !day.brief;
+  return (
+    <View style={{ gap: 32 }}>
+      <View>
+        <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 20 }}>
+          <Mark size={36} />
+          <View style={{ flex: 1 }} />
+          <BellLink count={day.unread_notifications} />
+        </View>
+        <T size="label" tone="muted">
+          {longDay(day.day)}
+        </T>
+        <T tone="muted">
+          {day.greeting}
+          {day.name && `, ${day.name}`}.
+        </T>
+        <T display size="hero" accessibilityRole="header" style={{ marginTop: 8 }}>
+          {day.brief?.headline ??
+            (day.next.length ? `${day.next[0]!.title} is next.` : "Nothing planned.")}
+        </T>
+        {day.brief ? (
+          <Brief brief={day.brief} />
+        ) : (
+          <T tone="muted" num style={{ marginTop: 12 }}>
+            {quiet
+              ? "Tell me what's on your plate."
+              : day.usable_minutes
+                ? `You have ${roughly(day.free_minutes)} free today.`
+                : "No work time today."}
+          </T>
+        )}
+        <Wrap style={{ marginTop: 20 }}>
+          {day.brief && <Listen brief={day.brief} />}
+          {quiet ? (
+            <Button look="primary" onPress={() => ask("Here's what's on my plate: ")}>
+              Tell ALITA
+            </Button>
+          ) : (
+            <Button busy={plan.isPending} onPress={() => plan.mutate()}>
+              Plan my day
+            </Button>
+          )}
+        </Wrap>
+      </View>
+      {needs && (
+        <Section title="Needs you">
+          <List>
+            {day.approvals.map((a) => (
+              <Ask key={a.id} approval={a} />
+            ))}
+            {day.attention.map((i) => (
+              <Item key={i.id} style={{ paddingVertical: 16 }}>
+                <InsightRow insight={i} />
+              </Item>
+            ))}
+          </List>
+          {day.pending_approvals > day.approvals.length && (
+            <Button
+              small
+              look="bare"
+              style={{ alignSelf: "flex-start", marginLeft: -14 }}
+              onPress={() => router.push("/activity?tab=approvals")}
+            >
+              {`See all ${day.pending_approvals}`}
+            </Button>
+          )}
+        </Section>
+      )}
+      {!quiet && (
+        <Section title="Next">
+          {day.next.length ? (
+            <List>
+              {day.next.map((n) => (
+                <Next key={`${n.kind}-${n.id}`} item={n} today={day.day} />
+              ))}
+            </List>
+          ) : (
+            <Empty>Nothing planned. Tell me what’s on your plate.</Empty>
+          )}
+        </Section>
+      )}
+      {day.next.length > 0 && <Offer />}
+      {day.suggestion && (
+        <Section title="ALITA suggests">
+          <InsightRow insight={day.suggestion} lead />
+        </Section>
+      )}
+    </View>
+  );
+}
+
+/** Asked once there's something worth a reminder, and only once. */
+function Offer() {
+  const { offered, mode } = device.useValue();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (offered || mode !== "none") return null;
+  const accept = async () => {
+    setBusy(true);
+    try {
+      const result = await turnOn();
+      toast({
+        text:
+          result === "on"
+            ? "Good. I'll only speak up when it matters."
+            : "Android is blocking me. You can allow it under Settings, Notifications.",
+      });
+    } catch {
+      toast({ text: "That didn't work. Try it under Settings, Notifications.", bad: true });
+    }
+    setBusy(false);
+  };
+  return (
+    <Section title="Shall I remind you?">
+      <T tone="muted">
+        I can tell you before events, at deadlines and with your morning brief. Never while you
+        sleep.
+      </T>
+      <Wrap style={{ marginTop: 12 }}>
+        <Button small look="primary" busy={busy} onPress={() => void accept()}>
+          Yes, remind me
+        </Button>
+        <Button small look="bare" onPress={() => device.write({ ...device.read(), offered: true })}>
+          Not now
+        </Button>
+      </Wrap>
+    </Section>
+  );
+}
+
+function BellLink({ count }: { count: number }) {
+  const c = useColors();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={count ? `Notifications, ${count} unread` : "Notifications"}
+      onPress={() => router.push("/activity?tab=notifications")}
+      style={{
+        minWidth: TOUCH,
+        minHeight: TOUCH,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "flex-end",
+        gap: 6,
+      }}
+    >
+      <Bell size={20} color={c.textMuted} />
+      {count > 0 && (
+        <T size="label" num>
+          {count}
+        </T>
+      )}
+    </Pressable>
+  );
+}
+
+const Brief = ({ brief }: { brief: Review }) => (
+  <View style={{ marginTop: 12, gap: 12 }}>
+    <T num>{brief.body}</T>
+    {brief.suggestion && (
+      <T tone="muted" num>
+        {brief.suggestion}
+      </T>
+    )}
+    {brief.questions.map((q) => (
+      <T key={q} tone="muted">
+        {q}
+      </T>
+    ))}
+  </View>
+);
+
+function Listen({ brief }: { brief: Review }) {
+  const me = useMe().data;
+  const speaking = useSpeaking();
+  const words = [brief.headline, brief.body, brief.suggestion].filter(Boolean).join(" ");
+  return (
+    <Button
+      icon={speaking ? VolumeX : Volume2}
+      onPress={() =>
+        speaking ? speaker.stop() : speaker.say(words, me?.voice_lang ?? "en-US", me?.tts_voice)
+      }
+    >
+      {speaking ? "Stop" : "Listen"}
+    </Button>
+  );
+}
+
+function Ask({ approval }: { approval: Approval }) {
+  const c = useColors();
+  const open = useDialog();
+  return (
+    <Item>
+      <RowButton onPress={() => open({ kind: "approval", id: approval.id })}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+          <View style={{ flex: 1 }}>
+            <T weight="500">{approval.title}</T>
+            <T size="label" tone="muted">
+              {approval.rationale}
+            </T>
+          </View>
+          <T size="label" weight="500" tone="accent">
+            Review
+          </T>
+          <ChevronRight size={16} color={c.accent} />
+        </View>
+      </RowButton>
+    </Item>
+  );
+}
+
+function Next({ item: n, today }: { item: NextItem; today: string }) {
+  const tz = useTz();
+  const open = useDialog();
+  const done = useAction<void, { activity_id?: string | null } | { id: string }>(
+    () => (n.task_id ? calls.completeTask(n.task_id) : calls.updateBlock(n.id, { status: "done" })),
+    { refresh: PLAN, say: "Done. One less thing." },
+  );
+  const day = relativeDay(n.starts_at, tz, new Date(`${today}T12:00:00Z`));
+  const show =
+    n.kind === "event"
+      ? () => open({ kind: "event", id: n.id })
+      : n.task_id
+        ? () => open({ kind: "task", id: n.task_id! })
+        : undefined;
+  const body = (
+    <View style={{ flexDirection: "row", gap: 12, alignItems: "baseline" }}>
+      <View style={{ minWidth: 72 }}>
+        <T size="label" num>
+          {clock(n.starts_at, tz)}
+        </T>
+        {day !== "Today" && (
+          <T size="caption" tone="faint">
+            {day}
+          </T>
+        )}
+      </View>
+      <View style={{ flex: 1 }}>
+        <T weight="500">{n.title}</T>
+        <T size="label" tone="muted" num>
+          {n.kind === "block" && n.ends_at
+            ? `${duration((Date.parse(n.ends_at) - Date.parse(n.starts_at)) / 60_000)}. ${n.note}`
+            : n.note}
+        </T>
+      </View>
+    </View>
+  );
+  return (
+    <Item style={{ flexDirection: "row", alignItems: "center", gap: 8, minHeight: 64 }}>
+      {show ? (
+        <RowButton onPress={show} style={{ flex: 1 }}>
+          {body}
+        </RowButton>
+      ) : (
+        <View style={{ flex: 1, paddingVertical: 12 }}>{body}</View>
+      )}
+      {n.kind !== "event" && (
+        <CheckCircle
+          label={`Mark “${n.title}” as done`}
+          busy={done.isPending}
+          onPress={() => done.mutate()}
+        />
+      )}
+    </Item>
+  );
+}

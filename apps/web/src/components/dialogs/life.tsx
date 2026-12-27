@@ -5,205 +5,21 @@ import {
   type Life,
   type LifeKind,
   type LifeKinds,
+  LIFE_FORMS,
+  type LifeForm,
+  type LifeShape,
+  type LifeValues,
   REPEAT_DAYS,
   changed,
+  lifeStart,
+  readValue,
+  writeValue,
 } from "@alita/api-client";
 import { useState } from "react";
 import { calls, useAction, useLife, useTz } from "@/lib/data";
 import { Actions, AreaSelect, Chips, DurationSelect, MomentInput, PickOne } from "../form";
 import { Show } from "../show";
 import { Button, Dialog, Field, Input, Select, Switch, Textarea } from "../ui";
-import type { LifeForm } from "./context";
-
-type Values = Record<string, unknown>;
-type Shape =
-  | {
-      as: "text" | "long" | "date" | "time" | "email" | "tel";
-      key: string;
-      label: string;
-      hint?: string;
-    }
-  | { as: "pick"; key: string; label: string; options: readonly (readonly [string, string])[] }
-  | {
-      as: "number";
-      key: string;
-      label: string;
-      min: number;
-      max: number;
-      hint?: string;
-      per?: number;
-    }
-  | { as: "switch"; key: string; label: string; hint?: string }
-  | { as: "area" | "days" | "length" | "goal"; key: string };
-
-interface Kind {
-  one: string;
-  name: "title" | "name";
-  ask: string;
-  start: Values;
-  fields: readonly Shape[];
-  archive: string;
-}
-
-const AREA: Shape = { as: "area", key: "area_id" };
-const NOTES: Shape = { as: "long", key: "notes", label: "Notes" };
-
-const KINDS: Record<Exclude<LifeForm, "decisions">, Kind> = {
-  areas: {
-    one: "area",
-    name: "name",
-    ask: "What's this part of your life called?",
-    start: { is_protected: false },
-    archive: "Archive this area",
-    fields: [
-      {
-        as: "switch",
-        key: "is_protected",
-        label: "Protect this time",
-        hint: "Work never gets planned over what's in here.",
-      },
-      {
-        as: "number",
-        key: "weekly_target_minutes",
-        label: "Hours a week you'd like for it",
-        min: 0,
-        max: 100,
-        per: 60,
-      },
-    ],
-  },
-  responsibilities: {
-    one: "role",
-    name: "title",
-    ask: "What's the role?",
-    start: { status: "active" },
-    archive: "End this chapter",
-    fields: [
-      AREA,
-      { as: "date", key: "started_on", label: "Since when?" },
-      { as: "date", key: "ended_on", label: "Until when?" },
-      {
-        as: "pick",
-        key: "status",
-        label: "Right now it's",
-        options: [
-          ["active", "Active"],
-          ["paused", "Paused"],
-          ["archived", "Over"],
-        ],
-      },
-      NOTES,
-    ],
-  },
-  goals: {
-    one: "goal",
-    name: "title",
-    ask: "What do you want to reach?",
-    start: { horizon: "medium", status: "active", progress: 0 },
-    archive: "Drop this goal",
-    fields: [
-      { as: "long", key: "why", label: "Why does it matter to you?" },
-      AREA,
-      { as: "date", key: "target_date", label: "By when?" },
-      {
-        as: "pick",
-        key: "horizon",
-        label: "How far away is it?",
-        options: [
-          ["short", "Weeks"],
-          ["medium", "Months"],
-          ["long", "Years"],
-        ],
-      },
-      { as: "number", key: "progress", label: "How far along, in percent?", min: 0, max: 100 },
-      {
-        as: "pick",
-        key: "status",
-        label: "Right now it's",
-        options: [
-          ["active", "Active"],
-          ["paused", "Paused"],
-          ["achieved", "Reached"],
-          ["dropped", "Dropped"],
-        ],
-      },
-    ],
-  },
-  projects: {
-    one: "project",
-    name: "title",
-    ask: "What's the project?",
-    start: { status: "active" },
-    archive: "Drop this project",
-    fields: [
-      AREA,
-      { as: "goal", key: "goal_id" },
-      { as: "date", key: "target_date", label: "By when?" },
-      {
-        as: "pick",
-        key: "status",
-        label: "Right now it's",
-        options: [
-          ["active", "Active"],
-          ["paused", "Paused"],
-          ["done", "Finished"],
-          ["dropped", "Dropped"],
-        ],
-      },
-      NOTES,
-    ],
-  },
-  people: {
-    one: "person",
-    name: "name",
-    ask: "What's their name?",
-    start: { contact: {} },
-    archive: "Remove from my people",
-    fields: [
-      { as: "text", key: "relation", label: "Who are they to you?" },
-      AREA,
-      {
-        as: "number",
-        key: "desired_contact_days",
-        label: "Stay in touch every how many days?",
-        min: 1,
-        max: 3650,
-        hint: "Leave it empty and I won't remind you.",
-      },
-      { as: "tel", key: "contact.phone", label: "Phone", hint: "With the country code." },
-      { as: "tel", key: "contact.whatsapp", label: "WhatsApp, if it's a different number" },
-      { as: "email", key: "contact.email", label: "Email" },
-      NOTES,
-    ],
-  },
-  habits: {
-    one: "habit",
-    name: "title",
-    ask: "What do you want to do regularly?",
-    start: { days: [1, 2, 3, 4, 5, 6, 7], duration_minutes: 30, active: true },
-    archive: "Stop this habit",
-    fields: [
-      { as: "days", key: "days" },
-      { as: "time", key: "preferred_time", label: "Best time for it", hint: "Optional." },
-      { as: "length", key: "duration_minutes" },
-      AREA,
-      { as: "switch", key: "active", label: "Keep a place for it in my week" },
-    ],
-  },
-};
-
-const read = (values: Values, key: string): unknown => {
-  const [head, tail] = key.split(".") as [string, string?];
-  return tail ? ((values[head] ?? {}) as Values)[tail] : values[head];
-};
-const write = (values: Values, key: string, value: unknown): Values => {
-  const [head, tail] = key.split(".") as [string, string?];
-  if (!tail) return { ...values, [head]: value };
-  const inner = { ...((values[head] ?? {}) as Values) };
-  if (value) inner[tail] = value;
-  else delete inner[tail];
-  return { ...values, [head]: inner };
-};
 
 export function LifeDialog({
   type,
@@ -215,7 +31,7 @@ export function LifeDialog({
   onClose: () => void;
 }) {
   const life = useLife();
-  const one = type === "decisions" ? "decision" : KINDS[type].one;
+  const one = type === "decisions" ? "decision" : LIFE_FORMS[type].one;
   return (
     <Dialog title={id ? one[0]!.toUpperCase() + one.slice(1) : `New ${one}`} onClose={onClose}>
       <Show query={life}>
@@ -225,7 +41,12 @@ export function LifeDialog({
           return type === "decisions" ? (
             <DecisionForm decision={row as Decision | undefined} onClose={onClose} />
           ) : (
-            <ThingForm type={type} row={row as Values | undefined} life={data} onClose={onClose} />
+            <ThingForm
+              type={type}
+              row={row as LifeValues | undefined}
+              life={data}
+              onClose={onClose}
+            />
           );
         }}
       </Show>
@@ -240,17 +61,14 @@ function ThingForm({
   onClose,
 }: {
   type: Exclude<LifeForm, "decisions">;
-  row?: Values;
+  row?: LifeValues;
   life: Life;
   onClose: () => void;
 }) {
-  const kind = KINDS[type];
-  const keys = [kind.name, ...new Set(kind.fields.map((f) => f.key.split(".")[0]!))];
-  const [start] = useState<Values>(() =>
-    Object.fromEntries(keys.map((k) => [k, row?.[k] ?? kind.start[k] ?? null])),
-  );
+  const kind = LIFE_FORMS[type];
+  const [start] = useState(() => lifeStart(type, row));
   const [form, setForm] = useState(start);
-  const set = (key: string, value: unknown) => setForm((f) => write(f, key, value));
+  const set = (key: string, value: unknown) => setForm((f) => writeValue(f, key, value));
   const id = row?.id as string | undefined;
   const save = useAction(
     async () => {
@@ -290,7 +108,7 @@ function ThingForm({
         <One
           key={f.key}
           shape={f}
-          value={read(form, f.key)}
+          value={readValue(form, f.key)}
           set={(v) => set(f.key, v)}
           life={life}
         />
@@ -315,7 +133,7 @@ function One({
   set,
   life,
 }: {
-  shape: Shape;
+  shape: LifeShape;
   value: unknown;
   set: (value: unknown) => void;
   life: Life;

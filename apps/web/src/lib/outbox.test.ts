@@ -8,6 +8,7 @@ const send = vi.mocked(calls.send);
 const words = {
   thread: "main",
   conversation: null,
+  fresh: "new:1",
   text: "Call the bank",
   voice: true,
   harder: false,
@@ -47,4 +48,25 @@ it("treats a server fault as something to try again", async () => {
   send.mockRejectedValueOnce(new ApiError("internal", "Something broke.", 500));
   await deliver(message);
   expect(outbox.read()[0]!.state).toBe("waiting");
+});
+
+it("keeps two messages written before the chat had an id in one chat, in order", async () => {
+  const [first, second] = [put(words), put({ ...words, text: "And the plumber" })];
+  const other = put({ ...words, fresh: "new:2" });
+  send.mockResolvedValue({ conversation_id: "c" } as never);
+  await Promise.all([deliver(first), deliver(second)]);
+  expect(send.mock.calls.map(([b]) => [b.text, b.conversation_id])).toEqual([
+    ["Call the bank", null],
+    ["And the plumber", "c"],
+  ]);
+  expect(outbox.read()).toEqual([other]);
+});
+
+it("doesn't send what was deleted while it waited its turn", async () => {
+  const [first, second] = [put(words), put(words)];
+  send.mockResolvedValue({ conversation_id: "c" } as never);
+  const both = Promise.all([deliver(first), deliver(second)]);
+  forget(second.id);
+  await both;
+  expect(send).toHaveBeenCalledTimes(1);
 });
