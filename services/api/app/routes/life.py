@@ -10,7 +10,7 @@ from fastapi import APIRouter
 from .. import models as m
 from ..auth import CurrentUser
 from ..db import Tx, user_tx
-from ..services import clock, entities, life
+from ..services import clock, entities, life, rhythms
 from .common import IdempotencyKey, create_once
 
 router = APIRouter(tags=["life"])
@@ -110,7 +110,7 @@ def create_rhythm(
     body: m.RhythmIn, user: CurrentUser, idempotency_key: IdempotencyKey = None
 ) -> m.Rhythm:
     with user_tx(user.id) as tx:
-        values = life.check_rhythm(tx, body.model_dump())
+        values = rhythms.check(tx, body.model_dump())
         row = create_once(
             tx,
             idempotency_key,
@@ -124,7 +124,7 @@ def create_rhythm(
 @router.patch("/rhythms/{rhythm_id}")
 def update_rhythm(rhythm_id: UUID, body: m.RhythmPatch, user: CurrentUser) -> m.Rhythm:
     with user_tx(user.id) as tx:
-        values = life.check_rhythm(tx, _values(body), entities.get(tx, "rhythm", rhythm_id))
+        values = rhythms.check(tx, _values(body), entities.get(tx, "rhythm", rhythm_id))
         return m.Rhythm(**entities.update(tx, "rhythm", rhythm_id, values)[0])
 
 

@@ -125,6 +125,8 @@ class GeminiProvider:
         self, model: str, prompt: str, schema: dict[str, Any], smart: bool, purpose: str
     ) -> Reply:
         level, limit = types.ThinkingLevel.MINIMAL, TIMEOUT
+        if purpose == "chat":
+            level = types.ThinkingLevel.LOW
         if smart:
             level = types.ThinkingLevel.MEDIUM
             if model == get_settings().gemini_model_smart:

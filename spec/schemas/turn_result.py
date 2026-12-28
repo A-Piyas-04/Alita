@@ -42,6 +42,15 @@ def _to_deadline(value: object) -> object:
     return _to_minutes(value)
 
 
+def _to_clock(value: object) -> object:
+    """'9:00' and '09:00:00' are fine too."""
+    found = re.match(r"^(\d{1,2}):(\d{2})(:\d{2})?$", value) if isinstance(value, str) else None
+    if found is None:
+        return value or None
+    return "00:00" if found[1] == "24" else f"{int(found[1]):02d}:{found[2]}"
+
+
+ClockTime = Annotated[str, Field(pattern=r"^([01]\d|2[0-3]):[0-5]\d$"), BeforeValidator(_to_clock)]
 LocalTime = Annotated[str, Field(pattern=LOCAL_DT), BeforeValidator(_to_minutes)]
 Deadline = Annotated[str, Field(pattern=LOCAL_DT), BeforeValidator(_to_deadline)]
 
@@ -66,6 +75,10 @@ class TaskCreate(M):
     estimate_minutes: int | None = Field(None, ge=5, le=6000)
     estimate_is_from_user: bool = False
     area: str | None = Field(None, description="Existing life-area name")
+    role: str | None = Field(
+        None,
+        description="Whose work it is: R-handle, or the title of a job or role. Empty if unclear",
+    )
     project: str | None = Field(None, description="P-handle, if any")
     depends_on: list[str] = Field(default_factory=list)
     not_before: LocalTime | None = None
@@ -82,6 +95,10 @@ class TaskUpdate(M):
     importance: int | None = Field(None, ge=1, le=5)
     estimate_minutes: int | None = Field(None, ge=5, le=6000)
     actual_minutes: int | None = Field(None, ge=0)
+    role: str | None = Field(None, description="R-handle or title, once you know whose work it is")
+    not_before: LocalTime | None = Field(
+        None, description="When it should wait: the planner won't use any time before this"
+    )
     work_at: LocalTime | None = Field(
         None,
         description="Only if the user named a time to WORK on it. Does not change the deadline",
@@ -148,15 +165,72 @@ class MemoryWrite(M):
 
 
 class ProfileChange(M):
-    """Always becomes an approval. Never applied directly."""
+    """Something the user adds in their own words is added. Everything else becomes an approval."""
 
     kind: Literal["responsibility", "goal", "project", "person", "habit", "life_area"]
     change: Literal["add", "archive", "pause", "update"]
     id: str | None = None
     title: str
     details: str | None = None
+    area: str | None = Field(None, description="Existing life-area name")
     target_date: str | None = None
+    user_said: bool = Field(
+        False, description="True only if they stated this about their own life in this message"
+    )
     evidence: str = Field(description="What the user said that supports this")
+
+
+class WeekChange(M):
+    """One stretch of their ordinary week. A second job, or another time on other days, is its own entry."""
+
+    id: str | None = Field(None, description="K-handle, to change or remove one that is there")
+    remove: bool = False
+    title: str = Field(max_length=120, description="Short: 'Bank', 'Own projects', 'Family'")
+    days: list[Annotated[int, Field(ge=1, le=7)]] = Field(
+        default_factory=list, description="1 Monday .. 7 Sunday"
+    )
+    start: ClockTime | None = Field(None, description="HH:MM")
+    end: ClockTime | None = Field(None, description="HH:MM. May be past midnight")
+    takes: Literal["own", "any", "none"] = Field(
+        "any",
+        description="own: only that job's work. any: open for whatever fits. none: kept free",
+    )
+    role: str | None = Field(None, description="For own: R-handle or the job's title")
+    user_said: bool = Field(
+        False, description="True only if they stated these hours in this message"
+    )
+
+
+class Ask(M):
+    about: str | None = Field(
+        None, description="Q-handle of what you don't know yet, or the T-handle it is about"
+    )
+    question: str = Field(
+        max_length=300, description="One thing, the way a thoughtful friend would ask it"
+    )
+    why: str | None = Field(None, description="What you'd do with the answer, one short sentence")
+    options: list[str] = Field(
+        default_factory=list,
+        description="2 to 4 likely answers in the user's own words, to tap. Empty if it's open",
+    )
+
+
+class Answered(M):
+    id: str = Field(description="Q-handle of a question you had asked")
+    answer: str
+
+
+class SettingsChange(M):
+    """Only what the user asked for in this message."""
+
+    follow_up: Literal["light", "steady", "close"] | None = Field(
+        None, description="How closely to check in: light rarely, steady, close at every step"
+    )
+    sleep_start: ClockTime | None = None
+    sleep_end: ClockTime | None = None
+    quiet_start: ClockTime | None = None
+    quiet_end: ClockTime | None = None
+    briefing_time: ClockTime | None = None
 
 
 class Draft(M):
@@ -174,6 +248,9 @@ class DecisionAnalysis(M):
     recommendation: str
     confidence: Literal["low", "medium", "high"]
     what_would_change_it: str
+    user_asked_to_choose: bool = Field(
+        True, description="False if they didn't ask which option to take. Then leave this out"
+    )
 
 
 class AgentNote(M):
@@ -192,16 +269,27 @@ class TurnResult(M):
     commitments_create: list[CommitmentCreate] = Field(default_factory=list, max_length=10)
     commitments_update: list[CommitmentUpdate] = Field(default_factory=list, max_length=10)
     memories: list[MemoryWrite] = Field(default_factory=list, max_length=8)
-    profile_changes: list[ProfileChange] = Field(default_factory=list, max_length=5)
+    profile_changes: list[ProfileChange] = Field(default_factory=list, max_length=8)
+    week: list[WeekChange] = Field(
+        default_factory=list, max_length=12, description="Changes to their ordinary week"
+    )
+    settings: SettingsChange | None = None
     drafts: list[Draft] = Field(default_factory=list, max_length=3)
-    decision: DecisionAnalysis | None = None
+    decision: DecisionAnalysis | None = Field(
+        None, description="Only when the user asks for help choosing between real options"
+    )
     research_question: str | None = Field(
         None, description="Queue background research, only when the user asked to look something up"
     )
     replan: Literal["none", "today", "tomorrow", "week"] = "none"
     agents: list[AgentNote] = Field(default_factory=list, max_length=6)
-    question: str | None = Field(
-        None, description="At most one clarifying question, only if the answer changes the plan"
+    answered: list[Answered] = Field(
+        default_factory=list, max_length=6, description="Your open questions this message answers"
+    )
+    questions: list[Ask] = Field(
+        default_factory=list,
+        max_length=3,
+        description="What you want to know next. Shown under your reply, so don't repeat it there",
     )
     reply: str = Field(
         description="What ALITA says. Spoken-friendly. No claims that something external was sent or agreed."

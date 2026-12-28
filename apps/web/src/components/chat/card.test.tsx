@@ -20,6 +20,7 @@ const card: Card = {
   actions: [{ kind: "edit_task", label: "Edit", target: "t1" }],
   undo_activity_id: "a1",
   state: null,
+  answer: null,
 };
 const show = (change: Partial<Card> = {}) =>
   render(

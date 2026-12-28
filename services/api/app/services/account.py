@@ -16,7 +16,7 @@ from ..engine import reminders
 from ..engine.dates import next_occurrence, user_day
 from ..errors import ApiError
 from ..jobs import schedule
-from . import audit, connections, insights, world
+from . import audit, connections, insights, questions, world
 
 HOURS = {
     *("timezone", "briefing_time", "evening_review_time", "weekly_review_dow"),
@@ -43,6 +43,7 @@ LABELS = {
     "tts_enabled": "read-aloud",
     "tts_voice": "read-aloud",
     "voice_lang": "voice language",
+    "follow_up": "how closely I check in",
 }
 EXPORTED = (
     "profiles",
@@ -110,7 +111,14 @@ def update(tx: Tx, body: m.ProfilePatch, now: datetime) -> Row:
     )
     if "onboarded_at" in changed or HOURS & set(changed):
         schedule.restart(tx, now)
+    if "onboarded_at" in changed:
+        questions.hello(tx, now)
     return world.profile(tx)
+
+
+def current(tx: Tx, names: list[str]) -> dict[str, Any]:
+    row = world.profile(tx)
+    return {k: row[k] for k in names}
 
 
 def _write(tx: Tx, values: Mapping[str, Any]) -> None:

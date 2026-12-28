@@ -30,6 +30,74 @@
       "title": "AgentNote",
       "type": "object"
     },
+    "Answered": {
+      "properties": {
+        "id": {
+          "description": "Q-handle of a question you had asked",
+          "title": "Id",
+          "type": "string"
+        },
+        "answer": {
+          "title": "Answer",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "answer"
+      ],
+      "title": "Answered",
+      "type": "object"
+    },
+    "Ask": {
+      "properties": {
+        "about": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Q-handle of what you don't know yet, or the T-handle it is about",
+          "title": "About"
+        },
+        "question": {
+          "description": "One thing, the way a thoughtful friend would ask it",
+          "maxLength": 300,
+          "title": "Question",
+          "type": "string"
+        },
+        "why": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "What you'd do with the answer, one short sentence",
+          "title": "Why"
+        },
+        "options": {
+          "description": "2 to 4 likely answers in the user's own words, to tap. Empty if it's open",
+          "items": {
+            "type": "string"
+          },
+          "title": "Options",
+          "type": "array"
+        }
+      },
+      "required": [
+        "question"
+      ],
+      "title": "Ask",
+      "type": "object"
+    },
     "CommitmentCreate": {
       "properties": {
         "title": {
@@ -169,6 +237,12 @@
         "what_would_change_it": {
           "title": "What Would Change It",
           "type": "string"
+        },
+        "user_asked_to_choose": {
+          "default": true,
+          "description": "False if they didn't ask which option to take. Then leave this out",
+          "title": "User Asked To Choose",
+          "type": "boolean"
         }
       },
       "required": [
@@ -441,7 +515,7 @@
       "type": "object"
     },
     "ProfileChange": {
-      "description": "Always becomes an approval. Never applied directly.",
+      "description": "Something the user adds in their own words is added. Everything else becomes an approval.",
       "properties": {
         "kind": {
           "enum": [
@@ -493,6 +567,19 @@
           "default": null,
           "title": "Details"
         },
+        "area": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Existing life-area name",
+          "title": "Area"
+        },
         "target_date": {
           "anyOf": [
             {
@@ -504,6 +591,12 @@
           ],
           "default": null,
           "title": "Target Date"
+        },
+        "user_said": {
+          "default": false,
+          "description": "True only if they stated this about their own life in this message",
+          "title": "User Said",
+          "type": "boolean"
         },
         "evidence": {
           "description": "What the user said that supports this",
@@ -518,6 +611,96 @@
         "evidence"
       ],
       "title": "ProfileChange",
+      "type": "object"
+    },
+    "SettingsChange": {
+      "description": "Only what the user asked for in this message.",
+      "properties": {
+        "follow_up": {
+          "anyOf": [
+            {
+              "enum": [
+                "light",
+                "steady",
+                "close"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How closely to check in: light rarely, steady, close at every step",
+          "title": "Follow Up"
+        },
+        "sleep_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sleep Start"
+        },
+        "sleep_end": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sleep End"
+        },
+        "quiet_start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quiet Start"
+        },
+        "quiet_end": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Quiet End"
+        },
+        "briefing_time": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Briefing Time"
+        }
+      },
+      "title": "SettingsChange",
       "type": "object"
     },
     "TaskCreate": {
@@ -613,6 +796,19 @@
           "default": null,
           "description": "Existing life-area name",
           "title": "Area"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Whose work it is: R-handle, or the title of a job or role. Empty if unclear",
+          "title": "Role"
         },
         "project": {
           "anyOf": [
@@ -760,6 +956,33 @@
           "default": null,
           "title": "Actual Minutes"
         },
+        "role": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "R-handle or title, once you know whose work it is",
+          "title": "Role"
+        },
+        "not_before": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When it should wait: the planner won't use any time before this",
+          "title": "Not Before"
+        },
         "work_at": {
           "anyOf": [
             {
@@ -790,6 +1013,108 @@
         "reason"
       ],
       "title": "TaskUpdate",
+      "type": "object"
+    },
+    "WeekChange": {
+      "description": "One stretch of their ordinary week. A second job, or another time on other days, is its own entry.",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "K-handle, to change or remove one that is there",
+          "title": "Id"
+        },
+        "remove": {
+          "default": false,
+          "title": "Remove",
+          "type": "boolean"
+        },
+        "title": {
+          "description": "Short: 'Bank', 'Own projects', 'Family'",
+          "maxLength": 120,
+          "title": "Title",
+          "type": "string"
+        },
+        "days": {
+          "description": "1 Monday .. 7 Sunday",
+          "items": {
+            "maximum": 7,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": "Days",
+          "type": "array"
+        },
+        "start": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "HH:MM",
+          "title": "Start"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "HH:MM. May be past midnight",
+          "title": "End"
+        },
+        "takes": {
+          "default": "any",
+          "description": "own: only that job's work. any: open for whatever fits. none: kept free",
+          "enum": [
+            "own",
+            "any",
+            "none"
+          ],
+          "title": "Takes",
+          "type": "string"
+        },
+        "role": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For own: R-handle or the job's title",
+          "title": "Role"
+        },
+        "user_said": {
+          "default": false,
+          "description": "True only if they stated these hours in this message",
+          "title": "User Said",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "title": "WeekChange",
       "type": "object"
     }
   },
@@ -854,9 +1179,29 @@
       "items": {
         "$ref": "#/$defs/ProfileChange"
       },
-      "maxItems": 5,
+      "maxItems": 8,
       "title": "Profile Changes",
       "type": "array"
+    },
+    "week": {
+      "description": "Changes to their ordinary week",
+      "items": {
+        "$ref": "#/$defs/WeekChange"
+      },
+      "maxItems": 12,
+      "title": "Week",
+      "type": "array"
+    },
+    "settings": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SettingsChange"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
     },
     "drafts": {
       "items": {
@@ -875,7 +1220,8 @@
           "type": "null"
         }
       ],
-      "default": null
+      "default": null,
+      "description": "Only when the user asks for help choosing between real options"
     },
     "research_question": {
       "anyOf": [
@@ -909,18 +1255,23 @@
       "title": "Agents",
       "type": "array"
     },
-    "question": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
-      ],
-      "default": null,
-      "description": "At most one clarifying question, only if the answer changes the plan",
-      "title": "Question"
+    "answered": {
+      "description": "Your open questions this message answers",
+      "items": {
+        "$ref": "#/$defs/Answered"
+      },
+      "maxItems": 6,
+      "title": "Answered",
+      "type": "array"
+    },
+    "questions": {
+      "description": "What you want to know next. Shown under your reply, so don't repeat it there",
+      "items": {
+        "$ref": "#/$defs/Ask"
+      },
+      "maxItems": 3,
+      "title": "Questions",
+      "type": "array"
     },
     "reply": {
       "description": "What ALITA says. Spoken-friendly. No claims that something external was sent or agreed.",

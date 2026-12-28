@@ -6,7 +6,7 @@ import logging
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from typing import Any, Literal
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from .. import models as m
 from ..ai import context, gateway, ledger, prompt
@@ -17,7 +17,7 @@ from ..db import Row, Tx, user_tx
 from ..engine.dates import clock_text
 from ..engine.templates import OFFLINE_REPLY, queued_reply
 from ..errors import ApiError, not_found
-from . import apply_turn, clock, queue, runs, world
+from . import apply_turn, clock, questions, queue, runs, world
 
 log = logging.getLogger("alita")
 PER_MINUTE = 20
@@ -54,7 +54,7 @@ def next_try(now: datetime) -> datetime:
     return ledger.resets_at(now) + timedelta(minutes=2)
 
 
-CardState = Literal["undone", "approved", "rejected", "expired"]
+CardState = Literal["undone", "approved", "rejected", "expired", "answered", "skipped"]
 SETTLED: dict[str, CardState] = {
     "executed": "approved",
     "approved": "approved",
@@ -86,6 +86,19 @@ def message_models(tx: Tx, rows: Sequence[Row]) -> list[m.Message]:
         if asked
         else []
     )
+    wondered = [c.entity_id for c in cards if c.type == "question" and c.entity_id]
+    replies = {
+        r["id"]: r
+        for r in (
+            tx.all(
+                """select id, status, answer from questions
+                   where user_id = %(uid)s and id = any(%(ids)s) and status <> 'open'""",
+                {"ids": wondered},
+            )
+            if wondered
+            else []
+        )
+    }
     gone = {r["id"] for r in undone}
     now = clock.now()
     state: dict[UUID, CardState] = {
@@ -98,6 +111,9 @@ def message_models(tx: Tx, rows: Sequence[Row]) -> list[m.Message]:
             c.state, c.undo_activity_id, c.actions = "undone", None, []
         elif c.entity_id in state and _asks(c):
             c.state, c.actions = state[c.entity_id], []
+        elif c.type == "question" and c.entity_id in replies:
+            settled_now = replies[c.entity_id]
+            c.state, c.answer, c.actions = settled_now["status"], settled_now["answer"], []
     return out
 
 
@@ -118,6 +134,15 @@ def _conversation(tx: Tx, body: m.ChatIn) -> UUID:
         if row is None:
             raise not_found("That conversation")
         return UUID(str(row["id"]))
+    if body.answering:
+        # Answered from Today or a notification: it belongs where she asked it.
+        row = tx.one(
+            """select m.conversation_id from questions q join messages m on m.id = q.message_id
+               where q.id = %(id)s and q.user_id = %(uid)s""",
+            {"id": body.answering},
+        )
+        if row is not None:
+            return UUID(str(row["conversation_id"]))
     title = body.text if len(body.text) <= 60 else body.text[:59].rstrip() + "…"
     row = tx.one(
         """insert into conversations (user_id, title, agent)
@@ -199,6 +224,9 @@ def send(user_id: UUID, body: m.ChatIn) -> m.ChatOut:
             },
         )
         assert row is not None
+        if body.answering:
+            question = questions.one(tx, body.answering)
+            questions.settle(tx, question["id"], "answered", clock.now(), text, row["id"])
         tx.run(
             "update conversations set updated_at = now() where id = %(id)s",
             {"id": conversation_id},
@@ -375,22 +403,3 @@ def _maybe_summarise(tx: Tx, conversation_id: Any) -> None:
             {"conversation_id": str(conversation_id)},
             f"summarize:{conversation_id}",
         )
-
-
-def say(tx: Tx, text: str, cards: list[dict[str, Any]] | None = None) -> Row:
-    """ALITA speaks first, in the most recent conversation (or a new one)."""
-    row = tx.one(
-        """select id from conversations where user_id = %(uid)s and agent is null
-           and archived_at is null order by updated_at desc limit 1"""
-    ) or tx.one("insert into conversations (user_id, title) values (%(uid)s, 'ALITA') returning id")
-    assert row is not None
-    from psycopg.types.json import Jsonb
-
-    message = tx.one(
-        """insert into messages (id, user_id, conversation_id, role, content, input_mode, cards)
-           values (%(id)s, %(uid)s, %(conv)s, 'alita', %(text)s, 'proactive', %(cards)s)
-           returning *""",
-        {"id": uuid4(), "conv": row["id"], "text": text, "cards": Jsonb(cards or [])},
-    )
-    assert message is not None
-    return message

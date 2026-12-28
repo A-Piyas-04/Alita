@@ -10,12 +10,13 @@ from typing import Any
 from ..db import Row, Tx
 from ..engine import signals
 from ..engine.availability import Capacity, day_capacity
+from ..engine.curiosity import Familiarity, Gap
 from ..engine.dates import END_OF_DAY, at, days_text, minutes_text, to_local, user_day
 from ..engine.effort import estimate, remaining
 from ..engine.priority import Priority, rank
 from ..engine.recovery import Recovery, recover
 from ..engine.types import Task, World
-from ..services import approvals, memories, world
+from ..services import approvals, memories, questions, world
 
 MAX_CHARS = 24_000
 HELD_UP = timedelta(minutes=30)
@@ -55,6 +56,8 @@ class Context:
     world: World
     ranks: dict[str, Priority]
     recoveries: dict[str, Recovery]
+    familiarity: Familiarity = "known"
+    gaps: dict[str, Gap] = field(default_factory=dict)
 
 
 def _one_line(text: object, limit: int = 200) -> str:
@@ -76,6 +79,8 @@ class _Builder:
         self.handles = Handles()
         self.sections: list[tuple[str, list[str]]] = []
         self.recoveries: dict[str, Recovery] = {}
+        self.familiarity: Familiarity = "known"
+        self.gaps: dict[str, Gap] = {}
 
     def header(self) -> str:
         p, tz = self.prefs, self.prefs.tz
@@ -126,6 +131,36 @@ class _Builder:
                 f"{means[f.takes]} {role}".rstrip()
             )
         self.sections.append(("Their ordinary week", lines))
+
+    def unknowns(self) -> None:
+        """What she could ask, most useful first, and what she's still waiting to hear."""
+        left, how_well = questions.worth_asking(self.tx, self.world, self.now)
+        waiting = questions.open_rows(self.tx)
+        asked = {r["topic"] for r in waiting}
+        words = {
+            "new": "You have only just met. Getting to know their life matters more than planning "
+            "it: ask two or three things.",
+            "learning": "You know the outline. Up to two questions a turn, when they fit.",
+            "known": "You know them well. Ask only when something is really unclear, one thing.",
+        }
+        lines = [words[how_well]]
+        for g in [g for g in left if g.topic not in asked][:6]:
+            handle = self.handles.give("Q", "gap", g.topic)
+            lines.append(f"{handle} | {g.question} | so that: {_one_line(g.why, 120)}")
+        self.sections.append(("What you don't know yet (most useful first)", lines))
+        self.familiarity = how_well
+        self.gaps = {g.topic: g for g in left}
+        self.sections.append(
+            (
+                "Your questions they haven't answered yet (still on their screen, don't repeat)",
+                [
+                    f"{self.handles.give('Q', 'question', r['id'])} | "
+                    f"{_one_line(r['question'], 200)} | "
+                    f"asked {_local(r['asked_at'], self.prefs.tz)}"
+                    for r in waiting[:6]
+                ],
+            )
+        )
 
     def waited(self, written: datetime) -> str:
         """A message that was held up means the days it was written among, not today's."""
@@ -364,15 +399,17 @@ def _history(tx: Tx, conversation_id: Any, before_message: Any) -> tuple[str, li
         {"id": conversation_id},
     )
     rows = tx.all(
-        """select role, content from messages
+        """select role, content, cards from messages
            where conversation_id = %(id)s and user_id = %(uid)s and id <> %(self)s
              and status = 'complete' order by created_at desc, id limit %(n)s""",
         {"id": conversation_id, "self": before_message, "n": HISTORY},
     )
-    lines = [
-        f"{'User' if r['role'] == 'user' else 'ALITA'}: {_one_line(r['content'], 600)}"
-        for r in reversed(rows)
-    ]
+    lines = []
+    for r in reversed(rows):
+        said = _one_line(r["content"], 600)
+        asked = [c["title"] for c in r["cards"] or [] if c.get("type") in ("question", "check_in")]
+        said += "".join(f" [You asked: {_one_line(q, 200)}]" for q in asked)
+        lines.append(f"{'User' if r['role'] == 'user' else 'ALITA'}: {said}")
     return summary or "", lines
 
 
@@ -397,9 +434,21 @@ def build(
     b.memories(vector, message)
     b.approvals()
     b.monitoring()
+    b.unknowns()
     summary, history = _history(tx, conversation_id, message_id)
-    text = _assemble(b, summary, history, message, input_mode, b.waited(written_at or now))
-    return Context(text, b.handles, b.world, b.ranks, b.recoveries)
+    lead = b.waited(written_at or now) + _answering(tx, message_id)
+    text = _assemble(b, summary, history, message, input_mode, lead)
+    return Context(text, b.handles, b.world, b.ranks, b.recoveries, b.familiarity, b.gaps)
+
+
+def _answering(tx: Tx, message_id: Any) -> str:
+    """They tapped one of her questions, so a bare 'In the evenings' has a meaning."""
+    row = tx.one(
+        """select question from questions where user_id = %(uid)s
+           and answer_message_id = %(id)s limit 1""",
+        {"id": message_id},
+    )
+    return f"[This answers your question: “{row['question']}”]\n" if row else ""
 
 
 def _assemble(

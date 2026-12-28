@@ -91,6 +91,7 @@ class ProfileFields(BaseModel):
     voice_send_immediately: bool = False
     lock_screen_detail: bool = True
     notification_prefs: dict[str, bool] = {}
+    follow_up: Literal["light", "steady", "close"] = "close"
 
 
 class Profile(ProfileFields, Out):
@@ -600,6 +601,11 @@ AgentSlug = Literal[
     "automation",
 ]
 CardType = Literal[
+    "question",
+    "check_in",
+    "week",
+    "profile",
+    "settings",
     "task_created",
     "task_updated",
     "event_created",
@@ -637,7 +643,22 @@ class Card(Out):
     lines: list[CardLine] = []
     undo_activity_id: UUID | None = None
     # What became of it since: worked out when it is read, never stored.
-    state: Literal["undone", "approved", "rejected", "expired"] | None = None
+    state: (
+        Literal[
+            "undone",
+            "approved",
+            "rejected",
+            "expired",
+            "answered",
+            "skipped",
+            "done",
+            "missed",
+            "moved",
+        ]
+        | None
+    ) = None
+    # What the user said to a question, once they did.
+    answer: str | None = None
 
 
 class Message(Out):
@@ -660,6 +681,8 @@ class ChatIn(In):
     input_mode: Literal["text", "voice"] = "text"
     agent: AgentSlug | None = None
     think_harder: bool = False
+    answering: UUID | None = None
+    """The question this message answers, when one was tapped."""
     written_at: datetime | None = None
     """When the user pressed send, if the device had to hold on to it."""
 
@@ -682,6 +705,19 @@ class Conversation(Row):
     agent: AgentSlug | None
     last_message_at: datetime | None = None
     preview: str | None = None
+
+
+class Question(Row):
+    """Something ALITA would like to know. Answered in chat, by tapping or in the user's words."""
+
+    agent: AgentSlug
+    question: str
+    why: str | None
+    options: list[str]
+    status: Literal["open", "answered", "skipped"]
+    entity_type: str | None
+    entity_id: UUID | None
+    asked_at: datetime
 
 
 class Transcript(Out):
@@ -897,6 +933,7 @@ class Today(Out):
     attention: list[Insight]
     approvals: list[Approval]
     suggestion: Insight | None
+    questions: list[Question]
     pending_approvals: int
     unread_notifications: int
     free_minutes: int

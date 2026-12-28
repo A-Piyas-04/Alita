@@ -1,4 +1,4 @@
-import { type Card, type CardAction, messageOf, sentence } from "@alita/api-client";
+import { CARD_STATE, type Card, type CardAction, messageOf, sentence } from "@alita/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
@@ -12,13 +12,6 @@ import { Lines } from "../lines";
 import { T } from "../text";
 import { useToast } from "../toast";
 import { Button, Wrap } from "../ui";
-
-const STATE: Record<NonNullable<Card["state"]>, string> = {
-  undone: "Undone",
-  approved: "You said yes",
-  rejected: "You said no",
-  expired: "Out of date",
-};
 
 /** One line of what, one line of detail, and a way back. It shows what code did, not what was said. */
 export function ResultCard({
@@ -72,7 +65,7 @@ export function ResultCard({
       )}
       {over ? (
         <T size="label" tone="faint" style={{ paddingTop: 4 }}>
-          {STATE[card.state!]}
+          {CARD_STATE[card.state!]}
         </T>
       ) : (
         (card.actions.length > 0 || card.undo_activity_id) && (

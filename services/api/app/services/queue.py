@@ -42,6 +42,11 @@ def scan_soon(tx: Tx) -> None:
     enqueue(tx, "signals.scan", clock.now() + DEBOUNCE, {"once": True}, "signals.scan:soon")
 
 
+def adapt_soon(tx: Tx) -> None:
+    """Their week looks different now, so the plan gets worked out again, once."""
+    enqueue(tx, "plan.adapt", clock.now() + timedelta(seconds=30), dedupe_key="plan.adapt")
+
+
 def embed_soon(tx: Tx) -> None:
     enqueue(tx, "memory.embed", clock.now(), dedupe_key="memory.embed")
 

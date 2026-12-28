@@ -29,6 +29,7 @@ export const TABLE_TOPICS: Record<string, readonly Topic[]> = {
   profiles: ["me", "today"],
   life_areas: ["life"],
   responsibilities: ["life"],
+  rhythms: ["life", "planner", "today"],
   goals: ["life"],
   projects: ["life"],
   people: ["life"],
@@ -36,7 +37,7 @@ export const TABLE_TOPICS: Record<string, readonly Topic[]> = {
   habit_logs: ["life"],
   tasks: ["tasks", "planner", "today"],
   events: ["planner", "today"],
-  time_blocks: ["planner", "today", "tasks"],
+  time_blocks: ["planner", "today", "tasks", "messages"],
   commitments: ["commitments", "today", "planner"],
   decisions: ["life"],
   memories: ["memories"],
@@ -48,6 +49,7 @@ export const TABLE_TOPICS: Record<string, readonly Topic[]> = {
   notifications: ["notifications", "today"],
   reviews: ["reviews", "today"],
   research_items: ["research"],
+  questions: ["today", "messages"],
   messages: ["messages", "conversations"],
 };
 

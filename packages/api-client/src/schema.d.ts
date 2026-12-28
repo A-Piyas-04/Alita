@@ -1052,6 +1052,40 @@ export interface paths {
         patch: operations["update_project"];
         trace?: never;
     };
+    "/v1/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open Questions */
+        get: operations["open_questions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/questions/{question_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip Question */
+        post: operations["skip_question"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/reminders/upcoming": {
         parameters: {
             query?: never;
@@ -1776,6 +1810,8 @@ export interface components {
              * @default []
              */
             actions: components["schemas"]["CardAction"][];
+            /** Answer */
+            answer: string | null;
             /** Detail */
             detail: string | null;
             /** Entity Id */
@@ -1786,14 +1822,14 @@ export interface components {
              */
             lines: components["schemas"]["CardLine"][];
             /** State */
-            state: ("undone" | "approved" | "rejected" | "expired") | null;
+            state: ("undone" | "approved" | "rejected" | "expired" | "answered" | "skipped" | "done" | "missed" | "moved") | null;
             /** Title */
             title: string;
             /**
              * Type
              * @enum {string}
              */
-            type: "task_created" | "task_updated" | "event_created" | "event_updated" | "commitment" | "plan_proposal" | "conflict" | "approval" | "draft" | "memory_saved" | "decision" | "research_queued" | "notice";
+            type: "question" | "check_in" | "week" | "profile" | "settings" | "task_created" | "task_updated" | "event_created" | "event_updated" | "commitment" | "plan_proposal" | "conflict" | "approval" | "draft" | "memory_saved" | "decision" | "research_queued" | "notice";
             /** Undo Activity Id */
             undo_activity_id: string | null;
         };
@@ -1819,6 +1855,8 @@ export interface components {
         ChatIn: {
             /** Agent */
             agent?: ("planning" | "memory" | "monitoring" | "decision" | "communication" | "goal" | "research" | "personal_life" | "automation") | null;
+            /** Answering */
+            answering?: string | null;
             /**
              * Client Message Id
              * Format: uuid
@@ -3215,6 +3253,12 @@ export interface components {
              */
             evening_review_time: string;
             /**
+             * Follow Up
+             * @default close
+             * @enum {string}
+             */
+            follow_up: "light" | "steady" | "close";
+            /**
              * Locale
              * @default en
              */
@@ -3363,6 +3407,12 @@ export interface components {
              * @default 21:30:00
              */
             evening_review_time?: string;
+            /**
+             * Follow Up
+             * @default close
+             * @enum {string}
+             */
+            follow_up?: "light" | "steady" | "close";
             /**
              * Locale
              * @default en
@@ -3603,6 +3653,52 @@ export interface components {
             starts_at: string;
             /** Title */
             title: string;
+        };
+        /**
+         * Question
+         * @description Something ALITA would like to know. Answered in chat, by tapping or in the user's words.
+         */
+        Question: {
+            /**
+             * Agent
+             * @enum {string}
+             */
+            agent: "planning" | "memory" | "monitoring" | "decision" | "communication" | "goal" | "research" | "personal_life" | "automation";
+            /**
+             * Asked At
+             * Format: date-time
+             */
+            asked_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Entity Id */
+            entity_id: string | null;
+            /** Entity Type */
+            entity_type: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Options */
+            options: string[];
+            /** Question */
+            question: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "open" | "answered" | "skipped";
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Why */
+            why: string | null;
         };
         /** ReadIn */
         ReadIn: {
@@ -4188,6 +4284,8 @@ export interface components {
             next: components["schemas"]["NextItem"][];
             /** Pending Approvals */
             pending_approvals: number;
+            /** Questions */
+            questions: components["schemas"]["Question"][];
             suggestion: components["schemas"]["Insight"] | null;
             /** Unread Notifications */
             unread_notifications: number;
@@ -7029,6 +7127,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Project"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_questions: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Question"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_question: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                question_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
                 };
             };
             /** @description Validation Error */

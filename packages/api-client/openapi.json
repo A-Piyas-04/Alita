@@ -1242,6 +1242,17 @@
             "title": "Actions",
             "type": "array"
           },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
           "detail": {
             "anyOf": [
               {
@@ -1280,7 +1291,12 @@
                   "undone",
                   "approved",
                   "rejected",
-                  "expired"
+                  "expired",
+                  "answered",
+                  "skipped",
+                  "done",
+                  "missed",
+                  "moved"
                 ],
                 "type": "string"
               },
@@ -1296,6 +1312,11 @@
           },
           "type": {
             "enum": [
+              "question",
+              "check_in",
+              "week",
+              "profile",
+              "settings",
               "task_created",
               "task_updated",
               "event_created",
@@ -1334,7 +1355,8 @@
           "actions",
           "lines",
           "undo_activity_id",
-          "state"
+          "state",
+          "answer"
         ],
         "title": "Card",
         "type": "object"
@@ -1430,6 +1452,18 @@
               }
             ],
             "title": "Agent"
+          },
+          "answering": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answering"
           },
           "client_message_id": {
             "format": "uuid",
@@ -5181,6 +5215,16 @@
             "title": "Evening Review Time",
             "type": "string"
           },
+          "follow_up": {
+            "default": "close",
+            "enum": [
+              "light",
+              "steady",
+              "close"
+            ],
+            "title": "Follow Up",
+            "type": "string"
+          },
           "locale": {
             "default": "en",
             "maxLength": 20,
@@ -5384,6 +5428,7 @@
           "voice_send_immediately",
           "lock_screen_detail",
           "notification_prefs",
+          "follow_up",
           "user_id",
           "email",
           "estimate_multiplier",
@@ -5420,6 +5465,16 @@
             "default": "21:30:00",
             "format": "time",
             "title": "Evening Review Time",
+            "type": "string"
+          },
+          "follow_up": {
+            "default": "close",
+            "enum": [
+              "light",
+              "steady",
+              "close"
+            ],
+            "title": "Follow Up",
             "type": "string"
           },
           "locale": {
@@ -5962,6 +6017,115 @@
           "ends_at"
         ],
         "title": "Protected",
+        "type": "object"
+      },
+      "Question": {
+        "description": "Something ALITA would like to know. Answered in chat, by tapping or in the user's words.",
+        "properties": {
+          "agent": {
+            "enum": [
+              "planning",
+              "memory",
+              "monitoring",
+              "decision",
+              "communication",
+              "goal",
+              "research",
+              "personal_life",
+              "automation"
+            ],
+            "title": "Agent",
+            "type": "string"
+          },
+          "asked_at": {
+            "format": "date-time",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "entity_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Type"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "open",
+              "answered",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "updated_at",
+          "agent",
+          "question",
+          "why",
+          "options",
+          "status",
+          "entity_type",
+          "entity_id",
+          "asked_at"
+        ],
+        "title": "Question",
         "type": "object"
       },
       "ReadIn": {
@@ -7597,6 +7761,13 @@
             "title": "Pending Approvals",
             "type": "integer"
           },
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
           "suggestion": {
             "anyOf": [
               {
@@ -7625,6 +7796,7 @@
           "attention",
           "approvals",
           "suggestion",
+          "questions",
           "pending_approvals",
           "unread_notifications",
           "free_minutes",
@@ -13100,6 +13272,118 @@
         "summary": "Update Project",
         "tags": [
           "life"
+        ]
+      }
+    },
+    "/v1/questions": {
+      "get": {
+        "operationId": "open_questions",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Question"
+                  },
+                  "title": "Response Open Questions",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Questions",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/v1/questions/{question_id}/skip": {
+      "post": {
+        "operationId": "skip_question",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "question_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Question Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Skip Question",
+        "tags": [
+          "chat"
         ]
       }
     },

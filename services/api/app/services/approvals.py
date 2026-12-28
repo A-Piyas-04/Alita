@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, time
 from typing import Any
 from uuid import UUID
 
@@ -223,7 +223,7 @@ PAUSED: dict[str, dict[str, Any]] = {
 }
 
 
-def _profile_change(tx: Tx, p: Payload, edits: Mapping[str, Any], by: By) -> Outcome:
+def change_profile(tx: Tx, p: Payload, edits: Mapping[str, Any], by: By) -> Outcome:
     kind = PROFILE_KINDS[p["kind"]]
     name_column = entities.ENTITIES[kind].name_column
     title = str(edits.get("title") or p["title"])
@@ -389,9 +389,31 @@ def _bulk(tx: Tx, p: Payload, _: Mapping[str, Any], by: By) -> Outcome:
     return Outcome(f"Made all {done} changes.")
 
 
+def _week_change(tx: Tx, p: Payload, _: Mapping[str, Any], by: By) -> Outcome:
+    values = {
+        k: time.fromisoformat(v) if k in ("starts", "ends") else v
+        for k, v in (p.get("values") or {}).items()
+    }
+    activity: UUID | None
+    if p.get("id") is None:
+        row, activity = entities.create(tx, "rhythm", {**values, "source": "chat"}, by)
+        text = f"“{row['title']}” is in your week now."
+    else:
+        row = entities.get(tx, "rhythm", p["id"])
+        if values:
+            _, activity = entities.update(tx, "rhythm", row["id"], values, by)
+            text = f"Changed “{row['title']}” in your week."
+        else:
+            activity = entities.delete(tx, "rhythm", row["id"], by)
+            text = f"“{row['title']}” is no longer in your week."
+    queue.adapt_soon(tx)
+    return Outcome(text, activity)
+
+
 Executor = Callable[[Tx, Payload, Mapping[str, Any], By], Outcome]
 EXECUTORS: dict[str, Executor] = {
-    "profile.change": _profile_change,
+    "profile.change": change_profile,
+    "week.change": _week_change,
     "draft.approve": _draft,
     "commitment.cancel": _commitment_cancel,
     "commitment.fulfil": _commitment_fulfil,

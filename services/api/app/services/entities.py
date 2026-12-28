@@ -282,6 +282,8 @@ def watch(tx: Tx, kind: str, by: By) -> None:
     """A change that could create or settle a problem gets looked at soon, once."""
     if kind in WATCHED and by.actor != "worker":
         queue.scan_soon(tx)
+    if kind == "rhythm" and by.actor == "user":
+        queue.adapt_soon(tx)
 
 
 def delete(tx: Tx, kind: str, entity_id: UUID | str, by: By = USER) -> UUID:

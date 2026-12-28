@@ -315,6 +315,35 @@ def remind(tx: Tx, now: datetime, r: Reminder) -> Row | None:
     )
 
 
+def may_notify(tx: Tx, kind: str, agent: str, now: datetime) -> bool:
+    """Would the filter let a normal note of this kind through right now?"""
+    profile = world.profile(tx)
+    prefs = nudge_prefs(tx, profile)
+    ruling = nudges.judge(
+        Candidate(kind, agent, "normal", None),
+        prefs,
+        _sent_today(tx, world.prefs_of(profile), now),
+        now,
+    )
+    return ruling.action == "send"
+
+
+def notify_question(tx: Tx, now: datetime, row: Row, conversation_id: Any) -> Row:
+    return _notify(
+        tx,
+        now,
+        title=row["question"],
+        body=row["why"] or "Tap to answer.",
+        data={
+            "kind": "question",
+            "key": f"question:{row['id']}",
+            "question": str(row["id"]),
+            "options": row["options"],
+            "route": f"/chat?conversation={conversation_id}",
+        },
+    )
+
+
 def _payload(r: Reminder) -> dict[str, Any]:
     if r.key.startswith(("event:", "block:")):
         return {"key": r.key}

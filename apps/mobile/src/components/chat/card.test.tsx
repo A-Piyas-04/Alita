@@ -16,6 +16,7 @@ const card: Card = {
   actions: [],
   undo_activity_id: "a1",
   state: null,
+  answer: null,
 };
 // Cached results would otherwise keep their timers, and the tests, running for minutes.
 const client = new QueryClient({

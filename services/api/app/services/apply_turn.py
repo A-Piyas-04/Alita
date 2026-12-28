@@ -22,7 +22,6 @@ from ..ai.schemas import (
     Draft,
     EventUpdate,
     MemoryWrite,
-    ProfileChange,
     TaskCreate,
     TaskUpdate,
     TurnResult,
@@ -42,11 +41,12 @@ from . import (
     entities,
     memories,
     planner,
-    profile_changes,
+    questions,
     queue,
     research,
     runs,
     tasks,
+    turn_life,
     world,
 )
 from .approvals import line
@@ -99,6 +99,7 @@ class Turn:
     run_ids: dict[str, UUID] = field(default_factory=dict)
     new_events: list[str] = field(default_factory=list)
     needs_plan: bool = False
+    week_changed: bool = False
     asked: int = 0
     repeats: int = 0  # asked for again while already there
     bulk: list[dict[str, Any]] | None = None  # collects changes when there are too many at once
@@ -272,6 +273,7 @@ def _create_tasks(t: Turn, items: list[TaskCreate]) -> None:
             "consequence_level": item.consequence_level,
             "miss_consequence": item.miss_consequence,
             "area_id": t.area_id(item.area),
+            "responsibility_id": turn_life.role_id(t, item.role),
             "project_id": t.ctx.handles.find(item.project, "project"),
             "goal_id": t.ctx.handles.find(item.project, "goal"),
             "not_before": t.moment(item.not_before, title) if item.not_before else None,
@@ -492,6 +494,11 @@ def _update_task(t: Turn, item: TaskUpdate, facts: Facts) -> None:
         values["importance"] = item.importance
     if item.estimate_minutes:
         values["estimate_minutes"] = item.estimate_minutes
+    if item.not_before and item.status not in ("done", "cancelled"):
+        values["not_before"] = t.moment(item.not_before, title)
+    role = turn_life.role_id(t, item.role)
+    if role and role != str(row["responsibility_id"]):
+        values["responsibility_id"] = role
     if item.status and item.status != row["status"]:
         values["status"] = item.status
         if item.status == "done" and item.actual_minutes is not None:
@@ -579,6 +586,11 @@ def _task_lines(t: Turn, row: Row, values: Mapping[str, Any]) -> list[dict[str, 
                 minutes_text(values["estimate_minutes"]),
             )
         )
+    if values.get("not_before"):
+        out.append(line("Not before", None, t.when(values["not_before"])))
+    if "responsibility_id" in values:
+        role = entities.get(t.tx, "responsibility", values["responsibility_id"])
+        out.append(line("For", None, role["title"]))
     if "importance" in values:
         out.append(line("Importance", str(row["importance"]), str(values["importance"])))
     return out
@@ -920,32 +932,8 @@ def _memories(t: Turn, items: list[MemoryWrite]) -> None:
         )
 
 
-def _profile(t: Turn, items: list[ProfileChange]) -> None:
-    for item in items:
-        agent = profile_changes.OWNER[item.kind]
-        if not t.is_on(agent):
-            continue
-        handle = t.ctx.handles.find(item.id, approvals.PROFILE_KINDS[item.kind])
-        said = item.evidence.strip().strip('“”"')
-        try:
-            q = profile_changes.question(t.tx, item, handle, f"You said: “{said}”")
-        except profile_changes.Missing as exc:
-            t.missing(exc.label)
-            continue
-        if q is None:
-            continue
-        t.by(agent)
-        t.ask(
-            agent=agent,
-            action_type="profile.change",
-            title=q.title,
-            why=q.why,
-            payload=q.payload,
-        )
-
-
 def _decision(t: Turn, d: Any) -> None:
-    if d is None or not t.is_on("decision"):
+    if d is None or not d.user_asked_to_choose or not t.is_on("decision"):
         return
     options = []
     for text in d.options[:4]:
@@ -1090,9 +1078,11 @@ def _corrected(reply: str) -> str:
 
 def _finish(t: Turn, result: TurnResult) -> Result:
     reply = _corrected(result.reply)
-    question = (result.question or "").strip()
-    if question and question.lower() not in reply.lower() and "?" not in reply:
-        reply = f"{reply} {question}"
+    asked = turn_life.wonder(t, result.questions, weighing=result.decision is not None)
+    if asked:
+        reply = turn_life.without(reply, asked)
+        t.did_it("memory", f"asked {len(asked)} question{'s' if len(asked) > 1 else ''}")
+        t.by("memory")
     if t.repeats and not t.did and not t.asked:
         t.note("Nothing new there, so I changed nothing.")
     if t.asked:
@@ -1118,6 +1108,11 @@ def apply(t: Turn, result: TurnResult) -> Result:
     if len(updates) > MAX_UPDATES_PER_TURN or cancels > 1:
         t.bulk = []
 
+    # Who they are and when they work comes first: the tasks below may belong to it.
+    turn_life.answers(t, result.answered)
+    turn_life.profile(t, result.profile_changes)
+    turn_life.week(t, result.week)
+    turn_life.settings(t, result.settings)
     _create_tasks(t, result.tasks_create)
     _create_events(t, result.events_create)
     _create_commitments(t, result.commitments_create)
@@ -1140,13 +1135,16 @@ def apply(t: Turn, result: TurnResult) -> Result:
     t.bulk = None
     _drafts(t, result.drafts)
     _memories(t, result.memories)
-    _profile(t, result.profile_changes)
     _decision(t, result.decision)
     _research(t, result.research_question)
     clash = _conflicts(t)
-    if result.replan != "none" or clash:
+    if t.week_changed:
+        _replan(t, "week")
+    elif result.replan != "none" or clash:
         _replan(t, result.replan if result.replan != "none" else "week")
-    return _finish(t, result)
+    done = _finish(t, result)
+    questions.close_known(t.tx, t.now)
+    return done
 
 
 def save_cards(tx: Tx, message_id: UUID, content: str, cards: list[dict[str, Any]]) -> None:

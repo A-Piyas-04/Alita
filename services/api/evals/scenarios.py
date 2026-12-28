@@ -15,7 +15,7 @@ from app.ai.schemas import TurnResult
 from app.db import Tx, user_tx
 from app.engine.dates import to_utc
 from app.jobs import worker
-from app.services import chat, entities, memories
+from app.services import entities, memories, voice
 
 FILE = Path(__file__).resolve().parents[3] / "spec" / "evals" / "scenarios.yaml"
 RECORDED = Path(__file__).parent / "recorded"
@@ -132,7 +132,7 @@ def arrange(user_id: UUID, s: Scenario, now: datetime, tz: str) -> UUID | None:
                     "ends_at": now + timedelta(hours=12),
                 },
             )
-        conversation = chat.say(tx, s.after_alita)["conversation_id"] if s.after_alita else None
+        conversation = voice.say(tx, s.after_alita)["conversation_id"] if s.after_alita else None
     worker.run_due()  # memories get their embeddings
     return conversation
 

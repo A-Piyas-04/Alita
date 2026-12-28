@@ -25,6 +25,7 @@ class Op(StrEnum):
     MEMORY_CREATE = "memory.create"
     MEMORY_REPLACE = "memory.replace"
     PROFILE_CHANGE = "profile.change"
+    WEEK_CHANGE = "week.change"
     DRAFT = "draft"
     BLOCKS_MOVE = "blocks.move"
     REMINDER = "reminder"
@@ -62,6 +63,7 @@ class Facts:
     fixed: bool = False
     named_in_message: bool = False
     protected_by_user: bool = False  # pinned or edited memory
+    adds: bool = False  # something new next to what is there, not a change to it
     updates_in_turn: int = 0
     cancels_in_turn: int = 0
 
@@ -84,6 +86,9 @@ def decide(op: Op | str, autonomy: Mapping[str, str], facts: Facts | None = None
     match op:
         case Op.TASK_COMPLETE | Op.COMMITMENT_FULFIL:
             return "auto" if f.user_stated else "approval"
+        case Op.PROFILE_CHANGE | Op.WEEK_CHANGE:
+            # Someone describing their own life doesn't need to confirm it a second time.
+            return "auto" if f.user_stated and (f.adds or op is Op.WEEK_CHANGE) else "approval"
         case Op.TASK_CANCEL:
             return "auto" if f.user_stated and f.named_in_message else "approval"
         case Op.MEMORY_REPLACE:
@@ -93,4 +98,4 @@ def decide(op: Op | str, autonomy: Mapping[str, str], facts: Facts | None = None
             return "auto" if safe else "approval"
         case Op.EVENT_MOVE:
             return "approval" if f.fixed and not f.named_in_message else "auto"
-    return "approval"  # profile changes, drafts, renegotiating or cancelling a promise
+    return "approval"  # drafts, renegotiating or cancelling a promise

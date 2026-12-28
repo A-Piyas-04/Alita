@@ -40,7 +40,8 @@ create table public.questions (
   entity_type text, entity_id uuid,
   status text not null default 'open' check (status in ('open','answered','skipped')),
   answer text,
-  message_id uuid references public.messages(id) on delete set null,
+  message_id uuid references public.messages(id) on delete set null,         -- where she asked
+  answer_message_id uuid references public.messages(id) on delete set null,  -- what the user said to it
   asked_at timestamptz not null default now(),
   settled_at timestamptz,
   created_at timestamptz not null default now(),

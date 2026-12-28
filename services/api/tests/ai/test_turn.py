@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
 from typing import Any
 from uuid import uuid4
@@ -151,16 +152,23 @@ def test_claims_of_sending_are_corrected(a: Person, fake: FakeProvider) -> None:
     assert "The demo is tomorrow." in text
 
 
+def without_ids(text: str) -> str:
+    """Random ids and clock times can spell any four digits, so they are left out of the search."""
+    text = re.sub(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", "", text)
+    return re.sub(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?", "", text)
+
+
 def test_secrets_are_hidden_everywhere(
     a: Person, fake: FakeProvider, sql: psycopg.Connection[Any]
 ) -> None:
     fake.script(turn("Keep that one to yourself."))
     out = a.say("my bank PIN is 4821 and card 4111 1111 1111 1111")
-    assert "4821" not in str(out) and "4111" not in str(out)
+    said = without_ids(str(out))
+    assert "4821" not in said and "4111" not in said
     assert "4821" not in fake.prompts[0] and "4111" not in fake.prompts[0]
     assert "4821" not in " ".join(fake.embedded)
     stored = sql.execute("select string_agg(t::text, ' ') as x from messages t").fetchone()
-    assert stored and "4821" not in stored["x"]
+    assert stored and "4821" not in without_ids(stored["x"])
 
 
 def test_private_memories_never_reach_the_model(a: Person, fake: FakeProvider) -> None:

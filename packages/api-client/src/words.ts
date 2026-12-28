@@ -1,4 +1,4 @@
-import type { Approval, Capacity, Memory, Task } from "./types";
+import type { Approval, Capacity, Card, Memory, Task } from "./types";
 import { duration } from "./time";
 
 /** Words both apps use for the same thing. */
@@ -192,4 +192,17 @@ export const SIGN_IN_WORDS: Record<string, string> = {
   signup_disabled: "New accounts are closed. Ask the owner to let you in.",
   email_not_confirmed: "Open the link in the email we sent you, then sign in.",
   over_request_rate_limit: "Too many tries. Wait a minute, then try again.",
+};
+
+/** What became of a card, once it no longer asks anything. */
+export const CARD_STATE: Record<NonNullable<Card["state"]>, string> = {
+  undone: "Undone",
+  approved: "You said yes",
+  rejected: "You said no",
+  expired: "Out of date",
+  answered: "Answered",
+  skipped: "Skipped",
+  done: "Done",
+  missed: "Didn't happen",
+  moved: "Planned again",
 };
