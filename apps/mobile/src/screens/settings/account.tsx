@@ -8,7 +8,7 @@ import { useToast } from "@/components/toast";
 import { Button, Field, Input, Stack, Wrap } from "@/components/ui";
 import { calls } from "@/lib/data";
 import { signOut } from "@/lib/session";
-import type { Part } from "./save";
+import type { Part } from "@/lib/save";
 
 const WORDS = "delete everything";
 

@@ -1,13 +1,19 @@
 import { type AgentSlug, type Message, offlineError, relativeDay } from "@alita/api-client";
-import { History, SquarePen } from "@/components/icons";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FlatList, KeyboardAvoidingView, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { History, SquarePen } from "@/components/icons";
 import { composer, focusWish } from "@/lib/ask";
 import { useTz } from "@/lib/data";
 import type { Waiting } from "@/lib/outbox";
+import { EASE } from "@/lib/motion";
+import { DOCK, motion } from "@/lib/theme";
 import { type Thread, useThread } from "@/lib/thread";
+import { useKeyboardOpen } from "../dock";
 import { Sheet } from "../sheet";
 import { Trouble } from "../show";
+import { Engraved } from "../surface";
 import { T } from "../text";
 import { Button, IconButton, Loading, RowButton, Wrap } from "../ui";
 import { Composer } from "./composer";
@@ -46,6 +52,7 @@ export function ChatView({
   ];
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+      <Engraved />
       {header(<ChatTools thread={thread} />)}
       <View style={{ flex: 1 }}>
         {thread.trouble && (
@@ -104,8 +111,21 @@ export function ChatView({
         )}
       </View>
       <Composer key={thread.thread} thread={thread} />
+      <DockRoom />
     </KeyboardAvoidingView>
   );
+}
+
+/** The composer stands on the dock, or on the keyboard once that has pushed the dock away. */
+function DockRoom() {
+  const away = useKeyboardOpen();
+  const full = DOCK + useSafeAreaInsets().bottom;
+  const height = useSharedValue(full);
+  useEffect(
+    () => height.set(withTiming(away ? 0 : full, { duration: motion.fast, easing: EASE })),
+    [height, away, full],
+  );
+  return <Animated.View style={useAnimatedStyle(() => ({ height: height.get() }))} />;
 }
 
 const Opening = ({ start }: { start: (text: string) => void }) => (
@@ -143,6 +163,7 @@ function ChatTools({ thread }: { thread: Thread }) {
       {open && (
         <Sheet title="Earlier conversations" onClose={() => setOpen(false)} fixed>
           <FlatList
+            style={{ marginHorizontal: -4 }}
             data={thread.conversations}
             keyExtractor={(c) => c.id}
             renderItem={({ item: c }) => (

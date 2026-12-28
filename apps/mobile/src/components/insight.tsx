@@ -1,13 +1,15 @@
 import { type Insight, messageOf } from "@alita/api-client";
 import { useMutation } from "@tanstack/react-query";
-import { X } from "@/components/icons";
+import { useState } from "react";
 import { View } from "react-native";
+import { Ellipsis } from "@/components/icons";
 import { ask, useShowRecovery } from "@/lib/ask";
 import { PLAN, TRUST, calls, useAction, useRefresh } from "@/lib/data";
 import { follow } from "@/lib/link";
 import { T } from "./text";
 import { useToast } from "./toast";
-import { Button, IconButton, Wrap } from "./ui";
+import { Sheet } from "./sheet";
+import { Button, IconButton, RowButton, Wrap } from "./ui";
 
 const AFTER = [...PLAN, ...TRUST, "insights", "life", "activity"] as const;
 
@@ -37,6 +39,21 @@ export function InsightRow({ insight, lead }: { insight: Insight; lead?: boolean
     say: "I'll bring it up again later.",
   });
   const dismiss = useAction(() => calls.dismiss(insight.id), { refresh: AFTER });
+  // Two ways to say no, rarely wanted, so they wait behind one button.
+  const [saying, setSaying] = useState(false);
+  const no = (label: string, hint: string, run: () => void) => (
+    <RowButton
+      onPress={() => {
+        setSaying(false);
+        run();
+      }}
+    >
+      <T weight="500">{label}</T>
+      <T size="label" tone="muted">
+        {hint}
+      </T>
+    </RowButton>
+  );
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: "row", gap: 8 }}>
@@ -50,11 +67,11 @@ export function InsightRow({ insight, lead }: { insight: Insight; lead?: boolean
         </View>
         <View style={{ marginTop: -10, marginRight: -10 }}>
           <IconButton
-            icon={X}
-            size={16}
-            label={`Dismiss: ${insight.title}`}
-            disabled={dismiss.isPending}
-            onPress={() => dismiss.mutate()}
+            icon={Ellipsis}
+            size={18}
+            label={`Not now: ${insight.title}`}
+            disabled={later.isPending || dismiss.isPending}
+            onPress={() => setSaying(true)}
           />
         </View>
       </View>
@@ -70,10 +87,13 @@ export function InsightRow({ insight, lead }: { insight: Insight; lead?: boolean
             {a.label}
           </Button>
         ))}
-        <Button small look="bare" busy={later.isPending} onPress={() => later.mutate()}>
-          Not now
-        </Button>
       </Wrap>
+      {saying && (
+        <Sheet title="Not now?" onClose={() => setSaying(false)}>
+          {no("Not now", "I'll bring it up again later", () => later.mutate())}
+          {no("Dismiss", "Don't mention it again", () => dismiss.mutate())}
+        </Sheet>
+      )}
     </View>
   );
 }

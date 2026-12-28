@@ -4,7 +4,7 @@ import { Select } from "@/components/form";
 import { T } from "@/components/text";
 import { Button, Stack, Toggle } from "@/components/ui";
 import { speaker, useVoices } from "@/lib/voice";
-import type { Part } from "./save";
+import type { Part } from "@/lib/save";
 
 export function VoicePart({ me, save }: Part) {
   const voices = useVoices();

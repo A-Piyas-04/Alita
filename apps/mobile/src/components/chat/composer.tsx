@@ -6,7 +6,7 @@ import { Linking, StyleSheet, TextInput, View } from "react-native";
 import { composer, focusWish, voiceWish } from "@/lib/ask";
 import { useLife, useMe } from "@/lib/data";
 import { useOnline } from "@/lib/online";
-import { FONTS, TOUCH, radius, type, useColors } from "@/lib/theme";
+import { FONTS, TOUCH, radius, type, useColors, useDepth } from "@/lib/theme";
 import type { Thread } from "@/lib/thread";
 import { type Listening, speaker, useListening, useSpeaking } from "@/lib/voice";
 import { OrbitButton, type OrbitState } from "../orbit";
@@ -35,6 +35,8 @@ function useNames() {
 
 export function Composer({ thread }: { thread: Thread }) {
   const c = useColors();
+  const { well, lit } = useDepth();
+  const [here, setHere] = useState(false);
   const me = useMe().data;
   const online = useOnline();
   const speaking = useSpeaking();
@@ -102,7 +104,7 @@ export function Composer({ thread }: { thread: Thread }) {
           )}
         </Wrap>
       )}
-      <View style={[styles.box, { borderColor: c.border, backgroundColor: c.surface }]}>
+      <View style={[styles.box, here ? lit : well]}>
         <OrbitButton
           label={state === "off" ? "Talk to ALITA. She'll answer later" : "Talk to ALITA"}
           state={state}
@@ -124,6 +126,8 @@ export function Composer({ thread }: { thread: Thread }) {
             speaker.stop();
             setText(v);
           }}
+          onFocus={() => setHere(true)}
+          onBlur={() => setHere(false)}
           style={[styles.input, { color: c.text }]}
         />
         {canThinkHarder && Boolean(text.trim()) && (
@@ -178,7 +182,8 @@ export function ListeningSheet({
           label="Done"
           state="listening"
           level={l.level}
-          size={96}
+          size={132}
+          dial={168}
           onPress={() => l.stop(true)}
         />
         <T size="label" tone="muted" style={{ textAlign: "center" }}>
@@ -201,7 +206,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     gap: 4,
-    borderWidth: 1,
     borderRadius: radius.sheet,
     padding: 5,
   },

@@ -77,4 +77,4 @@ services/api/
 ```
 
 ## Versions seen on 2026-12-28 (latest stable)
-Node 22.13+ or 24 · Expo SDK 58 / React Native 0.88 (SDK 59 is in beta, stable expected early January: use whatever npm tags `latest`) · Next.js 16.5 · React 19.3 · Tailwind 4.3 · TanStack Query 5 · supabase-js 2.121 · expo-speech-recognition 58.2 · FastAPI 0.169 · google-genai 3.12 · Pydantic 2.14 · psycopg 3.3 · pytest 9 · Vitest 5 · Playwright 1.66.
+Node 22.13+ or 24 · Expo SDK 58 / React Native 0.88 (SDK 59 is in beta, stable expected early January: use whatever npm tags `latest`) · Next.js 16.5 · React 19.3 · Tailwind 4.3 · TanStack Query 5 · supabase-js 2.121 · React Native Skia 2.14 · expo-speech-recognition 58.2 · FastAPI 0.169 · google-genai 3.12 · Pydantic 2.14 · psycopg 3.3 · pytest 9 · Vitest 5 · Playwright 1.66.

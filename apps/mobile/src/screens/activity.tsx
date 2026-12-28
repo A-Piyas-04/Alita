@@ -24,12 +24,13 @@ import { Page, Title } from "@/components/page";
 import { Show } from "@/components/show";
 import { T } from "@/components/text";
 import { useToast } from "@/components/toast";
-import { Button, Empty, Item, List, RowButton, Section, Tabs } from "@/components/ui";
+import { Button, Empty, Item, List, RowButton, Section, Swap, Tabs } from "@/components/ui";
 import { calls, useApprovals, useDrafts, useRefresh } from "@/lib/data";
 import { follow, useOpenFromLink } from "@/lib/link";
 import { useColors } from "@/lib/theme";
 
 type Tab = "approvals" | "everything" | "notifications";
+const ORDER: Tab[] = ["approvals", "everything", "notifications"];
 
 export function ActivityScreen() {
   useOpenFromLink();
@@ -51,9 +52,11 @@ export function ActivityScreen() {
           ]}
         />
       </View>
-      {tab === "approvals" && <NeedsYou />}
-      {tab === "everything" && <Everything />}
-      {tab === "notifications" && <Notifications />}
+      <Swap id={tab} order={ORDER.indexOf(tab)}>
+        {tab === "approvals" && <NeedsYou />}
+        {tab === "everything" && <Everything />}
+        {tab === "notifications" && <Notifications />}
+      </Swap>
     </Page>
   );
 }

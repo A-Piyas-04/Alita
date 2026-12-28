@@ -1,6 +1,9 @@
 import { ApiError, messageOf, offlineError } from "@alita/api-client";
 import type { UseQueryResult } from "@tanstack/react-query";
+import { useState } from "react";
 import { View } from "react-native";
+import Animated from "react-native-reanimated";
+import { ARRIVES, FADES } from "@/lib/motion";
 import { T } from "./text";
 import { Button, Loading } from "./ui";
 
@@ -16,11 +19,20 @@ export function Show<D>({
   label?: string;
   children: (data: D) => React.ReactNode;
 }) {
-  if (query.data !== undefined) return children(query.data);
+  // What was there from the start just stands there. What had to come, arrives.
+  const [waited] = useState(query.data === undefined);
+  if (query.data !== undefined)
+    return (
+      <Animated.View entering={waited ? ARRIVES : undefined}>{children(query.data)}</Animated.View>
+    );
   const retry = () => void query.refetch();
   if (query.isError) return <Trouble error={query.error} retry={retry} />;
   if (query.fetchStatus === "paused") return <Trouble error={offlineError()} retry={retry} />;
-  return <Loading lines={lines} label={label} />;
+  return (
+    <Animated.View exiting={FADES}>
+      <Loading lines={lines} label={label} />
+    </Animated.View>
+  );
 }
 
 export function Trouble({ error, retry }: { error: unknown; retry: () => void }) {

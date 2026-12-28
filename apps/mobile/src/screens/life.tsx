@@ -6,27 +6,42 @@ import {
   type LifeForm,
   type LifeGroup,
   addDays,
-  inArea,
+  insideOf,
+  lifeNow,
   midSentence,
   monthName,
   relativeDay,
   todayKey,
   when,
 } from "@alita/api-client";
-import { Plus } from "@/components/icons";
-import { useState } from "react";
-import { View } from "react-native";
+import { useEffect, useState } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { ChevronDown, Plus, Shield } from "@/components/icons";
 import { useDialog } from "@/components/dialogs/context";
 import { Page, Title } from "@/components/page";
 import { CheckCircle } from "@/components/planner/lists";
 import { Sheet } from "@/components/sheet";
 import { Show } from "@/components/show";
 import { T } from "@/components/text";
-import { Button, Empty, Item, List, RowButton, Section, Tabs } from "@/components/ui";
+import {
+  Button,
+  Empty,
+  Fold,
+  Item,
+  List,
+  Plate,
+  RowButton,
+  Section,
+  Swap,
+  Tabs,
+  Wrap,
+} from "@/components/ui";
 import { calls, useAction, useLife, useTz } from "@/lib/data";
 import { useOpenFromLink } from "@/lib/link";
 import { useNow } from "@/lib/now";
-import { useColors } from "@/lib/theme";
+import { EASE, MAKES_ROOM } from "@/lib/motion";
+import { motion, radius, useColors, useDepth } from "@/lib/theme";
 
 const VIEWS = [
   { value: "now", label: "Now" },
@@ -40,9 +55,8 @@ export function LifeScreen() {
   const [view, setView] = useState<(typeof VIEWS)[number]["value"]>("now");
   const [adding, setAdding] = useState(false);
   return (
-    <Page nested>
+    <Page>
       <Title
-        nested
         action={
           <Button small icon={Plus} onPress={() => setAdding(true)}>
             Add
@@ -56,9 +70,11 @@ export function LifeScreen() {
           <View style={{ gap: 24 }}>
             {data.proposals.length > 0 && <Proposals life={data} />}
             <Tabs label="Show" value={view} onChange={setView} options={VIEWS} />
-            {view === "now" && <Now life={data} />}
-            {view === "decisions" && <Decisions life={data} />}
-            {view === "chapters" && <Chapters life={data} />}
+            <Swap id={view} order={VIEWS.findIndex((v) => v.value === view)}>
+              {view === "now" && <Now life={data} />}
+              {view === "decisions" && <Decisions life={data} />}
+              {view === "chapters" && <Chapters life={data} />}
+            </Swap>
           </View>
         )}
       </Show>
@@ -116,72 +132,148 @@ function Proposals({ life }: { life: Life }) {
 }
 
 function Now({ life }: { life: Life }) {
-  const areas = life.areas.filter((a) => !a.archived_at);
-  const rest = inArea(life, null, new Set(areas.map((a) => a.id)));
+  const dialog = useDialog();
+  const { habits, full, empty } = lifeNow(life);
+  const [open, setOpen] = useState(() => new Set(full.slice(0, 1).map((p) => p.id)));
+  const flip = (id: string) =>
+    setOpen((was) => {
+      const now = new Set(was);
+      if (!now.delete(id)) now.add(id);
+      return now;
+    });
   return (
-    <View style={{ gap: 36 }}>
-      {areas.map((a) => (
-        <AreaBlock key={a.id} area={a} life={life} />
-      ))}
-      {rest.some((g) => g.rows.length) && (
-        <Section title="Not in an area yet">
-          <Groups groups={rest} />
+    <View style={{ gap: 32 }}>
+      {habits.length > 0 && (
+        <Section title="Habits">
+          <List>
+            {habits.map((r) => (
+              <Item key={r.id}>
+                <Row row={r} type="habits" />
+              </Item>
+            ))}
+          </List>
         </Section>
       )}
+      <Section title="Areas">
+        <View style={{ gap: 12 }}>
+          {full.map((p) => (
+            <AreaBlock key={p.id} {...p} open={open.has(p.id)} onFlip={() => flip(p.id)} />
+          ))}
+        </View>
+        {empty.length > 0 && (
+          <Animated.View layout={MAKES_ROOM} style={{ marginTop: full.length ? 24 : 0, gap: 10 }}>
+            <T size="label" tone="muted">
+              Nothing in these yet
+            </T>
+            <Wrap gap={10}>
+              {empty.map((a) => (
+                <Button
+                  key={a.id}
+                  small
+                  onPress={() => dialog({ kind: "life", type: "areas", id: a.id })}
+                >
+                  {a.name}
+                </Button>
+              ))}
+            </Wrap>
+          </Animated.View>
+        )}
+      </Section>
     </View>
   );
 }
 
-function AreaBlock({ area, life }: { area: Area; life: Life }) {
-  const open = useDialog();
-  const groups = inArea(life, area.id);
+function AreaBlock({
+  area,
+  name,
+  groups,
+  open,
+  onFlip,
+}: {
+  area: Area | null;
+  name: string;
+  groups: LifeGroup[];
+  open: boolean;
+  onFlip: () => void;
+}) {
+  const c = useColors();
+  const { plate } = useDepth();
+  const dialog = useDialog();
+  const turn = useSharedValue(open ? 1 : 0);
+  useEffect(
+    () => turn.set(withTiming(open ? 1 : 0, { duration: motion.base, easing: EASE })),
+    [turn, open],
+  );
+  const turns = useAnimatedStyle(() => ({ transform: [{ rotateX: `${turn.get() * 180}deg` }] }));
   return (
-    <Section
-      title={area.name}
-      action={
-        <Button
-          small
-          look="bare"
-          label={`Edit ${area.name}`}
-          onPress={() => open({ kind: "life", type: "areas", id: area.id })}
-        >
-          Edit
-        </Button>
-      }
+    <Animated.View
+      layout={MAKES_ROOM}
+      style={[plate, { borderRadius: radius.card, overflow: "hidden" }]}
     >
-      {area.is_protected && (
-        <T size="label" tone="faint" style={{ marginTop: -8, marginBottom: 8 }}>
-          Protected: work is never planned over it.
-        </T>
-      )}
-      {groups.some((g) => g.rows.length) ? (
-        <Groups groups={groups} />
-      ) : (
-        <T size="label" tone="muted">
-          Nothing here yet.
-        </T>
-      )}
-    </Section>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={onFlip}
+        style={styles.area}
+      >
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <T weight="500" style={{ flexShrink: 1 }}>
+              {name}
+            </T>
+            {area?.is_protected && (
+              <Shield size={14} color={c.textFaint} accessibilityLabel="Protected" />
+            )}
+          </View>
+          <T size="label" tone="muted" num>
+            {insideOf(groups)}
+          </T>
+        </View>
+        <Animated.View style={turns}>
+          <ChevronDown size={18} color={c.textFaint} />
+        </Animated.View>
+      </Pressable>
+      <Fold open={open}>
+        <View style={{ paddingHorizontal: 18, paddingBottom: 10 }}>
+          {area?.is_protected && (
+            <T size="label" tone="muted" style={{ marginBottom: 8 }}>
+              Protected: work is never planned over it.
+            </T>
+          )}
+          <Groups groups={groups} />
+          {area && (
+            <Button
+              small
+              look="bare"
+              label={`Edit this area: ${area.name}`}
+              style={{ alignSelf: "flex-start", marginLeft: -14 }}
+              onPress={() => dialog({ kind: "life", type: "areas", id: area.id })}
+            >
+              Edit this area
+            </Button>
+          )}
+        </View>
+      </Fold>
+    </Animated.View>
   );
 }
 
-const Groups = ({ groups }: { groups: LifeGroup[] }) => (
-  <List>
-    {groups.map(
-      (g) =>
-        g.rows.length > 0 && (
-          <Item key={g.label} style={{ paddingTop: 12, paddingBottom: 4 }}>
-            <T size="label" tone="faint">
-              {g.label}
-            </T>
-            {g.rows.map((r) => (
-              <Row key={r.id} row={r} type={g.type} />
-            ))}
-          </Item>
-        ),
-    )}
-  </List>
-);
+function Groups({ groups }: { groups: LifeGroup[] }) {
+  const c = useColors();
+  return groups.map((g) => (
+    <View
+      key={g.label}
+      style={{ paddingTop: 12, paddingBottom: 4, borderTopWidth: 1, borderColor: `${c.border}B3` }}
+    >
+      <T size="label" tone="faint">
+        {g.label}
+      </T>
+      {g.rows.map((r) => (
+        <Row key={r.id} row={r} type={g.type} />
+      ))}
+    </View>
+  ));
+}
 
 function Row({ row, type }: { row: LifeGroup["rows"][number]; type: LifeForm }) {
   const open = useDialog();
@@ -286,36 +378,49 @@ function Chapters({ life }: { life: Life }) {
       </Empty>
     );
   return (
-    <View style={{ borderLeftWidth: 1, borderColor: c.border, marginLeft: 4 }}>
-      {past.map((r) => (
-        <RowButton
-          key={r.id}
-          style={{ paddingLeft: 20 }}
-          onPress={() => open({ kind: "life", type: "responsibilities", id: r.id })}
-        >
-          <View
-            style={{
-              position: "absolute",
-              left: -5,
-              top: 18,
-              width: 9,
-              height: 9,
-              borderRadius: 5,
-              backgroundColor: c.steelMid,
-            }}
-          />
-          <T size="label" tone="faint" num>
-            {r.started_on && `${monthYear(r.started_on)} to `}
-            {monthYear(r.ended_on ?? r.updated_at.slice(0, 10))}
-          </T>
-          <T weight="500">{r.title}</T>
-          {r.notes && (
-            <T size="label" tone="muted">
-              {r.notes}
+    <Plate>
+      <View style={{ borderLeftWidth: 1, borderColor: c.border, marginLeft: 4 }}>
+        {past.map((r) => (
+          <RowButton
+            key={r.id}
+            style={{ paddingLeft: 20 }}
+            onPress={() => open({ kind: "life", type: "responsibilities", id: r.id })}
+          >
+            <View
+              style={{
+                position: "absolute",
+                left: -5,
+                top: 18,
+                width: 9,
+                height: 9,
+                borderRadius: 5,
+                backgroundColor: c.steelMid,
+              }}
+            />
+            <T size="label" tone="faint" num>
+              {r.started_on && `${monthYear(r.started_on)} to `}
+              {monthYear(r.ended_on ?? r.updated_at.slice(0, 10))}
             </T>
-          )}
-        </RowButton>
-      ))}
-    </View>
+            <T weight="500">{r.title}</T>
+            {r.notes && (
+              <T size="label" tone="muted">
+                {r.notes}
+              </T>
+            )}
+          </RowButton>
+        ))}
+      </View>
+    </Plate>
   );
 }
+
+const styles = StyleSheet.create({
+  area: {
+    minHeight: 68,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 16,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+  },
+});

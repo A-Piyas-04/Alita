@@ -1,21 +1,41 @@
-import { router } from "expo-router";
+import { router, useIsFocused } from "expo-router";
 import { ChevronLeft } from "@/components/icons";
-import type { ComponentRef, Ref } from "react";
+import { type ComponentRef, type Ref, useEffect, useState } from "react";
 import { KeyboardAvoidingView, RefreshControl, ScrollView, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { useColors } from "@/lib/theme";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { DOCK, useColors } from "@/lib/theme";
 import { StatusBanner } from "./status";
+import { Table } from "./surface";
 import { T } from "./text";
 import { IconButton } from "./ui";
 
-/** Below the status bar, with the one line that says when something doesn't work. */
+const MOVES = 420;
+/** While a screen comes or goes it is one picture, so its shadows aren't drawn for every frame. */
+function useMoving() {
+  const here = useIsFocused();
+  const [now, setNow] = useState({ here, moving: false });
+  if (now.here !== here) setNow({ here, moving: true });
+  useEffect(() => {
+    if (!now.moving) return;
+    const done = setTimeout(() => setNow((n) => ({ ...n, moving: false })), MOVES);
+    return () => clearTimeout(done);
+  }, [now]);
+  return now.moving;
+}
+
+/**
+ * Below the status bar, with the one line that says when something doesn't work. The screens on the
+ * dock share one table. A nested one brings its own, because it slides over them.
+ */
 export function Screen({ children, nested }: { children: React.ReactNode; nested?: boolean }) {
-  const c = useColors();
+  const moving = useMoving();
   return (
     <SafeAreaView
-      edges={nested ? ["top", "bottom", "left", "right"] : ["top", "left", "right"]}
-      style={{ flex: 1, backgroundColor: c.bg }}
+      edges={["top", "left", "right"]}
+      renderToHardwareTextureAndroid={moving}
+      style={{ flex: 1 }}
     >
+      {nested && <Table />}
       <StatusBanner />
       {children}
     </SafeAreaView>
@@ -45,13 +65,18 @@ export function Page({
   room?: number;
 }) {
   const c = useColors();
+  const { bottom } = useSafeAreaInsets();
   return (
     <Screen nested={nested}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
           ref={ref}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 12, paddingBottom: room }}
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingTop: 12,
+            paddingBottom: room + bottom + (nested ? 0 : DOCK),
+          }}
           refreshControl={
             refresh && (
               <RefreshControl
@@ -100,7 +125,8 @@ export const Title = ({
       display
       size="title"
       accessibilityRole="header"
-      style={{ flexGrow: 1, flexShrink: 1, marginLeft: nested ? -6 : 0 }}
+      // Large text moves the buttons to a line of their own before it breaks a word.
+      style={{ flexGrow: 1, flexShrink: nested ? 1 : 0, marginLeft: nested ? -6 : 0 }}
     >
       {children}
     </T>

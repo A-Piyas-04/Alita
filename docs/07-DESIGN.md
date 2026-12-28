@@ -5,26 +5,68 @@ The logo sets the language: brushed steel, deep black, one point of cyan light h
 
 One calm assistant, not a dashboard. Typography and spacing do the organising. Avoid: cards inside cards, gradient text, glows on ordinary elements, icon-in-a-coloured-square rows, walls of statistics, purple.
 
-Tokens: `spec/design/tokens.json` (contrast-checked at 4.5:1 or better). Dark is the default; light and "follow system" are supported. Montserrat (self-hosted) for the display line and screen titles only; Inter for the rest; Noto Sans Bengali as the Bangla fallback. Tabular figures for every time and count.
+Tokens: `spec/design/tokens.json` (contrast-checked at 4.5:1 or better). Dark is the default; light and "Auto" (follow the system) are supported. Montserrat (self-hosted) for the display line and screen titles only; Inter for the rest; Noto Sans Bengali as the Bangla fallback. Tabular figures for every time and count.
+
+## Depth: a machined instrument
+Everything is one piece of metalwork under one lamp, upper left. There are **four heights and no others**, on both clients (`globals.css` on web, `useDepth()` on the phone):
+
+| Height | Means | Used for |
+|---|---|---|
+| Well | Cut into the table | Fields, the composer, tab grooves, the day |
+| Plate | Lies on the table | Lists, cards, your own messages |
+| Key | Can be pressed: it has a side you can see, and pressing takes the side away | Buttons, tiles, the chosen tab |
+| Float | On its way, above everything | Dialogs and sheets, menus, notes, the dock |
+
+The table itself is brushed metal (one small tile of texture, `brushed.webp`) with a soft light from the lamp. The chat has orbits engraved in it. Texture never sits behind small text at more than a whisper: readability wins.
+
+In the planner, events are solid blocks, planned work is an open frame, and protected time is hatched.
 
 ## Signature element: the Orbit
-The mic button is the logo's cyan point with its tilted ring.
+The logo's cyan point in its rings, as a thing you could pick up: a small gyroscope of steel. One drawing, `spec/design/orbit.glsl`, runs on both clients (WebGL on web, Skia on the phone), so it is the same object everywhere. The large one rests in a dial of turned metal and leans towards the pointer, or the way the phone is held.
+
 | State | Look |
 |---|---|
-| Idle | Still point, thin steel ring |
-| Listening | Ring brightens, point follows voice level |
-| Thinking | A highlight travels round the ring (2.4 s) |
-| Speaking | Point pulses gently |
-| Offline or out of quota | Point turns steel grey, with a short label |
+| Idle | Settles into the logo's pose and stops |
+| Listening | Rings turn, the light grows with the voice |
+| Thinking | A light runs round the ring |
+| Speaking | The light pulses gently |
+| Offline or out of quota | The light turns steel grey, with a short label |
 
-One SVG component per platform (react-native-svg + Reanimated; CSS on web). With reduced motion: change opacity instead of moving. It sits centred above the tab bar on mobile, and in the chat composer on web. Nothing else in the app animates decoratively.
+It moves when something happens, not all day. With reduced motion it stands still. Devices that can't draw it get a flat drawing of the same thing. It sits in the middle of the phone's dock, large on Today, and in every composer. Nothing else in the app animates decoratively.
+
+## Motion
+One idea: **things come from somewhere and go back there.** Every change has a move of its own, so you feel what kind of change it was. All of them are short (0.1 to 0.4 s, the theme 0.6 s) and stop with `prefers-reduced-motion`.
+
+| Change | Web | Phone |
+|---|---|---|
+| Section to section | Neighbours turn like faces of one block, in the direction of the menu | The same, in the direction of the dock |
+| One level deeper, and Back | Comes up from below the surface; Back sinks into it again | Slides in from the right; Back returns it |
+| Tab inside a page | Slides under its own tabs, the key slides along | The same |
+| Dialog | Grows out of the button that asked for it and returns there | A sheet rises, the app behind sinks back; drag it down to close |
+| Menu | Hinged to its button | A sheet |
+| Chat panel (web) | Swings in from the right like a door | |
+| Note | Tips up out of the lower edge | Comes up from the dock |
+| Fold | The lid swings while the room grows | The same |
+| Your message | Lifts off from the composer | Comes from your side |
+| Her cards | Dealt one after another | The same |
+| Row finished or removed | Falls away, the rest close up | The same |
+| Light and dark | A circle of the new theme grows from the switch | The same |
+
+## Navigation
+Everything is at most two presses away, and no view asks for more than one main decision.
+
+- **Phone:** a dock with Today, Planner, the Orbit (chat) in the middle, Life and More. More holds four tiles (Agents, Activity, Memory, Settings) and the lamp that switches light and dark. The dock makes room for the keyboard.
+- **Web, 1024 px and wider:** sidebar, content, and a chat panel that opens with `Ctrl/Cmd K` or its button and is closed at first. Below that width it uses the phone's layout.
+- **On web, sub-tabs are in the address** (`?tab=`), so a link and a reload open the right one.
+
+**What is shown at once:** at most two things that need you, five next items, one suggestion. The rest is behind one clearly named press ("Show 3 more", "Whole day"). Rare actions live in a ⋯ menu or at the end of a form, never beside the main one.
 
 ## Brand assets
 | Use | File in `brand/` |
 |---|---|
 | Header and sidebar, dark / light | `svg/alita-horizontal-on-dark.svg` / `-on-light.svg` |
 | Small header, avatar | `svg/alita-mark-on-dark.svg` / `-on-light.svg` |
-| Sign-in screen | `png/alita-full-original-art-black.png` (dark), `svg/alita-full-on-light.svg` (light) |
+| Sign-in screen | `png/alita-full-original-art-transparent.png` (dark), `svg/alita-full-on-light.svg` (light) |
 | Expo `icon` | `app-icons/icon-1024.png` |
 | Expo `android.adaptiveIcon` | `android-adaptive-foreground-1024.png`, background colour `#000000`, `android-monochrome-1024.png` |
 | Expo splash | `app-icons/splash-icon-1024.png` on `#000000` |
@@ -37,44 +79,43 @@ Under 40 px wide use the mark without the ring's glow, or the favicon. Never str
 
 ## Screens
 
-**Today (mobile)**
+**Today.** One plate holds the day: date, greeting, the brief's headline in display type, **Plan my day** and Listen, the bell, and the large Orbit in its dial ("Tap to talk").
 ```
-[mark]                         (bell 2)
-Tuesday, 29 December
-Good morning, {name}.
-The demo at 10 decides today.        <- brief headline, display type
-Your client feature is a day late. I found a slot at 7 PM. ...
-  [Listen]  [Plan my day]
-
-NEEDS YOU                            <- only when something does
-  Message to Rafi about the delay    Review >
-NEXT
++-------------------------------------+
+| Tuesday, 29 December         (bell) |
+| Good morning, {name}.               |
+| The demo at 10 decides today.       |  <- brief headline, display type
+| Your client feature is a day late...|
+| [Plan my day]  [Listen]             |
+|              ( ORBIT )              |
+|             Tap to talk             |
++-------------------------------------+
+Needs you                                 <- only when something does, two at most
+  Message to Rafi about the delay  Review
+  Show 3 more
+Next                            Whole day
   10:00  Project demo          fixed
   14:00  Backend integration   2h
-  20:00  Call friends
-ALITA SUGGESTS
-  Move your side project to Thursday.   [Move it] [Not now]
+ALITA suggests
+  Move your side project to Thursday.   [Move it] ...
 
-              ( ORBIT )
- Today   Chat   Planner   Agents   Profile
+ Today   Planner   (ORBIT)   Life   More
 ```
 Before 04:00 it still belongs to yesterday. Evening: the brief becomes the review. Empty: "Nothing planned. Tell me what's on your plate."
 
-**Chat.** Conversation with result cards under ALITA's message. While listening, a sheet shows the live transcript in large type. On stop, the text lands in the composer to edit; a setting enables "send straight away". Cards: one line of what, one line of detail, at most two actions, Undo. Long-press a message: copy, read aloud, "remember this".
+**Chat.** Conversation with result cards under ALITA's message, on the engraved table. While listening, a sheet shows the live transcript in large type. On stop, the text lands in the composer to edit; a setting enables "send straight away". Cards: one line of what, one line of detail, at most two actions, Undo. Long-press a message: copy, read aloud, "remember this".
 
-**Planner.** Mobile: day timeline with a week strip, and a task list. Web: week grid with a task rail on the left; drag tasks onto the grid; drag blocks to move them. Events are solid, planned work is outlined, protected time is softly hatched. Capacity shows as "3 h free of 5 h", not a gauge. A replan is shown as a before/after list with **Apply**.
+**Planner.** Tabs: Calendar, Tasks, Promises. One **Plan for me** button asks which days. Phone: day timeline with a week strip. Web: week grid with a task rail on the left; drag tasks onto the grid; drag blocks to move them. Capacity shows as "3 h free of 5 h", not a gauge. A replan is shown as a before/after list with **Apply**.
+
+**Life.** Tabs: Now, Decisions, Chapters. Now starts with habits, because they are touched daily. Areas are folds that say what is inside ("2 goals, 3 people"); the first is open. Areas with nothing in them are small buttons at the end. Proposed changes come first, with their evidence. "Chapters" shows archived roles on a timeline.
 
 **Agents.** Nine rows: name, what it did last, when, switch. Detail: history, extra instructions, "Talk to Planning". No avatars, no fake "thinking" states: show only real runs.
-
-**Life Hub.** Areas as sections, each with its responsibilities, goals, projects and people. Proposed changes at the top with their evidence. "Chapters" shows archived roles on a timeline.
 
 **Memory.** Search first. Grouped by type, each written as a sentence with source and date. Edit, mark private, delete. A header line explains what is sent to the AI and what isn't.
 
 **Activity.** Tabs: Needs you, Everything, Notifications. Each entry: who, what, why, Undo. An approval shows the full message or the exact before and after.
 
-**Settings.** Profile and time · Voice (language, read-aloud, voice picker with preview) · Notifications · Autonomy · Calendar · AI status (requests used today, reset time) · Privacy (export, delete) · Theme.
-
-**Web** at 1024 px and wider: sidebar, content, collapsible chat panel. `Ctrl/Cmd K` talks to ALITA from anywhere. Below that width it uses the mobile layout.
+**Settings.** Light, Dark or Auto first. Then a list of subjects, each saying where it stands ("Reads aloud, English"), and one opens at a time: Profile and time · Voice (language, read-aloud, voice picker with preview) · Notifications · Autonomy · Calendar · AI status (requests used today, reset time) · Privacy (export, sign out, delete).
 
 ## Voice
 **Input, mobile:** `expo-speech-recognition` with interim results. Continuous mode needs Android 13+; on older versions, restart on end until the user taps stop. After 3 s of silence offer to finish; don't cut people off. Languages: English (US, India, UK) and Bangla (`bn-BD`), checked against `getSupportedLocales()`. Pass names from People and Projects as contextual strings where supported.

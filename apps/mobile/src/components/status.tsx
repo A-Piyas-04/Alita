@@ -1,9 +1,10 @@
 import { keys } from "@alita/api-client";
 import { useQuery } from "@tanstack/react-query";
-import { View } from "react-native";
+import Animated from "react-native-reanimated";
 import { calls } from "@/lib/data";
 import { useOnline } from "@/lib/online";
-import { useColors } from "@/lib/theme";
+import { DROPS, RISES } from "@/lib/motion";
+import { radius, useDepth } from "@/lib/theme";
 import { T } from "./text";
 
 export const useUsage = () =>
@@ -11,7 +12,7 @@ export const useUsage = () =>
 
 /** One line at the top when ALITA can't do everything she normally can. */
 export function StatusBanner() {
-  const c = useColors();
+  const { well } = useDepth();
   const online = useOnline();
   const ai = useUsage().data?.status;
   const text = !online
@@ -21,18 +22,23 @@ export function StatusBanner() {
       : null;
   if (!text) return null;
   return (
-    <View
-      style={{
-        backgroundColor: c.surface,
-        borderBottomWidth: 1,
-        borderColor: c.border,
-        paddingHorizontal: 20,
-        paddingVertical: 10,
-      }}
+    <Animated.View
+      entering={RISES}
+      exiting={DROPS}
+      style={[
+        well,
+        {
+          marginHorizontal: 16,
+          marginTop: 6,
+          borderRadius: radius.control,
+          paddingHorizontal: 16,
+          paddingVertical: 8,
+        },
+      ]}
     >
       <T size="label" tone="muted" style={{ textAlign: "center" }} accessibilityLiveRegion="polite">
         {text}
       </T>
-    </View>
+    </Animated.View>
   );
 }

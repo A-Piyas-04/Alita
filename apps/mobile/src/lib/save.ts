@@ -1,7 +1,7 @@
 import { type Profile, type ProfilePatch, keys, messageOf } from "@alita/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/components/toast";
-import { calls } from "@/lib/data";
+import { calls } from "./data";
 
 export type Save = (patch: ProfilePatch) => void;
 export interface Part {

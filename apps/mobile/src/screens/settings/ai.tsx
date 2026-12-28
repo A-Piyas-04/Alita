@@ -4,7 +4,7 @@ import { Show } from "@/components/show";
 import { useUsage } from "@/components/status";
 import { T } from "@/components/text";
 import { Item, Stack } from "@/components/ui";
-import type { Part } from "./save";
+import type { Part } from "@/lib/save";
 
 const ROLE = { main: "Everyday thinking", backup: "Backup", smart: "Hard questions" };
 

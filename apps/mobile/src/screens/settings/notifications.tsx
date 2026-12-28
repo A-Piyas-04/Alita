@@ -8,7 +8,7 @@ import { Button, Stack, Toggle } from "@/components/ui";
 import { device, turnOn } from "@/lib/notifications";
 import { useNow } from "@/lib/now";
 import { Pair } from "./profile";
-import type { Part } from "./save";
+import type { Part } from "@/lib/save";
 
 const HOW = {
   remote: "This phone gets notifications even when the app is closed.",

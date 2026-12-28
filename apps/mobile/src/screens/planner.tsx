@@ -11,7 +11,8 @@ import {
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Plus, WandSparkles } from "@/components/icons";
 import { useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { type LayoutRectangle, Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDialog } from "@/components/dialogs/context";
 import { Screen, Title } from "@/components/page";
 import { DayView } from "@/components/planner/day";
@@ -19,12 +20,12 @@ import { PromiseList, TaskList } from "@/components/planner/lists";
 import { Sheet } from "@/components/sheet";
 import { Show } from "@/components/show";
 import { T } from "@/components/text";
-import { Button, IconButton, RowButton, Tabs } from "@/components/ui";
+import { Button, IconButton, Stack, Swap, Tabs, Thumb } from "@/components/ui";
 import { calls, useMe, useTz } from "@/lib/data";
 import { useOpenFromLink } from "@/lib/link";
 import { useNow } from "@/lib/now";
 import { usePlan } from "@/lib/plan";
-import { useColors } from "@/lib/theme";
+import { DOCK, radius, useColors, useDepth } from "@/lib/theme";
 
 const VIEWS = [
   { value: "calendar", label: "Calendar" },
@@ -33,15 +34,16 @@ const VIEWS = [
 ] as const;
 type Showing = (typeof VIEWS)[number]["value"];
 const ADD = {
-  calendar: { label: "Event", open: { kind: "event" } },
-  tasks: { label: "Task", open: { kind: "task" } },
-  promises: { label: "Promise", open: { kind: "promise" } },
+  calendar: { label: "New event", open: { kind: "event" } },
+  tasks: { label: "New task", open: { kind: "task" } },
+  promises: { label: "New promise", open: { kind: "promise" } },
 } as const;
 
 export function PlannerScreen() {
   useOpenFromLink();
   const open = useDialog();
   const [view, setView] = useState<Showing>("calendar");
+  const { bottom } = useSafeAreaInsets();
   return (
     <Screen>
       <View style={{ paddingHorizontal: 20, paddingTop: 12 }}>
@@ -49,7 +51,7 @@ export function PlannerScreen() {
           action={
             <View style={{ flexDirection: "row", gap: 8 }}>
               <Replan />
-              <Button look="primary" small icon={Plus} onPress={() => open(ADD[view].open)}>
+              <Button look="primary" small short icon={Plus} onPress={() => open(ADD[view].open)}>
                 {ADD[view].label}
               </Button>
             </View>
@@ -61,16 +63,18 @@ export function PlannerScreen() {
           <Tabs label="View" value={view} onChange={setView} options={VIEWS} />
         </View>
       </View>
-      {view === "calendar" ? (
-        <Calendar />
-      ) : (
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 40 }}
-        >
-          {view === "tasks" ? <TaskList /> : <PromiseList />}
-        </ScrollView>
-      )}
+      <Swap id={view} order={VIEWS.findIndex((v) => v.value === view)} style={{ flex: 1 }}>
+        {view === "calendar" ? (
+          <Calendar />
+        ) : (
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 + DOCK + bottom }}
+          >
+            {view === "tasks" ? <TaskList /> : <PromiseList />}
+          </ScrollView>
+        )}
+      </Swap>
     </Screen>
   );
 }
@@ -86,16 +90,18 @@ function Replan() {
   return (
     <>
       <Button small icon={WandSparkles} onPress={() => setOpen(true)}>
-        Plan
+        Plan for me
       </Button>
       {open && (
         <Sheet title="What should I plan?" onClose={() => setOpen(false)}>
-          <T tone="muted" style={{ marginBottom: 8 }}>
+          <T tone="muted" style={{ marginBottom: 20 }}>
             I’ll show you the changes first. Nothing moves until you say so.
           </T>
-          {SCOPES.map((s) => (
-            <Scope key={s.scope} {...s} onDone={() => setOpen(false)} />
-          ))}
+          <Stack gap={12}>
+            {SCOPES.map((s) => (
+              <Scope key={s.scope} {...s} onDone={() => setOpen(false)} />
+            ))}
+          </Stack>
         </Sheet>
       )}
     </>
@@ -105,11 +111,9 @@ function Replan() {
 function Scope({ scope, label, onDone }: (typeof SCOPES)[number] & { onDone: () => void }) {
   const plan = usePlan(scope);
   return (
-    <RowButton onPress={() => plan.mutate(undefined, { onSettled: onDone })}>
-      <T tone={plan.isPending ? "muted" : "text"}>
-        {plan.isPending ? "Looking at your time" : label}
-      </T>
-    </RowButton>
+    <Button busy={plan.isPending} onPress={() => plan.mutate(undefined, { onSettled: onDone })}>
+      {plan.isPending ? "Looking at your time" : label}
+    </Button>
   );
 }
 
@@ -157,7 +161,9 @@ function Calendar() {
       </View>
       <WeekStrip week={week} day={day} today={today} busy={busy} pick={setPicked} />
       {plan.data ? (
-        <DayView plan={plan.data} day={day} today={today} />
+        <Swap id={day} order={Date.parse(day)} style={{ flex: 1 }}>
+          <DayView plan={plan.data} day={day} today={today} />
+        </Swap>
       ) : (
         <View style={{ paddingHorizontal: 20 }}>
           <Show query={plan} lines={6} label="Loading your calendar">
@@ -183,42 +189,55 @@ function WeekStrip({
   busy: Set<string>;
 }) {
   const c = useColors();
+  const { plate } = useDepth();
+  const [places, setPlaces] = useState<Record<number, LayoutRectangle>>({});
+  const place = places[week.indexOf(day)];
   return (
-    <View style={{ flexDirection: "row", paddingHorizontal: 12, paddingBottom: 4 }}>
-      {week.map((d) => (
+    <View
+      style={[
+        plate,
+        {
+          flexDirection: "row",
+          marginHorizontal: 16,
+          marginTop: 4,
+          marginBottom: 12,
+          padding: 4,
+          borderRadius: radius.card,
+        },
+      ]}
+    >
+      {place && <Thumb place={place} kind="ink" round={radius.card - 4} />}
+      {week.map((d, i) => (
         <Pressable
-          key={d}
+          key={weekday(d, "long")}
           accessibilityRole="button"
           accessibilityLabel={`${longDay(d)}${d === today ? ", today" : ""}${busy.has(d) ? ", has work planned" : ""}`}
           accessibilityState={{ selected: d === day }}
           onPress={() => pick(d)}
-          style={{ flex: 1, minHeight: 60, alignItems: "center", justifyContent: "center", gap: 3 }}
+          onLayout={(e) => {
+            const { layout } = e.nativeEvent;
+            setPlaces((all) => ({ ...all, [i]: layout }));
+          }}
+          style={{ flex: 1, minHeight: 60, alignItems: "center", justifyContent: "center", gap: 2 }}
         >
-          <T size="caption" tone="muted" maxFontSizeMultiplier={1.3}>
+          <T size="caption" tone={d === day ? "bg" : "muted"} maxFontSizeMultiplier={1.3}>
             {weekday(d, "narrow")}
           </T>
-          <View
-            style={{
-              minWidth: 32,
-              minHeight: 32,
-              borderRadius: 999,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: d === day ? c.text : undefined,
-              borderWidth: d === today && d !== day ? 1 : 0,
-              borderColor: c.textFaint,
-            }}
+          <T
+            size="heading"
+            num
+            tone={d === day ? "bg" : "text"}
+            maxFontSizeMultiplier={1.3}
+            style={d === today && { textDecorationLine: "underline" }}
           >
-            <T size="label" num tone={d === day ? "bg" : "text"} maxFontSizeMultiplier={1.3}>
-              {dayNumber(d)}
-            </T>
-          </View>
+            {dayNumber(d)}
+          </T>
           <View
             style={{
               width: 4,
               height: 4,
               borderRadius: 2,
-              backgroundColor: busy.has(d) ? c.textFaint : undefined,
+              backgroundColor: busy.has(d) ? (d === day ? c.bg : c.textFaint) : undefined,
             }}
           />
         </Pressable>

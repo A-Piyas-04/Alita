@@ -3,17 +3,17 @@ import { Image } from "expo-image";
 import { useState } from "react";
 import { KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import onDark from "@/assets/images/alita-full-original-art-black.png";
+import onDark from "@/assets/images/alita-full-original-art-transparent.png";
 import onLight from "@/assets/images/alita-full-on-light.png";
+import { Table } from "@/components/surface";
 import { T } from "@/components/text";
-import { Alert, Button, Field, Input, Stack } from "@/components/ui";
+import { Alert, Button, Field, Fold, Input, Plate, Stack } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
-import { useColors, useScheme } from "@/lib/theme";
+import { useScheme } from "@/lib/theme";
 
 const SHORTEST = 8;
 
 export function SignInScreen() {
-  const c = useColors();
   const dark = useScheme() === "dark";
   const [isNew, setIsNew] = useState(false);
   const [name, setName] = useState("");
@@ -48,7 +48,8 @@ export function SignInScreen() {
     }
   };
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+    <SafeAreaView style={{ flex: 1 }}>
+      <Table />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
@@ -63,44 +64,46 @@ export function SignInScreen() {
           <T display size="title" accessibilityRole="header">
             {isNew ? "Create your account" : "Welcome back"}
           </T>
-          <Stack>
-            {isNew && (
-              <Field label="What should I call you?">
+          <Plate>
+            <Stack>
+              <Fold open={isNew}>
+                <Field label="What should I call you?">
+                  <Input
+                    accessibilityLabel="What should I call you?"
+                    autoComplete="name-given"
+                    maxLength={80}
+                    value={name}
+                    onChangeText={setName}
+                  />
+                </Field>
+              </Fold>
+              <Field label="Email">
                 <Input
-                  accessibilityLabel="What should I call you?"
-                  autoComplete="name-given"
-                  maxLength={80}
-                  value={name}
-                  onChangeText={setName}
+                  accessibilityLabel="Email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  keyboardType="email-address"
+                  value={email}
+                  onChangeText={setEmail}
                 />
               </Field>
-            )}
-            <Field label="Email">
-              <Input
-                accessibilityLabel="Email"
-                autoComplete="email"
-                autoCapitalize="none"
-                keyboardType="email-address"
-                value={email}
-                onChangeText={setEmail}
-              />
-            </Field>
-            <Field label="Password" hint={isNew ? `At least ${SHORTEST} characters.` : undefined}>
-              <Input
-                accessibilityLabel="Password"
-                autoComplete={isNew ? "new-password" : "current-password"}
-                secureTextEntry
-                value={password}
-                onChangeText={setPassword}
-                onSubmitEditing={() => void submit()}
-              />
-            </Field>
-            {error && <Alert>{error}</Alert>}
-            {notice && <Alert tone="muted">{notice}</Alert>}
-            <Button look="primary" disabled={!ready} busy={busy} onPress={() => void submit()}>
-              {isNew ? "Create account" : "Sign in"}
-            </Button>
-          </Stack>
+              <Field label="Password" hint={isNew ? `At least ${SHORTEST} characters.` : undefined}>
+                <Input
+                  accessibilityLabel="Password"
+                  autoComplete={isNew ? "new-password" : "current-password"}
+                  secureTextEntry
+                  value={password}
+                  onChangeText={setPassword}
+                  onSubmitEditing={() => void submit()}
+                />
+              </Field>
+              {error && <Alert>{error}</Alert>}
+              {notice && <Alert tone="muted">{notice}</Alert>}
+              <Button look="primary" disabled={!ready} busy={busy} onPress={() => void submit()}>
+                {isNew ? "Create account" : "Sign in"}
+              </Button>
+            </Stack>
+          </Plate>
           <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
             <T size="label" tone="muted">
               {isNew ? "Already have an account?" : "First time here?"}

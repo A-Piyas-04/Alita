@@ -6,7 +6,7 @@ import { Show } from "@/components/show";
 import { T } from "@/components/text";
 import { Button, Field, Input, Item, Stack, Wrap } from "@/components/ui";
 import { calls, useAction, useRefresh } from "@/lib/data";
-import type { Part } from "./save";
+import type { Part } from "@/lib/save";
 
 const TOUCHES = ["integrations", "planner", "today"] as const;
 

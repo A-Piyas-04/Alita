@@ -1,124 +1,195 @@
-import { useEffect } from "react";
-import { Pressable, type ViewStyle } from "react-native";
+import {
+  Canvas,
+  Circle,
+  Fill,
+  RadialGradient,
+  Shader,
+  SweepGradient,
+  vec,
+} from "@shopify/react-native-skia";
+import { useIsFocused } from "expo-router";
+import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
 import Animated, {
-  Easing,
-  cancelAnimation,
-  useAnimatedProps,
+  type SharedValue,
+  useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
-  withRepeat,
-  withTiming,
+  withSpring,
 } from "react-native-reanimated";
-import Svg, { Circle, Ellipse, G } from "react-native-svg";
-import { motion, useColors } from "@/lib/theme";
+import Svg, { Circle as Point, Ellipse, G } from "react-native-svg";
+import { type OrbitState, orbit, useFlat, useOrbit, useTilt } from "@/lib/orbit";
+import { useColors, useDepth } from "@/lib/theme";
 
-export type OrbitState = "idle" | "listening" | "thinking" | "speaking" | "off";
-
-const MovingEllipse = Animated.createAnimatedComponent(Ellipse);
-const MovingCircle = Animated.createAnimatedComponent(Circle);
-const RING = { cx: 32, cy: 32, rx: 28, ry: 13 } as const;
-/** Once round the ring, by Ramanujan's approximation. */
-const ROUND =
-  Math.PI *
-  (3 * (RING.rx + RING.ry) - Math.sqrt((3 * RING.rx + RING.ry) * (RING.rx + 3 * RING.ry)));
-const POINT = 7;
-
-/** The logo's point of light and its tilted ring. The only thing in the app that moves by itself. */
-export function Orbit({
-  state,
-  level = 0,
-  size = 64,
-}: {
+export type { OrbitState };
+interface OrbitProps {
   state: OrbitState;
   level?: number;
   size?: number;
-}) {
-  const c = useColors();
-  const still = useReducedMotion();
-  const travel = useSharedValue(0);
-  const pulse = useSharedValue(0);
-  const voice = useSharedValue(0);
-  const fade = useSharedValue(1);
+  /** Leans the way the phone is held. For the large one only. */
+  follow?: boolean;
+}
 
-  useEffect(() => {
-    voice.set(withTiming(state === "listening" ? level : 0, { duration: 100 }));
-  }, [voice, state, level]);
-  useEffect(() => {
-    for (const v of [travel, pulse, fade]) cancelAnimation(v);
-    travel.set(0);
-    pulse.set(0);
-    fade.set(1);
-    const busy = state === "thinking" || state === "speaking" || state === "listening";
-    // Without motion the same states show as a slow change of light.
-    if (still && busy) fade.set(withRepeat(withTiming(0.45, { duration: 1200 }), -1, true));
-    else if (state === "thinking")
-      travel.set(withRepeat(withTiming(1, { duration: motion.orbit, easing: Easing.linear }), -1));
-    else if (state === "speaking")
-      pulse.set(withRepeat(withTiming(1, { duration: 700 }), -1, true));
-  }, [state, still, travel, pulse, fade]);
-
-  const light = useAnimatedProps(() => ({
-    strokeDashoffset: -travel.get() * ROUND,
-    opacity: state === "thinking" ? fade.get() : 0,
-  }));
-  const point = useAnimatedProps(() => ({
-    r: POINT * (1 + (still ? 0 : voice.get() * 0.6 + pulse.get() * 0.25)),
-    opacity: state === "thinking" ? 1 : fade.get(),
-  }));
-  const listening = state === "listening";
+/** The logo's point of light in its rings, as a thing you could pick up. */
+export function Orbit({ state, level = 0, size = 64, follow }: OrbitProps) {
+  const flat = useFlat();
   return (
-    <Svg viewBox="0 0 64 64" width={size} height={size} accessible={false}>
+    <View pointerEvents="none" style={{ width: size, height: size }}>
+      {flat ? (
+        <Flat state={state} level={level} size={size} />
+      ) : (
+        <Solid state={state} level={level} size={size} follow={follow} />
+      )}
+    </View>
+  );
+}
+
+function Solid({ state, level, size, follow }: OrbitProps & { level: number; size: number }) {
+  const { uniforms, lean, wake } = useOrbit(state, level, size);
+  const here = useIsFocused();
+  const still = useReducedMotion();
+  return (
+    <>
+      <Canvas style={StyleSheet.absoluteFill}>
+        <Fill>
+          <Shader source={orbit!} uniforms={uniforms} />
+        </Fill>
+      </Canvas>
+      {follow && here && !still && <Tilt lean={lean} wake={wake} />}
+    </>
+  );
+}
+
+function Tilt(props: { lean: SharedValue<number[]>; wake: () => void }) {
+  useTilt(props.lean, props.wake);
+  return null;
+}
+
+/** For phones that can't draw the real one. */
+function Flat({ state, level = 0, size }: OrbitProps) {
+  const c = useColors();
+  const busy = state === "listening" || state === "thinking" || state === "speaking";
+  return (
+    <Svg viewBox="0 0 64 64" width={size} height={size}>
       <G rotation={-24} origin="32, 32">
         <Ellipse
-          {...RING}
+          cx={32}
+          cy={32}
+          rx={28}
+          ry={13}
           fill="none"
           strokeWidth={2}
-          stroke={listening ? c.steelLight : c.steelMid}
-          opacity={listening ? 1 : 0.7}
-        />
-        <MovingEllipse
-          {...RING}
-          animatedProps={light}
-          fill="none"
-          strokeWidth={2}
-          strokeLinecap="round"
-          stroke={c.accent}
-          strokeDasharray={[ROUND * 0.22, ROUND * 0.78]}
+          stroke={state === "thinking" ? c.accent : busy ? c.steelLight : c.steelMid}
         />
       </G>
-      <MovingCircle
+      <Point
         cx={32}
         cy={32}
-        animatedProps={point}
+        r={7 * (1 + level * 0.6)}
         fill={state === "off" ? c.steelMid : c.accent}
       />
     </Svg>
   );
 }
 
-export const OrbitButton = ({
+const RINGS = 60;
+/** Turned metal, the way a lathe leaves it. The Orbit rests in the middle. */
+function Dial({ size }: { size: number }) {
+  const c = useColors();
+  const middle = vec(size / 2, size / 2);
+  const r = size / 2;
+  const clear = `${c.shadow.slice(0, 7)}00`;
+  const grooves = Array.from({ length: RINGS }, (_, i) => (i % 2 ? "transparent" : c.edge));
+  return (
+    <Canvas style={StyleSheet.absoluteFill}>
+      <Circle c={middle} r={r}>
+        <SweepGradient
+          c={middle}
+          colors={[
+            c.surface,
+            c.border,
+            c.surface,
+            c.surfaceRaised,
+            c.surface,
+            c.border,
+            c.surface,
+            c.surfaceRaised,
+            c.surface,
+          ]}
+          positions={[0, 0.09, 0.21, 0.34, 0.47, 0.59, 0.71, 0.84, 1]}
+        />
+      </Circle>
+      <Circle c={middle} r={r} opacity={0.55}>
+        <RadialGradient c={middle} r={r} colors={grooves} />
+      </Circle>
+      <Circle c={middle} r={r}>
+        <RadialGradient
+          c={middle}
+          r={r * 1.02}
+          colors={[clear, clear, c.shadow]}
+          positions={[0, 0.6, 1]}
+        />
+      </Circle>
+    </Canvas>
+  );
+}
+
+const SPRING = { damping: 14, stiffness: 320, mass: 0.7 };
+
+export function OrbitButton({
   label,
   onPress,
   disabled,
+  dial,
   style,
-  ...orbit
-}: {
+  ...drawing
+}: OrbitProps & {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** The width of the dial it rests in. */
+  dial?: number;
   style?: ViewStyle;
-  state: OrbitState;
-  level?: number;
-  size?: number;
-}) => (
-  <Pressable
-    accessibilityRole="button"
-    accessibilityLabel={label}
-    accessibilityState={{ disabled: Boolean(disabled) }}
-    disabled={disabled}
-    onPress={onPress}
-    style={[{ minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" }, style]}
-  >
-    <Orbit {...orbit} />
-  </Pressable>
-);
+}) {
+  const c = useColors();
+  const depth = useDepth();
+  const down = useSharedValue(1);
+  const sinks = useAnimatedStyle(() => ({ transform: [{ scale: down.get() }] }));
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: Boolean(disabled) }}
+      disabled={disabled}
+      onPress={onPress}
+      onPressIn={() => down.set(withSpring(0.9, SPRING))}
+      onPressOut={() => down.set(withSpring(1, SPRING))}
+      style={[
+        styles.button,
+        dial !== undefined && [
+          depth.plate,
+          {
+            width: dial + 12,
+            height: dial + 12,
+            borderRadius: dial,
+            borderWidth: 1,
+            borderColor: c.border,
+          },
+        ],
+        style,
+      ]}
+    >
+      {dial !== undefined && (
+        <View style={{ position: "absolute", width: dial, height: dial }}>
+          <Dial size={dial} />
+        </View>
+      )}
+      <Animated.View style={sinks}>
+        <Orbit {...drawing} />
+      </Animated.View>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: { minWidth: 48, minHeight: 48, alignItems: "center", justifyContent: "center" },
+});

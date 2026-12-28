@@ -3,9 +3,11 @@ import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useMe, useTz } from "@/lib/data";
+import { SAID } from "@/lib/motion";
 import { type Waiting, forget } from "@/lib/outbox";
-import { radius, useColors } from "@/lib/theme";
+import { radius, useDepth } from "@/lib/theme";
 import { speaker, useSpeaking } from "@/lib/voice";
 import { useDialog } from "../dialogs/context";
 import { Sheet } from "../sheet";
@@ -15,26 +17,29 @@ import { Button, RowButton, Wrap } from "../ui";
 import { ResultCard } from "./card";
 
 function Bubble({ children, faded }: { children: string; faded?: boolean }) {
-  const c = useColors();
+  const { plate } = useDepth();
   return (
     <View
-      style={{
-        alignSelf: "flex-end",
-        maxWidth: "85%",
-        borderRadius: radius.card,
-        borderBottomRightRadius: 4,
-        borderWidth: 1,
-        borderColor: c.border,
-        backgroundColor: c.surfaceRaised,
-        paddingHorizontal: 16,
-        paddingVertical: 10,
-        opacity: faded ? 0.6 : 1,
-      }}
+      style={[
+        plate,
+        {
+          alignSelf: "flex-end",
+          maxWidth: "85%",
+          borderRadius: radius.card,
+          borderBottomRightRadius: 6,
+          paddingHorizontal: 16,
+          paddingVertical: 10,
+          opacity: faded ? 0.6 : 1,
+        },
+      ]}
     >
       <T>{children}</T>
     </View>
   );
 }
+
+/** Older than this, and it was already here when you came. */
+const JUST_NOW = 8_000;
 
 export function MessageRow({
   message: m,
@@ -49,12 +54,13 @@ export function MessageRow({
   const tz = useTz();
   const mine = m.role === "user";
   const [tools, setTools] = useState(false);
+  const [fresh] = useState(() => Date.now() - Date.parse(m.created_at) < JUST_NOW);
   const show = () => {
     void Haptics.selectionAsync();
     setTools(true);
   };
   return (
-    <View style={{ gap: 4 }}>
+    <Animated.View entering={fresh && !mine ? SAID.hers : undefined} style={{ gap: 4 }}>
       <Pressable
         onLongPress={show}
         accessibilityLabel={`${mine ? "You said" : "ALITA said"}: ${m.content}`}
@@ -64,9 +70,9 @@ export function MessageRow({
         {mine ? <Bubble>{m.content}</Bubble> : <T style={{ maxWidth: "94%" }}>{m.content}</T>}
       </Pressable>
       {m.cards.length > 0 && (
-        <View style={{ gap: 8, paddingTop: 8 }} accessibilityLabel="What changed">
+        <View style={{ gap: 12, paddingTop: 8 }} accessibilityLabel="What changed">
           {m.cards.map((c, i) => (
-            <ResultCard key={i} card={c} said={said} />
+            <ResultCard key={i} card={c} said={said} order={fresh ? i : undefined} />
           ))}
         </View>
       )}
@@ -78,7 +84,7 @@ export function MessageRow({
         {mine && m.status === "failed" && <Failed message={m} again={again} />}
       </Wrap>
       {tools && <Tools message={m} onClose={() => setTools(false)} />}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -149,7 +155,7 @@ export function WaitingRow({
   go: (w: Waiting) => Promise<unknown>;
 }) {
   return (
-    <View style={{ gap: 4 }}>
+    <Animated.View entering={SAID.mine} style={{ gap: 4 }}>
       <Bubble faded={w.state !== "refused"}>{w.text}</Bubble>
       {w.state !== "sending" && (
         <Wrap gap={4} style={{ alignItems: "center", justifyContent: "flex-end" }}>
@@ -164,6 +170,6 @@ export function WaitingRow({
           </Button>
         </Wrap>
       )}
-    </View>
+    </Animated.View>
   );
 }

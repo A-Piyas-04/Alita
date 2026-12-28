@@ -14,6 +14,7 @@ import {
   Input,
   Item,
   List,
+  Plate,
   RowButton,
   Section,
   Switch,
@@ -45,8 +46,8 @@ function OnOff({ agent: a }: { agent: Agent }) {
 export function AgentsScreen() {
   const agents = useAgents();
   return (
-    <Page>
-      <Title>Agents</Title>
+    <Page nested>
+      <Title nested>Agents</Title>
       <T tone="muted" style={{ marginBottom: 24, marginTop: -8 }}>
         Each one looks after a part of your life. You talk to me, and I bring in who’s needed.
       </T>
@@ -107,7 +108,9 @@ const Detail = ({ agent: a }: { agent: Agent }) => (
       </Button>
     </View>
     {a.slug === "research" && <Research enabled={a.enabled} />}
-    <Instructions key={a.extra_instructions} agent={a} />
+    <Plate>
+      <Instructions key={a.extra_instructions} agent={a} />
+    </Plate>
     <Section title="What it did">
       <Runs slug={a.slug} />
     </Section>

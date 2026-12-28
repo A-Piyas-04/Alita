@@ -17,10 +17,11 @@ import {
 import { Check, Lock } from "@/components/icons";
 import { useEffect, useMemo, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, Line, Pattern, Rect } from "react-native-svg";
 import { useTz } from "@/lib/data";
 import { useNow } from "@/lib/now";
-import { useColors } from "@/lib/theme";
+import { DOCK, mix, radius, useColors, useDepth } from "@/lib/theme";
 import { useDialog } from "../dialogs/context";
 import type { Scroller } from "../page";
 import { T } from "../text";
@@ -35,6 +36,8 @@ const LARGEST = 1.25;
 /** One day from midnight to midnight. Events are solid, planned work is outlined. */
 export function DayView({ plan, day, today }: { plan: Planner; day: string; today: string }) {
   const c = useColors();
+  const { well } = useDepth();
+  const { bottom } = useSafeAreaInsets();
   const tz = useTz();
   const now = useNow();
   const open = useDialog();
@@ -51,7 +54,11 @@ export function DayView({ plan, day, today }: { plan: Planner; day: string; toda
   return (
     <View style={{ flex: 1 }}>
       <DayHead plan={plan} day={day} today={today} />
-      <ScrollView ref={scroller} style={{ flex: 1, borderTopWidth: 1, borderColor: c.border }}>
+      <ScrollView
+        ref={scroller}
+        style={[well, styles.day]}
+        contentContainerStyle={{ paddingTop: 8, paddingBottom: DOCK + bottom + 16 }}
+      >
         <Pressable
           accessible={false}
           onLongPress={(e) => {
@@ -153,7 +160,10 @@ function DayHead({ plan, day, today }: { plan: Planner; day: string; today: stri
             <Chip
               key={e.id}
               onPress={() => open({ kind: "event", event: e })}
-              style={{ backgroundColor: c.surfaceRaised, borderColor: c.border }}
+              style={{
+                backgroundColor: mix(c.surfaceRaised, c.steelMid, 0.33),
+                borderColor: c.border,
+              }}
             >
               <T size="label">{e.title}</T>
             </Chip>
@@ -205,6 +215,7 @@ function Thing({ placed: p }: { placed: Placed }) {
   const tz = useTz();
   const open = useDialog();
   const { item } = p;
+  const solid = mix(c.surfaceRaised, c.steelMid, 0.33);
   const height = Math.max(px(p.end - p.top), 28);
   const status = item.kind === "block" ? item.block.status : null;
   const over = status === "done" || status === "missed";
@@ -228,13 +239,22 @@ function Thing({ placed: p }: { placed: Placed }) {
         {
           top: px(p.top) + 1,
           height: height - 2,
+          paddingVertical: height < 32 ? 0 : 3,
           left: `${(p.column * 100) / p.columns}%`,
           width: `${100 / p.columns - 1}%`,
-          borderColor: item.kind === "event" ? c.surfaceRaised : over ? c.border : c.steelMid,
-          borderStyle: status === "missed" ? "dashed" : "solid",
-          backgroundColor: item.kind === "event" ? c.surfaceRaised : c.bg,
         },
-        item.kind === "event" && { borderLeftColor: c.steelMid, borderLeftWidth: 3 },
+        item.kind === "event"
+          ? {
+              backgroundColor: solid,
+              boxShadow: `inset 0 1px 0 ${c.edge}, 0 2px 0 ${c.side}, 0 4px 8px ${c.shadow}`,
+            }
+          : {
+              backgroundColor: c.surface,
+              borderWidth: 1.5,
+              borderStyle: status === "missed" ? "dashed" : "solid",
+              borderColor: over ? c.border : c.steelMid,
+              boxShadow: over ? undefined : `0 2px 5px ${c.shadow}`,
+            },
       ]}
     >
       <View style={{ flexDirection: "row", gap: 6 }}>
@@ -244,7 +264,7 @@ function Thing({ placed: p }: { placed: Placed }) {
           tone={status === "missed" ? "faint" : status === "done" ? "muted" : "text"}
           struck={status === "missed"}
           numberOfLines={height < 44 ? 1 : undefined}
-          maxFontSizeMultiplier={LARGEST}
+          maxFontSizeMultiplier={height < 32 ? 1 : LARGEST}
           style={{ flex: 1 }}
         >
           {item.title}
@@ -261,16 +281,20 @@ function Thing({ placed: p }: { placed: Placed }) {
 }
 
 const styles = StyleSheet.create({
+  day: {
+    flex: 1,
+    borderTopLeftRadius: radius.card,
+    borderTopRightRadius: radius.card,
+    overflow: "hidden",
+  },
   hour: { position: "absolute", left: 0, right: 0, flexDirection: "row", height: 1 },
   hourText: { width: GUTTER, textAlign: "right", paddingRight: 8, marginTop: -9, height: 20 },
   lane: { position: "absolute", top: 0, bottom: 0, left: GUTTER, right: 12 },
   protected: { position: "absolute", left: 0, right: 0, overflow: "hidden", borderRadius: 6 },
   thing: {
     position: "absolute",
-    borderWidth: 1,
-    borderRadius: 6,
+    borderRadius: 8,
     paddingHorizontal: 8,
-    paddingVertical: 3,
     overflow: "hidden",
   },
   now: { position: "absolute", left: 0, right: 0, height: 1 },

@@ -1,59 +1,84 @@
-import type { Profile } from "@alita/api-client";
-import { useLocalSearchParams } from "expo-router";
-import { useRef } from "react";
+import { type Profile, SETTINGS_PARTS, type SettingsPart, isSettingsPart } from "@alita/api-client";
+import { router, useLocalSearchParams } from "expo-router";
 import { View } from "react-native";
-import { Page, type Scroller, Title } from "@/components/page";
+import { ChevronRight } from "@/components/icons";
+import { LookPicker } from "@/components/look";
+import { Page, Title } from "@/components/page";
 import { Show } from "@/components/show";
-import { Section } from "@/components/ui";
+import { T } from "@/components/text";
+import { Item, List, Plate, RowButton } from "@/components/ui";
 import { useMe } from "@/lib/data";
+import { type Save, useSave } from "@/lib/save";
+import { useColors } from "@/lib/theme";
 import { AccountPart } from "./account";
 import { AiPart } from "./ai";
 import { CalendarPart } from "./calendar";
 import { NotificationsPart } from "./notifications";
-import { AutonomyPart, ProfilePart, ThemePart } from "./profile";
-import { type Save, useSave } from "./save";
+import { AutonomyPart, ProfilePart } from "./profile";
 import { VoicePart } from "./voice";
 
-const SECTIONS: { id: string; label: string; View: React.FC<{ me: Profile; save: Save }> }[] = [
-  { id: "profile", label: "Profile and time", View: ProfilePart },
-  { id: "voice", label: "Voice", View: VoicePart },
-  { id: "notifications", label: "Notifications", View: NotificationsPart },
-  { id: "autonomy", label: "What I may do alone", View: AutonomyPart },
-  { id: "calendar", label: "Calendar", View: CalendarPart },
-  { id: "ai", label: "AI status", View: AiPart },
-  { id: "privacy", label: "Privacy and account", View: AccountPart },
-  { id: "theme", label: "Theme", View: ThemePart },
-];
+const VIEWS: Record<SettingsPart, React.FC<{ me: Profile; save: Save }>> = {
+  profile: ProfilePart,
+  voice: VoicePart,
+  notifications: NotificationsPart,
+  autonomy: AutonomyPart,
+  calendar: CalendarPart,
+  ai: AiPart,
+  privacy: AccountPart,
+};
 
+/** The subjects first, each saying where it stands. One of them opens as a screen of its own. */
 export function SettingsScreen() {
   const me = useMe();
   const { mutate: save } = useSave();
   const wanted = useLocalSearchParams<{ tab?: string }>().tab;
-  const scroller = useRef<Scroller>(null);
-  const gone = useRef(false);
+  const part = isSettingsPart(wanted) ? wanted : null;
+  const Part = part && VIEWS[part];
   return (
-    <Page nested ref={scroller}>
-      <Title nested>Settings</Title>
+    <Page nested>
+      <Title nested>{part ? SETTINGS_PARTS.find((p) => p.id === part)!.label : "Settings"}</Title>
+      {!part && (
+        <View style={{ marginBottom: 20 }}>
+          <LookPicker />
+        </View>
+      )}
       <Show query={me} lines={8} label="Loading your settings">
-        {(profile) => (
-          <View style={{ gap: 44 }}>
-            {SECTIONS.map(({ id, label, View: Part }) => (
-              <View
-                key={id}
-                onLayout={(e) => {
-                  if (id !== wanted || gone.current) return;
-                  gone.current = true;
-                  scroller.current?.scrollTo({ y: e.nativeEvent.layout.y + 60, animated: false });
-                }}
-              >
-                <Section title={label}>
-                  <Part me={profile} save={save} />
-                </Section>
-              </View>
-            ))}
-          </View>
-        )}
+        {(profile) =>
+          Part ? (
+            <Plate>
+              <Part me={profile} save={save} />
+            </Plate>
+          ) : (
+            <Subjects me={profile} />
+          )
+        }
       </Show>
     </Page>
+  );
+}
+
+function Subjects({ me }: { me: Profile }) {
+  const c = useColors();
+  return (
+    <List>
+      {SETTINGS_PARTS.map((p) => (
+        <Item key={p.id}>
+          <RowButton
+            style={{ minHeight: 68 }}
+            onPress={() => router.push({ pathname: "/settings", params: { tab: p.id } })}
+          >
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <T weight="500">{p.label}</T>
+                <T size="label" tone="muted" num>
+                  {p.now(me)}
+                </T>
+              </View>
+              <ChevronRight size={16} color={c.textFaint} />
+            </View>
+          </RowButton>
+        </Item>
+      ))}
+    </List>
   );
 }

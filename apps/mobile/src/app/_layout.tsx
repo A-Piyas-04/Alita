@@ -9,8 +9,10 @@ import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { useEffect, useState } from "react";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DialogsProvider } from "@/components/dialogs";
+import { Spreading } from "@/components/look";
 import { Page } from "@/components/page";
 import { Trouble } from "@/components/show";
 import { ToastProvider } from "@/components/toast";
@@ -51,11 +53,15 @@ export default function RootLayout() {
           // What was kept is shown at once and then checked: things change while the app is closed.
           onSuccess={() => client.invalidateQueries()}
         >
-          <ToastProvider>
-            <SessionProvider>
-              <Door />
-            </SessionProvider>
-          </ToastProvider>
+          <GestureHandlerRootView>
+            <Spreading>
+              <ToastProvider>
+                <SessionProvider>
+                  <Door />
+                </SessionProvider>
+              </ToastProvider>
+            </Spreading>
+          </GestureHandlerRootView>
         </PersistQueryClientProvider>
       </ThemeContext>
     </SafeAreaProvider>
@@ -85,7 +91,7 @@ function Door() {
     return (
       <>
         {bar}
-        <Page>
+        <Page nested>
           <Trouble error={me.error} retry={() => void me.refetch()} />
           <Button look="bare" style={{ alignSelf: "flex-start" }} onPress={() => void signOut()}>
             Sign out
@@ -115,21 +121,34 @@ function Running() {
 function Rooms({ inside, onboarded }: { inside: boolean; onboarded: boolean }) {
   const { bg } = useColors();
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: bg } }}>
+    // What lies deeper comes up from below, a detail comes in from the side. Going back undoes it.
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        contentStyle: { backgroundColor: bg },
+        animation: "fade_from_bottom",
+      }}
+    >
       <Stack.Screen name="index" options={{ animation: "none" }} />
       <Stack.Protected guard={inside && onboarded}>
         <Stack.Screen name="(tabs)" options={{ animation: "none" }} />
-        <Stack.Screen name="agents/[slug]" />
-        <Stack.Screen name="life" />
+        <Stack.Screen name="agents/index" />
+        <Stack.Screen name="agents/[slug]" options={{ animation: "ios_from_right" }} />
         <Stack.Screen name="memory" />
         <Stack.Screen name="activity" />
-        <Stack.Screen name="settings" />
+        <Stack.Screen
+          name="settings"
+          options={({ route }) => ({
+            animation:
+              route.params && "tab" in route.params ? "ios_from_right" : "fade_from_bottom",
+          })}
+        />
       </Stack.Protected>
       <Stack.Protected guard={inside && !onboarded}>
-        <Stack.Screen name="welcome" options={{ animation: "none" }} />
+        <Stack.Screen name="welcome" options={{ animation: "fade" }} />
       </Stack.Protected>
       <Stack.Protected guard={!inside}>
-        <Stack.Screen name="sign-in" options={{ animation: "none" }} />
+        <Stack.Screen name="sign-in" options={{ animation: "fade" }} />
       </Stack.Protected>
     </Stack>
   );

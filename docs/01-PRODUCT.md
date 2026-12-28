@@ -41,12 +41,12 @@ Principles: personal, proactive, adaptive, agentic, context-aware, voice-first, 
 | Section | Purpose | Mobile | Web |
 |---|---|---|---|
 | Today | Brief, next items, one suggestion, things needing attention | Tab | Sidebar |
-| Chat | Voice and text with ALITA | Tab | Sidebar, plus a side panel on every page |
+| Chat | Voice and text with ALITA | The Orbit in the middle of the dock | Sidebar, plus a side panel on every page |
 | Planner | Calendar, tasks, deadlines | Tab | Sidebar |
-| Agents | What agents are doing, settings, direct threads | Tab | Sidebar |
-| Life Hub | Areas, goals, projects, people, habits, decisions | In Profile tab | Sidebar |
-| Memory | Everything ALITA knows | In Profile tab | Sidebar |
-| Activity | Actions, notifications, approvals | In Profile tab, plus a bell on Today | Sidebar |
+| Agents | What agents are doing, settings, direct threads | In More | Sidebar |
+| Life Hub | Areas, goals, projects, people, habits, decisions | Tab | Sidebar |
+| Memory | Everything ALITA knows | In More | Sidebar |
+| Activity | Actions, notifications, approvals | In More, plus a bell on Today | Sidebar |
 
 ## Three signature moments
 Build and polish these first; they are the product.

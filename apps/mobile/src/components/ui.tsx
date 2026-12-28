@@ -1,7 +1,9 @@
 import type { LucideIcon } from "@/components/icons";
 import { useEffect, useState } from "react";
 import {
+  type LayoutRectangle,
   Pressable,
+  type PressableProps,
   ScrollView,
   StyleSheet,
   TextInput,
@@ -11,13 +13,16 @@ import {
   type ViewStyle,
 } from "react-native";
 import Animated, {
+  LayoutAnimationConfig,
+  interpolateColor,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import { FONTS, TOUCH, radius, type, useColors } from "@/lib/theme";
+import { COMES, EASE, FADES, MAKES_ROOM, SINKS, TIPS_IN, TIPS_OUT, type Way } from "@/lib/motion";
+import { FONTS, type KeyKind, TOUCH, motion, radius, type, useColors, useDepth } from "@/lib/theme";
 import { T, TONES, type Tone } from "./text";
 
 export const Stack = ({ gap = 16, style, ...rest }: ViewProps & { gap?: number }) => (
@@ -27,6 +32,63 @@ export const Stack = ({ gap = 16, style, ...rest }: ViewProps & { gap?: number }
 export const Wrap = ({ gap = 8, style, ...rest }: ViewProps & { gap?: number }) => (
   <View {...rest} style={[{ flexDirection: "row", flexWrap: "wrap", gap }, style]} />
 );
+
+// ---------------------------------------------------------------- what can be pressed
+/** It has a side you can see. Pressing it takes the side away. */
+export function Key({
+  children,
+  kind = "raised",
+  deep = 3,
+  round = radius.control,
+  face,
+  style,
+  disabled,
+  ...rest
+}: Omit<PressableProps, "style" | "children"> & {
+  children: React.ReactNode;
+  kind?: KeyKind;
+  deep?: number;
+  round?: number;
+  /** How what's on the key is laid out. */
+  face?: ViewStyle;
+  style?: ViewStyle;
+}) {
+  const c = useColors();
+  const key = useDepth().keys[kind];
+  const down = useSharedValue(0);
+  const press = (to: number) => down.set(withTiming(to, { duration: 90, easing: EASE }));
+  const sinks = useAnimatedStyle(() => ({
+    transform: [{ translateY: down.get() * (deep - 0.5) }],
+  }));
+  return (
+    <Pressable
+      accessibilityRole="button"
+      {...rest}
+      disabled={disabled}
+      onPressIn={() => press(1)}
+      onPressOut={() => press(0)}
+      style={[{ paddingBottom: deep }, style, disabled && { opacity: 0.5 }]}
+    >
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { top: deep + 4, borderRadius: round, backgroundColor: key.side },
+          { boxShadow: `0 3px 7px ${c.shadow}` },
+        ]}
+      />
+      <Animated.View
+        style={[
+          { borderRadius: round, backgroundColor: key.base },
+          { backgroundImage: key.face, boxShadow: key.rim },
+          face,
+          sinks,
+        ]}
+      >
+        {children}
+      </Animated.View>
+    </Pressable>
+  );
+}
 
 export type Look = "primary" | "accent" | "quiet" | "bare" | "danger" | "review";
 interface ButtonProps {
@@ -39,6 +101,8 @@ interface ButtonProps {
   icon?: LucideIcon;
   /** When the words alone don't say enough. */
   label?: string;
+  /** Only the icon shows. The words are still read out. */
+  short?: boolean;
   style?: ViewStyle;
 }
 
@@ -60,37 +124,54 @@ export function Button({
   disabled,
   icon: Icon,
   label,
+  short,
   style,
 }: ButtonProps) {
   const c = useColors();
-  const off = disabled || busy;
-  const fill = look === "primary" ? c.text : look === "accent" ? c.accent : undefined;
+  const off = Boolean(disabled || busy);
   const ink = INK[look];
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: Boolean(off), busy: Boolean(busy) }}
-      disabled={off}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.button,
-        { paddingHorizontal: small ? 14 : 20, borderColor: c.border },
-        fill
-          ? { backgroundColor: fill }
-          : look === "bare"
-            ? null
-            : { borderWidth: StyleSheet.hairlineWidth * 2 },
-        pressed && !fill && { backgroundColor: c.surfaceRaised },
-        { opacity: off ? 0.5 : pressed && fill ? 0.85 : 1 },
-        style,
-      ]}
-    >
+  const said = {
+    accessibilityLabel: label ?? children,
+    accessibilityState: { disabled: off, busy: Boolean(busy) },
+    disabled: off,
+    onPress,
+  };
+  const words = (
+    <>
       {Icon && <Icon size={18} color={c[TONES[ink]]} />}
-      <T size="label" weight="500" tone={ink} style={{ flexShrink: 1, textAlign: "center" }}>
-        {children}
-      </T>
-    </Pressable>
+      {!short && (
+        <T size="label" weight="500" tone={ink} style={{ flexShrink: 1, textAlign: "center" }}>
+          {children}
+        </T>
+      )}
+    </>
+  );
+  const room = { paddingHorizontal: small ? 14 : 20 };
+  if (look === "bare")
+    return (
+      <Pressable
+        accessibilityRole="button"
+        {...said}
+        style={({ pressed }) => [
+          styles.button,
+          styles.bare,
+          room,
+          { opacity: off ? 0.5 : pressed ? 0.6 : 1 },
+          style,
+        ]}
+      >
+        {words}
+      </Pressable>
+    );
+  return (
+    <Key
+      {...said}
+      kind={look === "primary" ? "ink" : look === "accent" ? "accent" : "raised"}
+      face={{ ...styles.button, ...room }}
+      style={style}
+    >
+      {words}
+    </Key>
   );
 }
 
@@ -118,6 +199,7 @@ export function IconButton({
   small?: boolean;
 }) {
   const c = useColors();
+  const depth = useDepth();
   return (
     <Pressable
       accessibilityRole="button"
@@ -129,8 +211,10 @@ export function IconButton({
       style={({ pressed }) => [
         styles.icon,
         small && { width: 40, minHeight: 32, height: 32 },
-        { backgroundColor: filled ? c.text : pressed || on ? c.surfaceRaised : undefined },
+        filled && { backgroundColor: c.text },
+        !filled && (pressed || on) && depth.well,
         disabled && { opacity: 0.4 },
+        { transform: [{ scale: pressed ? 0.92 : 1 }] },
       ]}
     >
       <Icon size={size} color={c[TONES[tone]]} />
@@ -165,17 +249,12 @@ export function Field({
   );
 }
 
-export const useControl = () => {
-  const c = useColors();
-  return {
-    backgroundColor: c.surface,
-    borderColor: c.border,
-    borderWidth: 1,
-    borderRadius: radius.control,
-    minHeight: TOUCH,
-    paddingHorizontal: 14,
-  } as const;
-};
+export const useControl = () => ({
+  ...useDepth().well,
+  borderRadius: radius.control,
+  minHeight: TOUCH,
+  paddingHorizontal: 14,
+});
 
 export function Input({
   long,
@@ -184,6 +263,7 @@ export function Input({
 }: TextInputProps & { long?: boolean; accessibilityLabel: string }) {
   const c = useColors();
   const control = useControl();
+  const { lit } = useDepth();
   const [here, setHere] = useState(false);
   return (
     <TextInput
@@ -206,13 +286,14 @@ export function Input({
         control,
         { color: c.text, fontFamily: FONTS["400"], fontSize: type.body[0], paddingVertical: 10 },
         long && { minHeight: 96 },
-        here && { borderColor: c.textFaint },
+        here && lit,
         style,
       ]}
     />
   );
 }
 
+/** A key that slides in a groove. */
 export function Switch({
   checked,
   onChange,
@@ -225,6 +306,17 @@ export function Switch({
   disabled?: boolean;
 }) {
   const c = useColors();
+  const depth = useDepth();
+  const at = useSharedValue(checked ? 1 : 0);
+  useEffect(
+    () => at.set(withTiming(checked ? 1 : 0, { duration: 220, easing: EASE })),
+    [at, checked],
+  );
+  const [off, on] = [c.well, c.text];
+  const groove = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(at.get(), [0, 1], [off, on]),
+  }));
+  const slides = useAnimatedStyle(() => ({ transform: [{ translateX: at.get() * SLIDE }] }));
   return (
     <Pressable
       accessibilityRole="switch"
@@ -234,16 +326,16 @@ export function Switch({
       onPress={() => onChange(!checked)}
       style={[styles.switch, disabled && { opacity: 0.5 }]}
     >
-      <View
-        style={[
-          styles.track,
-          checked
-            ? { backgroundColor: c.text, borderColor: c.text, alignItems: "flex-end" }
-            : { borderColor: c.textFaint },
-        ]}
-      >
-        <View style={[styles.thumb, { backgroundColor: checked ? c.bg : c.textFaint }]} />
-      </View>
+      <Animated.View style={[styles.track, depth.well, groove]}>
+        <Animated.View
+          style={[
+            styles.thumb,
+            { backgroundColor: checked ? c.bg : c.textMuted },
+            { boxShadow: `inset 0 1px 0 ${c.edge}, 0 2px 3px ${c.shadow}` },
+            slides,
+          ]}
+        />
+      </Animated.View>
     </Pressable>
   );
 }
@@ -283,6 +375,7 @@ export const Toggle = ({
   );
 };
 
+/** Side by side in a groove, with one key that slides to the one that's open. */
 export function Tabs<V extends string>({
   label,
   value,
@@ -291,51 +384,155 @@ export function Tabs<V extends string>({
 }: {
   label: string;
   value: V;
-  onChange: (value: V) => void;
-  options: readonly { value: V; label: string; count?: number }[];
+  onChange: (value: V, at: { x: number; y: number }) => void;
+  options: readonly { value: V; label: string; count?: number; icon?: LucideIcon }[];
 }) {
   const c = useColors();
+  const depth = useDepth();
+  const [places, setPlaces] = useState<Partial<Record<V, LayoutRectangle>>>({});
+  const place = places[value];
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       accessibilityRole="tablist"
       accessibilityLabel={label}
-      style={{ flexGrow: 0 }}
-      contentContainerStyle={{ gap: 4 }}
+      style={{ flexGrow: 0, marginHorizontal: -4 }}
+      contentContainerStyle={{ paddingHorizontal: 4, paddingBottom: 2 }}
     >
-      {options.map((o) => (
-        <Pressable
-          key={o.value}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: o.value === value }}
-          onPress={() => onChange(o.value)}
-          style={[styles.tab, o.value === value && { backgroundColor: c.surfaceRaised }]}
-        >
-          <T size="label" weight="500" tone={o.value === value ? "text" : "muted"}>
-            {o.label}
-          </T>
-          {!!o.count && (
-            <T size="caption" tone="muted" num>
-              {o.count}
-            </T>
-          )}
-        </Pressable>
-      ))}
+      <View style={[styles.tabs, depth.well]}>
+        {place && <Thumb place={place} />}
+        {options.map(({ icon: Icon, ...o }) => {
+          const on = o.value === value;
+          return (
+            <Pressable
+              key={o.value}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              onLayout={(e) => {
+                const { layout } = e.nativeEvent;
+                setPlaces((all) => ({ ...all, [o.value]: layout }));
+              }}
+              onPress={(e) => onChange(o.value, { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY })}
+              style={styles.tab}
+            >
+              {Icon && <Icon size={16} color={on ? c.text : c.textMuted} />}
+              <T size="label" weight="500" tone={on ? "text" : "muted"}>
+                {o.label}
+              </T>
+              {!!o.count && (
+                <T size="caption" tone="muted" num>
+                  {o.count}
+                </T>
+              )}
+            </Pressable>
+          );
+        })}
+      </View>
     </ScrollView>
   );
 }
 
-// ---------------------------------------------------------------- lists and sections
-/** Rows between thin lines. */
-export function List({ children }: { children: React.ReactNode }) {
+/** The key under what's chosen. It slides there. */
+export function Thumb({
+  place,
+  round = radius.control - 2,
+  kind = "raised",
+}: {
+  place: LayoutRectangle;
+  round?: number;
+  kind?: KeyKind;
+}) {
   const c = useColors();
-  return <View style={{ borderTopWidth: 1, borderColor: c.border }}>{children}</View>;
+  const key = useDepth().keys[kind];
+  const x = useSharedValue(place.x);
+  const width = useSharedValue(place.width);
+  useEffect(() => {
+    const how = { duration: motion.base, easing: EASE };
+    x.set(withTiming(place.x, how));
+    width.set(withTiming(place.width, how));
+  }, [x, width, place.x, place.width]);
+  const slides = useAnimatedStyle(() => ({
+    width: width.get(),
+    transform: [{ translateX: x.get() }],
+  }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        { position: "absolute", left: 0, top: place.y, height: place.height, borderRadius: round },
+        { backgroundColor: key.base, backgroundImage: key.face },
+        { boxShadow: `${key.rim}, 0 2px 0 ${key.side}, 0 4px 6px ${c.shadow}` },
+        slides,
+      ]}
+    />
+  );
+}
+
+/** What changes inside a page. The new one comes from its own side, the old one sinks. */
+export function Swap({
+  id,
+  order = 0,
+  children,
+  style,
+}: {
+  id: string;
+  order?: number;
+  children: React.ReactNode;
+  style?: ViewStyle;
+}) {
+  const [now, setNow] = useState<{ id: string; order: number; way: Way | null }>({
+    id,
+    order,
+    way: null,
+  });
+  if (now.id !== id) setNow({ id, order, way: order >= now.order ? "next" : "back" });
+  return (
+    <Animated.View
+      key={now.id}
+      entering={now.way ? COMES[now.way] : undefined}
+      exiting={SINKS}
+      style={style}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+// ---------------------------------------------------------------- lists and sections
+/** Rows on one plate, with a groove between them. They arrive, leave and make room visibly. */
+export function List({ children, style }: { children: React.ReactNode; style?: ViewStyle }) {
+  return (
+    <LayoutAnimationConfig skipEntering>
+      <Animated.View layout={MAKES_ROOM} style={[useDepth().plate, styles.list, style]}>
+        <View style={styles.rows}>{children}</View>
+      </Animated.View>
+    </LayoutAnimationConfig>
+  );
 }
 export function Item({ style, ...rest }: ViewProps) {
   const c = useColors();
-  return <View {...rest} style={[{ borderBottomWidth: 1, borderColor: c.border }, style]} />;
+  return (
+    <Animated.View
+      {...rest}
+      entering={TIPS_IN}
+      exiting={TIPS_OUT}
+      layout={MAKES_ROOM}
+      style={[{ borderTopWidth: 1, borderColor: `${c.border}B3` }, style]}
+    />
+  );
 }
+/** One piece lying on the table. */
+export const Plate = ({ style, ...rest }: ViewProps) => (
+  <View {...rest} style={[useDepth().plate, styles.plate, style]} />
+);
+/** Opens in place. For what is worth having near, but not in sight. */
+export const Fold = ({ open, children }: { open: boolean; children: React.ReactNode }) =>
+  open && (
+    <Animated.View entering={TIPS_IN} exiting={FADES}>
+      {children}
+    </Animated.View>
+  );
 /** A row that opens something. */
 export function RowButton({
   children,
@@ -440,16 +637,19 @@ export const Alert = ({ children, tone = "danger" }: { children: string; tone?: 
   </T>
 );
 
+/** How far a switch slides. */
+const SLIDE = 18;
+
 const styles = StyleSheet.create({
   button: {
     minHeight: TOUCH,
-    borderRadius: radius.control,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
     paddingVertical: 8,
   },
+  bare: { borderRadius: radius.control },
   icon: {
     width: TOUCH,
     height: TOUCH,
@@ -462,20 +662,23 @@ const styles = StyleSheet.create({
     width: 44,
     height: 26,
     borderRadius: 13,
-    borderWidth: 1,
     padding: 3,
     justifyContent: "center",
   },
-  thumb: { width: 18, height: 18, borderRadius: 9 },
+  thumb: { width: 20, height: 20, borderRadius: 10 },
   toggle: { flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 4 },
+  tabs: { flexDirection: "row", borderRadius: radius.control + 3, padding: 4 },
   tab: {
-    minHeight: TOUCH,
-    borderRadius: radius.control,
+    minHeight: TOUCH - 6,
     paddingHorizontal: 14,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
   },
+  plate: { borderRadius: radius.card, padding: 20 },
+  list: { borderRadius: radius.card, paddingHorizontal: 16, overflow: "hidden" },
+  // Hides the line above the first row.
+  rows: { marginTop: -1 },
   row: { minHeight: 56, paddingVertical: 12, justifyContent: "center" },
   sectionHead: {
     minHeight: 40,

@@ -5,7 +5,7 @@ import { Chips, Select, TimeInput } from "@/components/form";
 import { T } from "@/components/text";
 import { Field, Input, Stack, Toggle } from "@/components/ui";
 import { phoneZone, zoneName, zones } from "@/lib/zones";
-import type { Part } from "./save";
+import type { Part } from "@/lib/save";
 
 /** Two short controls beside each other. */
 export const Pair = ({ children }: { children: React.ReactNode[] }) => (
@@ -108,17 +108,4 @@ export const AutonomyPart = ({ me, save }: Part) => (
       changes to who you are. I never send anything myself.
     </T>
   </View>
-);
-
-export const ThemePart = ({ me, save }: Part) => (
-  <Select
-    label="Look"
-    value={me.theme}
-    onChange={(theme) => save({ theme })}
-    options={[
-      { value: "dark", label: "Dark" },
-      { value: "light", label: "Light" },
-      { value: "system", label: "Same as this phone" },
-    ]}
-  />
 );

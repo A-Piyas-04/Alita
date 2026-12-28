@@ -17,26 +17,26 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { useDialog } from "@/components/dialogs/context";
 import { InsightRow } from "@/components/insight";
-import { Mark } from "@/components/logo";
 import { OrbitButton } from "@/components/orbit";
 import { Page } from "@/components/page";
 import { CheckCircle } from "@/components/planner/lists";
 import { Show } from "@/components/show";
 import { T } from "@/components/text";
 import { useToast } from "@/components/toast";
-import { Button, Empty, Item, List, RowButton, Section, Wrap } from "@/components/ui";
+import { Button, Empty, Item, List, Plate, RowButton, Section, Wrap } from "@/components/ui";
 import { ask, talk } from "@/lib/ask";
 import { PLAN, calls, useAction, useMe, useTz } from "@/lib/data";
 import { device, turnOn } from "@/lib/notifications";
 import { useOnline } from "@/lib/online";
 import { usePlan } from "@/lib/plan";
-import { TOUCH, useColors } from "@/lib/theme";
+import { TOUCH, radius, useColors } from "@/lib/theme";
 import { speaker, useSpeaking } from "@/lib/voice";
 
-const ORBIT = 76;
+/** More than this and nobody reads any of it. The rest is one press away. */
+const FIRST = 2;
+const SOON = 5;
 
 export function TodayScreen() {
-  const online = useOnline();
   const today = useQuery({
     queryKey: keys.today,
     queryFn: calls.today,
@@ -48,104 +48,40 @@ export function TodayScreen() {
     void today.refetch().finally(() => setPulled(false));
   };
   return (
-    <View style={{ flex: 1 }}>
-      <Page refresh={{ busy: pulled, run: refresh }} room={ORBIT + 40}>
-        <Show query={today} label="Loading your day">
-          {(day) => <Day day={day} />}
-        </Show>
-      </Page>
-      <View pointerEvents="box-none" style={styles.orbit}>
-        <OrbitButton
-          label="Talk to ALITA"
-          state={!online || today.data?.ai.state === "out_of_quota" ? "off" : "idle"}
-          size={ORBIT}
-          onPress={talk}
-        />
-      </View>
-    </View>
+    <Page refresh={{ busy: pulled, run: refresh }}>
+      <Show query={today} label="Loading your day">
+        {(day) => <Day day={day} />}
+      </Show>
+    </Page>
   );
 }
 
-const styles = {
-  orbit: { position: "absolute", left: 0, right: 0, bottom: 8, alignItems: "center" },
-} as const;
-
 function Day({ day }: { day: Today }) {
-  const plan = usePlan();
   const needs = day.approvals.length + day.attention.length > 0;
   const quiet = !needs && !day.next.length && !day.brief;
   return (
     <View style={{ gap: 32 }}>
-      <View>
-        <View style={{ flexDirection: "row", alignItems: "center", marginBottom: 20 }}>
-          <Mark size={36} />
-          <View style={{ flex: 1 }} />
-          <BellLink count={day.unread_notifications} />
-        </View>
-        <T size="label" tone="muted">
-          {longDay(day.day)}
-        </T>
-        <T tone="muted">
-          {day.greeting}
-          {day.name && `, ${day.name}`}.
-        </T>
-        <T display size="hero" accessibilityRole="header" style={{ marginTop: 8 }}>
-          {day.brief?.headline ??
-            (day.next.length ? `${day.next[0]!.title} is next.` : "Nothing planned.")}
-        </T>
-        {day.brief ? (
-          <Brief brief={day.brief} />
-        ) : (
-          <T tone="muted" num style={{ marginTop: 12 }}>
-            {quiet
-              ? "Tell me what's on your plate."
-              : day.usable_minutes
-                ? `You have ${roughly(day.free_minutes)} free today.`
-                : "No work time today."}
-          </T>
-        )}
-        <Wrap style={{ marginTop: 20 }}>
-          {day.brief && <Listen brief={day.brief} />}
-          {quiet ? (
-            <Button look="primary" onPress={() => ask("Here's what's on my plate: ")}>
-              Tell ALITA
-            </Button>
-          ) : (
-            <Button busy={plan.isPending} onPress={() => plan.mutate()}>
-              Plan my day
-            </Button>
-          )}
-        </Wrap>
-      </View>
-      {needs && (
-        <Section title="Needs you">
-          <List>
-            {day.approvals.map((a) => (
-              <Ask key={a.id} approval={a} />
-            ))}
-            {day.attention.map((i) => (
-              <Item key={i.id} style={{ paddingVertical: 16 }}>
-                <InsightRow insight={i} />
-              </Item>
-            ))}
-          </List>
-          {day.pending_approvals > day.approvals.length && (
-            <Button
-              small
-              look="bare"
-              style={{ alignSelf: "flex-start", marginLeft: -14 }}
-              onPress={() => router.push("/activity?tab=approvals")}
-            >
-              {`See all ${day.pending_approvals}`}
-            </Button>
-          )}
-        </Section>
-      )}
+      <Hero day={day} quiet={quiet} />
+      {needs && <NeedsYou day={day} />}
       {!quiet && (
-        <Section title="Next">
+        <Section
+          title="Next"
+          action={
+            day.next.length > 0 && (
+              <Button
+                small
+                look="bare"
+                style={{ marginRight: -14 }}
+                onPress={() => router.navigate("/planner")}
+              >
+                Whole day
+              </Button>
+            )
+          }
+        >
           {day.next.length ? (
             <List>
-              {day.next.map((n) => (
+              {day.next.slice(0, SOON).map((n) => (
                 <Next key={`${n.kind}-${n.id}`} item={n} today={day.day} />
               ))}
             </List>
@@ -157,10 +93,115 @@ function Day({ day }: { day: Today }) {
       {day.next.length > 0 && <Offer />}
       {day.suggestion && (
         <Section title="ALITA suggests">
-          <InsightRow insight={day.suggestion} lead />
+          <Plate>
+            <InsightRow insight={day.suggestion} lead />
+          </Plate>
         </Section>
       )}
     </View>
+  );
+}
+
+/** What today is about in one line, and ALITA herself, ready to listen. */
+function Hero({ day, quiet }: { day: Today; quiet: boolean }) {
+  const plan = usePlan();
+  const online = useOnline();
+  const asleep = !online || day.ai.state === "out_of_quota";
+  return (
+    <Plate style={{ borderRadius: radius.sheet }}>
+      <View style={{ position: "absolute", top: 8, right: 14, zIndex: 1 }}>
+        <BellLink count={day.unread_notifications} />
+      </View>
+      <T size="label" tone="muted" style={{ paddingRight: 60 }}>
+        {longDay(day.day)}
+      </T>
+      <T tone="muted">
+        {day.greeting}
+        {day.name && `, ${day.name}`}.
+      </T>
+      <T display size="hero" accessibilityRole="header" style={{ marginTop: 8 }}>
+        {day.brief?.headline ??
+          (day.next.length ? `${day.next[0]!.title} is next.` : "Nothing planned.")}
+      </T>
+      {day.brief ? (
+        <Brief brief={day.brief} />
+      ) : (
+        <T tone="muted" num style={{ marginTop: 10 }}>
+          {quiet
+            ? "Tell me what's on your plate."
+            : day.usable_minutes
+              ? `You have ${roughly(day.free_minutes)} free today.`
+              : "No work time today."}
+        </T>
+      )}
+      <Wrap gap={10} style={{ marginTop: 20 }}>
+        {quiet ? (
+          <Button look="primary" onPress={() => ask("Here's what's on my plate: ")}>
+            Tell ALITA
+          </Button>
+        ) : (
+          <Button look="primary" busy={plan.isPending} onPress={() => plan.mutate()}>
+            Plan my day
+          </Button>
+        )}
+        {day.brief && <Listen brief={day.brief} />}
+      </Wrap>
+      <View style={{ alignItems: "center", gap: 8, marginTop: 24 }}>
+        <OrbitButton
+          label={asleep ? "Talk to ALITA. She'll answer later" : "Talk to ALITA"}
+          state={asleep ? "off" : "idle"}
+          size={148}
+          dial={184}
+          follow
+          onPress={talk}
+        />
+        <T size="label" tone="muted" accessible={false} importantForAccessibility="no">
+          {asleep ? "Resting. She’ll answer later" : "Tap to talk"}
+        </T>
+      </View>
+    </Plate>
+  );
+}
+
+function NeedsYou({ day }: { day: Today }) {
+  const [all, setAll] = useState(false);
+  const rows = [
+    ...day.approvals.map((a) => <Ask key={a.id} approval={a} />),
+    ...day.attention.map((i) => (
+      <Item key={i.id} style={{ paddingVertical: 16 }}>
+        <InsightRow insight={i} />
+      </Item>
+    )),
+  ];
+  const hidden = rows.length - FIRST;
+  return (
+    <Section
+      title="Needs you"
+      action={
+        day.pending_approvals > day.approvals.length && (
+          <Button
+            small
+            look="bare"
+            style={{ marginRight: -14 }}
+            onPress={() => router.push("/activity?tab=approvals")}
+          >
+            {`See all ${day.pending_approvals}`}
+          </Button>
+        )
+      }
+    >
+      <List>{all ? rows : rows.slice(0, FIRST)}</List>
+      {hidden > 0 && (
+        <Button
+          small
+          look="bare"
+          style={{ alignSelf: "flex-start", marginTop: 4 }}
+          onPress={() => setAll(!all)}
+        >
+          {all ? "Show fewer" : `Show ${hidden} more`}
+        </Button>
+      )}
+    </Section>
   );
 }
 
@@ -187,18 +228,24 @@ function Offer() {
   };
   return (
     <Section title="Shall I remind you?">
-      <T tone="muted">
-        I can tell you before events, at deadlines and with your morning brief. Never while you
-        sleep.
-      </T>
-      <Wrap style={{ marginTop: 12 }}>
-        <Button small look="primary" busy={busy} onPress={() => void accept()}>
-          Yes, remind me
-        </Button>
-        <Button small look="bare" onPress={() => device.write({ ...device.read(), offered: true })}>
-          Not now
-        </Button>
-      </Wrap>
+      <Plate>
+        <T tone="muted">
+          I can tell you before events, at deadlines and with your morning brief. Never while you
+          sleep.
+        </T>
+        <Wrap style={{ marginTop: 12 }}>
+          <Button small look="primary" busy={busy} onPress={() => void accept()}>
+            Yes, remind me
+          </Button>
+          <Button
+            small
+            look="bare"
+            onPress={() => device.write({ ...device.read(), offered: true })}
+          >
+            Not now
+          </Button>
+        </Wrap>
+      </Plate>
     </Section>
   );
 }

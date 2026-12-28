@@ -4,28 +4,30 @@ import { useState } from "react";
 import { KeyboardAvoidingView, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Chips, Select, TimeInput } from "@/components/form";
-import { Mark } from "@/components/logo";
+import { Orbit } from "@/components/orbit";
 import { Show } from "@/components/show";
+import { Table } from "@/components/surface";
 import { T } from "@/components/text";
-import { Alert, Button, Field, Input, Section, Stack, Toggle, Wrap } from "@/components/ui";
+import { Alert, Button, Field, Input, Plate, Section, Stack, Toggle, Wrap } from "@/components/ui";
 import { ask } from "@/lib/ask";
 import { calls, useMe } from "@/lib/data";
 import { signOut } from "@/lib/session";
-import { useColors } from "@/lib/theme";
 import { phoneZone, zoneName, zones } from "@/lib/zones";
 import { Pair } from "./settings/profile";
 
 export function WelcomeScreen() {
-  const c = useColors();
   const me = useMe();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
+    <SafeAreaView style={{ flex: 1 }}>
+      <Table />
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 24, gap: 24 }}
         >
-          <Mark size={48} />
+          <View style={{ alignItems: "center" }}>
+            <Orbit state="idle" size={148} follow />
+          </View>
           <Show query={me} lines={5} label="Getting ready">
             {(profile) => <Start me={profile} />}
           </Show>
@@ -65,45 +67,51 @@ function Start({ me }: { me: Profile }) {
           Four quick things, then tell me what’s on your plate. I learn the rest as we talk.
         </T>
       </View>
-      <Field label="What should I call you?">
-        <Input
-          accessibilityLabel="What should I call you?"
-          autoComplete="name-given"
-          maxLength={80}
-          value={form.display_name}
-          onChangeText={(display_name) => set({ display_name })}
-        />
-      </Field>
-      <Select
-        label="Your time zone"
-        value={form.timezone}
-        onChange={(timezone) => set({ timezone })}
-        options={all.map((z) => ({ value: z, label: zoneName(z) }))}
-      />
-      <Pair>
-        <TimeInput
-          label="Work can start at"
-          value={form.work_start}
-          onChange={(work_start) => set({ work_start })}
-        />
-        <TimeInput
-          label="And ends by"
-          value={form.work_end}
-          onChange={(work_end) => set({ work_end })}
-        />
-      </Pair>
-      <Chips
-        label="Your weekend"
-        options={REPEAT_DAYS}
-        value={form.weekend_days}
-        onChange={(days) => set({ weekend_days: [...days].sort((a, b) => a - b) })}
-      />
-      <Section title="What leaves your ALITA">
-        <T tone="muted">{PRIVACY}</T>
-        <View style={{ marginTop: 12 }}>
-          <Toggle label="I've read this and I'm fine with it" on={agreed} set={setAgreed} />
-        </View>
-      </Section>
+      <Plate>
+        <Stack gap={24}>
+          <Field label="What should I call you?">
+            <Input
+              accessibilityLabel="What should I call you?"
+              autoComplete="name-given"
+              maxLength={80}
+              value={form.display_name}
+              onChangeText={(display_name) => set({ display_name })}
+            />
+          </Field>
+          <Select
+            label="Your time zone"
+            value={form.timezone}
+            onChange={(timezone) => set({ timezone })}
+            options={all.map((z) => ({ value: z, label: zoneName(z) }))}
+          />
+          <Pair>
+            <TimeInput
+              label="Work can start at"
+              value={form.work_start}
+              onChange={(work_start) => set({ work_start })}
+            />
+            <TimeInput
+              label="And ends by"
+              value={form.work_end}
+              onChange={(work_end) => set({ work_end })}
+            />
+          </Pair>
+          <Chips
+            label="Your weekend"
+            options={REPEAT_DAYS}
+            value={form.weekend_days}
+            onChange={(days) => set({ weekend_days: [...days].sort((a, b) => a - b) })}
+          />
+        </Stack>
+      </Plate>
+      <Plate>
+        <Section title="What leaves your ALITA">
+          <T tone="muted">{PRIVACY}</T>
+          <View style={{ marginTop: 12 }}>
+            <Toggle label="I've read this and I'm fine with it" on={agreed} set={setAgreed} />
+          </View>
+        </Section>
+      </Plate>
       {go.isError && <Alert>{messageOf(go.error)}</Alert>}
       <Wrap>
         <Button

@@ -3,10 +3,11 @@ import { useQueryClient } from "@tanstack/react-query";
 import { X } from "@/components/icons";
 import { createContext, use, useCallback, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/lib/api";
-import { radius, useColors } from "@/lib/theme";
-import { Notes } from "./sheet";
+import { DROPS, MAKES_ROOM, RISES } from "@/lib/motion";
+import { DOCK, radius, useColors, useDepth } from "@/lib/theme";
 import { T } from "./text";
 import { Button, IconButton } from "./ui";
 
@@ -26,6 +27,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [shown, setShown] = useState<Shown[]>([]);
   const client = useQueryClient();
   const c = useColors();
+  const { float } = useDepth();
   const { bottom } = useSafeAreaInsets();
   const drop = useCallback((id: number) => setShown((all) => all.filter((t) => t.id !== id)), []);
   const show = useCallback(
@@ -51,14 +53,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     void client.invalidateQueries();
   };
   const notes = (
-    <View style={[styles.place, { bottom: bottom + 72 }]} pointerEvents="box-none">
+    <View style={[styles.place, { bottom: bottom + DOCK + 4 }]} pointerEvents="box-none">
       {shown.map((t) => (
-        <View
+        <Animated.View
           key={t.id}
-          style={[
-            styles.note,
-            { backgroundColor: c.surfaceRaised, borderColor: t.bad ? c.danger : c.border },
-          ]}
+          entering={RISES}
+          exiting={DROPS}
+          layout={MAKES_ROOM}
+          style={[float, styles.note, t.bad && { borderWidth: 1, borderColor: c.danger }]}
         >
           <T size="label" style={styles.text} accessibilityLiveRegion="polite">
             {t.text}
@@ -69,16 +71,14 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             </Button>
           )}
           <IconButton icon={X} size={16} label="Close this note" onPress={() => drop(t.id)} />
-        </View>
+        </Animated.View>
       ))}
     </View>
   );
   return (
     <Context value={show}>
-      <Notes value={notes}>
-        {children}
-        {notes}
-      </Notes>
+      {children}
+      {notes}
     </Context>
   );
 }
@@ -89,12 +89,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     maxWidth: 440,
-    borderWidth: 1,
     borderRadius: radius.card,
     paddingLeft: 16,
     paddingRight: 4,
     paddingVertical: 4,
-    elevation: 6,
   },
   text: { flexShrink: 1, paddingVertical: 8 },
 });

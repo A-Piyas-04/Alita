@@ -9,6 +9,7 @@ import { MemoryDialog } from "./memory";
 import { PlanDialog } from "./plan";
 import { PromiseDialog } from "./promise";
 import { TaskDialog } from "./task";
+import { SheetHost } from "../sheet";
 
 function Shown({ open, onClose }: { open: Open; onClose: () => void }) {
   switch (open.kind) {
@@ -50,8 +51,10 @@ export function DialogsProvider({ children }: { children: React.ReactNode }) {
   const close = useCallback(() => setState(null), []);
   return (
     <DialogContext value={show}>
-      {children}
-      {state && <Shown key={state.turn} open={state.open} onClose={close} />}
+      <SheetHost>
+        {children}
+        {state && <Shown key={state.turn} open={state.open} onClose={close} />}
+      </SheetHost>
     </DialogContext>
   );
 }

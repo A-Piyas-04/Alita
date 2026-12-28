@@ -1,75 +1,81 @@
 import { router } from "expo-router";
-import {
-  Activity,
-  Brain,
-  ChevronRight,
-  Compass,
-  Settings as SettingsIcon,
-} from "@/components/icons";
-import { useState } from "react";
 import { View } from "react-native";
+import { Activity, Brain, Settings as SettingsIcon, Users } from "@/components/icons";
+import { Lamp } from "@/components/look";
 import { Page, Title } from "@/components/page";
 import { Show } from "@/components/show";
 import { T } from "@/components/text";
-import { Button, Item, List, RowButton } from "@/components/ui";
+import { Key } from "@/components/ui";
 import { useApprovals, useMe } from "@/lib/data";
-import { signOut } from "@/lib/session";
-import { useColors } from "@/lib/theme";
+import { radius, useColors } from "@/lib/theme";
 
 const NESTED = [
-  { href: "/life", label: "Life Hub", icon: Compass },
-  { href: "/memory", label: "Memory", icon: Brain },
-  { href: "/activity", label: "Activity", icon: Activity },
-  { href: "/settings", label: "Settings", icon: SettingsIcon },
+  { href: "/agents", label: "Agents", hint: "Who does what for you", icon: Users },
+  { href: "/activity", label: "Activity", hint: "What changed, and why", icon: Activity },
+  { href: "/memory", label: "Memory", hint: "Everything I know", icon: Brain },
+  { href: "/settings", label: "Settings", hint: "Voice, times, privacy", icon: SettingsIcon },
 ] as const;
 
-/** The way into everything that doesn't fit in five tabs. */
+/** Everything that doesn't fit on the dock, one press from here. */
 export function ProfileScreen() {
   const c = useColors();
   const me = useMe();
   const waiting = useApprovals().data?.items.length ?? 0;
-  const [leaving, setLeaving] = useState(false);
   return (
     <Page>
-      <Title>Profile</Title>
+      <Title action={<Lamp />}>More</Title>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 14 }}>
+        {NESTED.map(({ href, label, hint, icon: Icon }) => {
+          const wait = href === "/activity" && waiting > 0 ? `${waiting} waiting` : null;
+          return (
+            <Key
+              key={href}
+              deep={4}
+              round={radius.card}
+              accessibilityLabel={[label, hint, wait].filter(Boolean).join(". ")}
+              onPress={() => router.push(href)}
+              style={{ flexBasis: "45%", flexGrow: 1 }}
+              face={{
+                flexGrow: 1,
+                minHeight: 148,
+                padding: 16,
+                gap: 16,
+                justifyContent: "space-between",
+              }}
+            >
+              <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+                <Icon size={24} color={c.textMuted} />
+                {wait && (
+                  <View
+                    style={{
+                      borderRadius: 999,
+                      paddingHorizontal: 8,
+                      backgroundColor: c.accentSoft,
+                    }}
+                  >
+                    <T size="caption" weight="500" tone="accent" num>
+                      {wait}
+                    </T>
+                  </View>
+                )}
+              </View>
+              <View>
+                <T size="heading">{label}</T>
+                <T size="label" tone="muted">
+                  {hint}
+                </T>
+              </View>
+            </Key>
+          );
+        })}
+      </View>
       <Show query={me} lines={2}>
         {(p) => (
-          <View style={{ marginBottom: 24 }}>
-            <T size="heading">{p.display_name || "You"}</T>
-            <T size="label" tone="muted">
-              {p.email}
-            </T>
-          </View>
+          <T size="label" tone="muted" style={{ textAlign: "center", marginTop: 32 }}>
+            Signed in as {p.display_name || p.email}
+          </T>
         )}
       </Show>
-      <List>
-        {NESTED.map(({ href, label, icon: Icon }) => (
-          <Item key={href}>
-            <RowButton onPress={() => router.push(href)}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-                <Icon size={20} color={c.textMuted} />
-                <T style={{ flex: 1 }}>{label}</T>
-                {href === "/activity" && waiting > 0 && (
-                  <T size="label" tone="accent" num>
-                    {waiting} waiting
-                  </T>
-                )}
-                <ChevronRight size={16} color={c.textFaint} />
-              </View>
-            </RowButton>
-          </Item>
-        ))}
-      </List>
-      <Button
-        style={{ alignSelf: "flex-start", marginTop: 32 }}
-        busy={leaving}
-        onPress={() => {
-          setLeaving(true);
-          void signOut();
-        }}
-      >
-        Sign out
-      </Button>
     </Page>
   );
 }

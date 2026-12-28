@@ -1,9 +1,12 @@
 import { type Card, type CardAction, messageOf, sentence } from "@alita/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
+import { useState } from "react";
 import { View } from "react-native";
+import Animated from "react-native-reanimated";
 import { calls } from "@/lib/data";
-import { radius, useColors } from "@/lib/theme";
+import { dealt } from "@/lib/motion";
+import { radius, useColors, useDepth } from "@/lib/theme";
 import { useDialog } from "../dialogs/context";
 import { Lines } from "../lines";
 import { T } from "../text";
@@ -18,8 +21,19 @@ const STATE: Record<NonNullable<Card["state"]>, string> = {
 };
 
 /** One line of what, one line of detail, and a way back. It shows what code did, not what was said. */
-export function ResultCard({ card, said }: { card: Card; said?: string }) {
+export function ResultCard({
+  card,
+  said,
+  order,
+}: {
+  card: Card;
+  said?: string;
+  /** Its place in a hand that is being dealt. None means it was already on the table. */
+  order?: number;
+}) {
   const c = useColors();
+  const { plate } = useDepth();
+  const [dealing] = useState(() => (order === undefined ? undefined : dealt(order)));
   const client = useQueryClient();
   const toast = useToast();
   const act = useCardAction(said);
@@ -31,16 +45,13 @@ export function ResultCard({ card, said }: { card: Card; said?: string }) {
   const asks = card.actions.some((a) => a.kind === "review");
   const over = Boolean(card.state);
   return (
-    <View
-      style={{
-        borderWidth: 1,
-        borderRadius: radius.card,
-        borderColor: asks && !over ? c.accent : c.border,
-        backgroundColor: c.surface,
-        paddingHorizontal: 16,
-        paddingVertical: 12,
-        gap: 4,
-      }}
+    <Animated.View
+      entering={dealing}
+      style={[
+        plate,
+        { borderRadius: radius.card, paddingHorizontal: 16, paddingVertical: 12, gap: 4 },
+        asks && !over && { boxShadow: `inset 0 0 0 1.5px ${c.accent}, ${plate.boxShadow}` },
+      ]}
     >
       <T
         weight="500"
@@ -65,7 +76,7 @@ export function ResultCard({ card, said }: { card: Card; said?: string }) {
         </T>
       ) : (
         (card.actions.length > 0 || card.undo_activity_id) && (
-          <Wrap gap={4} style={{ marginLeft: -14, marginBottom: -6 }}>
+          <Wrap gap={4} style={{ marginLeft: asks ? 0 : -14, marginTop: 4 }}>
             {card.actions.slice(0, 2).map((a) => (
               <Button
                 key={a.kind}
@@ -73,7 +84,6 @@ export function ResultCard({ card, said }: { card: Card; said?: string }) {
                 look={a.kind === "review" ? "review" : "bare"}
                 busy={act.isPending && act.variables?.kind === a.kind}
                 onPress={() => act.mutate(a)}
-                style={{ borderWidth: 0 }}
               >
                 {a.label}
               </Button>
@@ -86,7 +96,7 @@ export function ResultCard({ card, said }: { card: Card; said?: string }) {
           </Wrap>
         )
       )}
-    </View>
+    </Animated.View>
   );
 }
 

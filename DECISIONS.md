@@ -65,3 +65,12 @@ Append-only. Newest last. Format: `D-nn | date | decision | why`.
 - D-62 | 2026-12-28 | Accepted `pnpm audit` findings in `css-what`, `domutils`, `glob` and `minimatch` | They come with react-native-svg and test tools, need hostile CSS selectors or patterns, and get none here. `pip-audit` is clean.
 - D-63 | 2026-12-28 | When everything in a message was already there, the reply says nothing changed | Non-negotiable 6: the model had said "I'll fit them in".
 - D-64 | 2026-12-28 | The phone restarts a speech recogniser that sends no loudness for 2 seconds | Google's recogniser can stop after a silence without telling the app (seen on the emulator), and ALITA would look like she is listening.
+- D-65 | 2026-12-28 | New look at the owner's request: four heights, brushed metal, a 3D Orbit, a move of its own for every change. `docs/07-DESIGN.md` is rewritten to match | One physical idea keeps many effects from fighting each other, and readability comes first.
+- D-66 | 2026-12-28 | The Orbit is one shader for both clients: WebGL on web, `@shopify/react-native-skia` (MIT, free) on the phone | One drawing can't drift apart. Skia adds a few MB to the app and also makes the growing circle of the theme change possible.
+- D-67 | 2026-12-28 | Devices that draw in software or too slowly get a flat Orbit | Smoothness matters more than the effect.
+- D-68 | 2026-12-28 | On web, leaving pages and dialogs are animated copies ("ghosts") instead of React's view transitions | Those skip the animation on the browser's Back button, and Back should move too.
+- D-69 | 2026-12-28 | The phone's dock is Today, Planner, Orbit, Life, More; Agents moved into More | You use Life daily and agents rarely. Five places are the most a thumb can tell apart.
+- D-70 | 2026-12-28 | Settings are a list of subjects that open one at a time; Today shows two needs and five next items; the web's chat panel starts closed | Everything is still there, just not all at once. Nothing is more than two presses away.
+- D-71 | 2026-12-28 | On web, sub-tabs are in the address (`?tab=`) | Links, reloads and the Back button land where you were.
+- D-72 | 2026-12-28 | The phone's sheets are drawn by one host at the root instead of `Modal` | A `Modal` vanishes when it closes; this way it can leave, be dragged down, and the app behind can move.
+- D-73 | 2026-12-28 | Dialogs read their record as `event && ...`, never `event!` inside a closure | React Compiler evaluated `event!.id` while rendering and "New event" crashed. A test now opens every form.
