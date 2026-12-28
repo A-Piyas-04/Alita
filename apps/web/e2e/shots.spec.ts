@@ -59,6 +59,14 @@ test("pictures", async ({ browser }) => {
     page.getByRole("button", { name }).first().click();
   const MORE: [string, string, ((page: Page) => Promise<unknown>)?][] = [
     ["d-task", `/planner?task=${feature.id}`],
+    [
+      "d-task-more",
+      `/planner?task=${feature.id}`,
+      async (page) => {
+        await page.getByRole("dialog").locator("summary").click();
+        await page.getByLabel("How much of it a day?").scrollIntoViewIfNeeded();
+      },
+    ],
     ["d-event", `/planner?event=${event.id}`],
     ["d-promise", `/planner?promise=${promise.id}`],
     ["d-approval", `/activity?approval=${approval}`],
