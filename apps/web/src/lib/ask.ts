@@ -10,7 +10,7 @@ import { PLAN, TRUST, calls, useAction } from "./data";
 
 /** Half-written messages, per thread. They survive a reload. */
 export const composer = createStored<Record<string, string>>("alita-composer", {});
-export const panel = createStored("alita-panel", true);
+export const panel = createStored("alita-panel", false);
 export const threadOf = (agent: AgentSlug | null) => agent ?? "main";
 
 const FOCUS = "alita:focus";

@@ -2,6 +2,7 @@
 
 import { ApiError, messageOf, offlineError } from "@alita/api-client";
 import type { UseQueryResult } from "@tanstack/react-query";
+import { useState } from "react";
 import { Button, Loading } from "./ui";
 
 /** Loading, trouble or the data. Old data beats an error: the banner already says we're offline. */
@@ -16,7 +17,10 @@ export function Show<T>({
   label?: string;
   children: (data: T) => React.ReactNode;
 }) {
-  if (query.data !== undefined) return children(query.data);
+  // Only what was waited for arrives. What was already here is simply here.
+  const [waited] = useState(query.data === undefined);
+  if (query.data !== undefined)
+    return waited ? <div className="arrive">{children(query.data)}</div> : children(query.data);
   if (query.isError) return <Trouble error={query.error} retry={() => void query.refetch()} />;
   if (query.fetchStatus === "paused")
     return <Trouble error={offlineError()} retry={() => void query.refetch()} />;

@@ -7,7 +7,7 @@ export default function NotFound() {
       <p className="mt-2 text-muted">The link may be old, or the page has moved.</p>
       <Link
         href="/today"
-        className="mt-5 inline-flex min-h-12 w-fit items-center rounded-control border border-line px-5 text-label font-medium hover:bg-raised"
+        className="mt-5 inline-flex min-h-12 w-fit items-center key rounded-control px-5 text-label font-medium"
       >
         Go to Today
       </Link>

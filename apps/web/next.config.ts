@@ -16,6 +16,8 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   reactCompiler: true,
   poweredByHeader: false,
+  // Its button would sit on top of our own navigation. Errors still show.
+  devIndicators: false,
   transpilePackages: ["@alita/api-client", "@alita/tokens"],
   turbopack: {
     rules: { "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" } },

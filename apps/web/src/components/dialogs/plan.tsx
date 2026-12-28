@@ -50,7 +50,7 @@ export function PlanDialog({
         {proposal.unplaced.length > 0 && (
           <section>
             <h3 className="mb-2 text-label font-semibold">Doesn&apos;t fit</h3>
-            <ul className="divide-y divide-line">
+            <ul className="grooves">
               {proposal.unplaced.map((u) => (
                 <NoRoom key={u.task_id} item={u} />
               ))}
@@ -84,7 +84,7 @@ function Group({ title, items, off }: { title: string; items: PlanChange[]; off?
   return (
     <section>
       <h3 className="mb-2 text-label font-semibold">{title}</h3>
-      <ul className="divide-y divide-line">
+      <ul className="grooves">
         {items.map((c, i) => (
           <li
             key={`${c.task_id}-${i}`}

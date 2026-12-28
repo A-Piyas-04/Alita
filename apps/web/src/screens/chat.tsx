@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { ChatTools } from "@/components/chat/panel";
 import { ChatView } from "@/components/chat/view";
+import { Room } from "@/components/shell";
 import { calls } from "@/lib/data";
 
 export function ChatScreen() {
@@ -14,7 +15,7 @@ export function ChatScreen() {
   const agents = useQuery({ queryKey: keys.agents, queryFn: calls.agents, enabled: Boolean(slug) });
   const agent = agents.data?.find((a) => a.slug === slug);
   return (
-    <div className="mx-auto min-h-0 w-full max-w-3xl flex-1">
+    <Room className="mx-auto min-h-0 w-full max-w-3xl flex-1">
       <ChatView
         key={slug ?? "main"}
         agent={(slug as AgentSlug | null) ?? null}
@@ -37,6 +38,6 @@ export function ChatScreen() {
           </div>
         )}
       />
-    </div>
+    </Room>
   );
 }

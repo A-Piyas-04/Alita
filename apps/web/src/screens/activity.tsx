@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import {
   type Activity,
   type Approval,
@@ -16,43 +17,45 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { useDialog } from "@/components/dialogs/context";
 import { Lines } from "@/components/lines";
-import { Page } from "@/components/shell";
+import { Back, Page } from "@/components/shell";
 import { Show } from "@/components/show";
 import { useToast } from "@/components/toast";
-import { Button, Empty, PageTitle, Section, Tabs } from "@/components/ui";
+import { Button, Empty, PageTitle, Section, Rows, Swap, Tabs } from "@/components/ui";
 import { calls, useApprovals, useDrafts, useRefresh } from "@/lib/data";
-import { useOpenFromLink } from "@/lib/link";
+import { useOpenFromLink, useTab } from "@/lib/link";
 
-type Tab = "approvals" | "everything" | "notifications";
+const TABS = [
+  { value: "approvals", label: "Needs you" },
+  { value: "everything", label: "Everything" },
+  { value: "notifications", label: "Notifications" },
+] as const;
 
 export function ActivityScreen() {
   useOpenFromLink();
-  const router = useRouter();
-  const asked = useSearchParams().get("tab");
-  const tab: Tab = asked === "everything" || asked === "notifications" ? asked : "approvals";
+  const [tab, setTab] = useTab(TABS);
   const waiting = useApprovals().data?.items.length;
   return (
     <Page>
+      <Back href="/profile" small>
+        More
+      </Back>
       <PageTitle>Activity</PageTitle>
       <div className="mb-6">
-        <Tabs<Tab>
+        <Tabs
           label="Show"
           value={tab}
-          onChange={(t) => router.replace(`/activity?tab=${t}`)}
-          options={[
-            { value: "approvals", label: "Needs you", count: waiting },
-            { value: "everything", label: "Everything" },
-            { value: "notifications", label: "Notifications" },
-          ]}
+          onChange={setTab}
+          options={TABS.map((t) => (t.value === "approvals" ? { ...t, count: waiting } : t))}
         />
       </div>
-      {tab === "approvals" && <NeedsYou />}
-      {tab === "everything" && <Everything />}
-      {tab === "notifications" && <Notifications />}
+      <Swap id={tab} order={TABS.findIndex((t) => t.value === tab)}>
+        {tab === "approvals" && <NeedsYou />}
+        {tab === "everything" && <Everything />}
+        {tab === "notifications" && <Notifications />}
+      </Swap>
     </Page>
   );
 }
@@ -73,7 +76,7 @@ function NeedsYou() {
           <div className="space-y-8">
             {items.length > 0 && (
               <Section title="Your call">
-                <ul className="divide-y divide-line border-y border-line">
+                <Rows>
                   {items.map((a) => (
                     <Ask
                       key={a.id}
@@ -81,16 +84,16 @@ function NeedsYou() {
                       onOpen={() => open({ kind: "approval", id: a.id })}
                     />
                   ))}
-                </ul>
+                </Rows>
               </Section>
             )}
             {ready.length > 0 && (
               <Section title="Ready for you to send">
-                <ul className="divide-y divide-line border-y border-line">
+                <Rows>
                   {ready.map((d) => (
                     <Ready key={d.id} draft={d} onOpen={() => open({ kind: "send", draft: d })} />
                   ))}
-                </ul>
+                </Rows>
               </Section>
             )}
           </div>
@@ -171,11 +174,11 @@ function Everything() {
           );
         return (
           <>
-            <ul className="divide-y divide-line border-y border-line">
+            <Rows>
               {all.map((a) => (
                 <Entry key={a.id} entry={a} />
               ))}
-            </ul>
+            </Rows>
             <Earlier query={list} />
           </>
         );
@@ -262,11 +265,11 @@ function Notifications() {
           return <Empty>No notifications yet. I only speak up when it matters.</Empty>;
         return (
           <>
-            <ul className="divide-y divide-line border-y border-line">
+            <Rows>
               {all.map((n) => (
                 <Note key={n.id} note={n} />
               ))}
-            </ul>
+            </Rows>
             <Earlier query={list} />
           </>
         );

@@ -4,6 +4,7 @@ export * from "./client";
 export * from "./keys";
 export * from "./life";
 export * from "./open";
+export * from "./settings";
 export * from "./outbox";
 export * from "./links";
 export * from "./time";

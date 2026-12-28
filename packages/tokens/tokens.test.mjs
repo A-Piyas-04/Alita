@@ -20,9 +20,16 @@ test("both themes define the same colours", () => {
 for (const mode of ["dark", "light"]) {
   test(`${mode}: text is readable on every surface`, () => {
     const c = tokens.color[mode];
-    for (const bg of [c.bg, c.surface, c.surfaceRaised])
+    for (const bg of [c.bg, c.surface, c.surfaceRaised, c.well])
       for (const fg of [c.text, c.textMuted, c.textFaint, c.accent, c.danger, c.warning, c.success])
         assert.ok(contrast(fg, bg) >= 4.5, `${fg} on ${bg}: ${contrast(fg, bg).toFixed(2)}`);
     assert.ok(contrast(c.onAccent, c.accent) >= 4.5);
+    for (const [fg, bg] of [
+      [c.accent, c.accentSoft],
+      [c.danger, c.dangerSoft],
+      [c.warning, c.warningSoft],
+      [c.success, c.successSoft],
+    ])
+      assert.ok(contrast(fg, bg) >= 4.5, `${fg} on ${bg}: ${contrast(fg, bg).toFixed(2)}`);
   });
 }

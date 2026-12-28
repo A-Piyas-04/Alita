@@ -290,3 +290,42 @@ export const lifeStart = (type: Exclude<LifeForm, "decisions">, row?: LifeValues
   const keys = [kind.name, ...new Set(kind.fields.map((f) => f.key.split(".")[0]!))];
   return Object.fromEntries(keys.map((k) => [k, row?.[k] ?? kind.start[k] ?? null]));
 };
+
+const ONE: Record<LifeForm, string> = {
+  areas: "area",
+  responsibilities: "role",
+  goals: "goal",
+  projects: "project",
+  people: "person",
+  habits: "habit",
+  decisions: "decision",
+};
+/** "2 projects, 1 goal": enough to know whether to open it. */
+export const insideOf = (groups: readonly LifeGroup[]) =>
+  groups
+    .map((g) => `${g.rows.length} ${g.rows.length === 1 ? ONE[g.type] : g.label.toLowerCase()}`)
+    .join(", ");
+
+/** The Life Hub in the order it's used: what is for every day, what has something in it, the rest. */
+export function lifeNow(life: Life) {
+  const areas = life.areas.filter((a) => !a.archived_at);
+  const known = new Set(areas.map((a) => a.id));
+  const all = [
+    ...areas.map((area) => ({
+      area: area as Life["areas"][number] | null,
+      all: inArea(life, area.id),
+    })),
+    { area: null, all: inArea(life, null, known) },
+  ];
+  const parts = all.map(({ area, all: groups }) => ({
+    id: area?.id ?? "rest",
+    area,
+    name: area?.name ?? "Not in an area yet",
+    groups: groups.filter((g) => g.type !== "habits" && g.rows.length > 0),
+  }));
+  return {
+    habits: all.flatMap((p) => p.all.filter((g) => g.type === "habits").flatMap((g) => g.rows)),
+    full: parts.filter((p) => p.groups.length > 0),
+    empty: areas.filter((a) => !parts.find((p) => p.id === a.id)?.groups.length),
+  };
+}

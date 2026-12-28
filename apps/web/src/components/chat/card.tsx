@@ -17,7 +17,16 @@ const STATE: Record<NonNullable<Card["state"]>, string> = {
 };
 
 /** One line of what, one line of detail, and a way back. It shows what code did, not what was said. */
-export function ResultCard({ card, said }: { card: Card; said?: string }) {
+export function ResultCard({
+  card,
+  said,
+  order,
+}: {
+  card: Card;
+  said?: string;
+  /** Its place in a hand that is being dealt. None means it was already on the table. */
+  order?: number;
+}) {
   const client = useQueryClient();
   const toast = useToast();
   const act = useCardAction(said);
@@ -31,9 +40,11 @@ export function ResultCard({ card, said }: { card: Card; said?: string }) {
   return (
     <li
       className={cx(
-        "rounded-card border bg-surface px-4 py-3",
-        asks && !over ? "border-accent" : "border-line",
+        "plate rounded-card px-4 py-3",
+        asks && !over && "outline-2 outline-accent",
+        order !== undefined && "dealt",
       )}
+      style={{ "--i": order } as React.CSSProperties}
     >
       <p className={cx("font-medium", card.state === "undone" && "text-faint line-through")}>
         {card.title}

@@ -65,7 +65,7 @@ function MemoryForm({
         : calls.createMemory(form),
     { refresh: ["memories"], say: memory ? "Corrected." : "I'll remember that.", onDone: onClose },
   );
-  const remove = useAction(() => calls.deleteMemory(memory!.id), {
+  const remove = useAction(async () => memory && calls.deleteMemory(memory.id), {
     refresh: ["memories"],
     say: "Forgotten for good.",
     onDone: onClose,

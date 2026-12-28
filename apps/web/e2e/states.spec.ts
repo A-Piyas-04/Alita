@@ -186,7 +186,7 @@ test("signing up, signing out and signing in", async ({ page }) => {
 test("your data is yours: a copy to keep, and a way out", async ({ page, user }) => {
   await fill(user);
   await runJobs(user, "memory.embed");
-  await page.goto("/settings");
+  await page.goto("/settings?tab=privacy");
   const file = page.waitForEvent("download");
   await page.getByRole("button", { name: /Download|Export/ }).click();
   expect((await file).suggestedFilename()).toMatch(/alita.*\.json/);

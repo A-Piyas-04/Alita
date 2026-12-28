@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { calls, useAction } from "@/lib/data";
 import { Show } from "./show";
-import { Button, Empty, Field, Input, Section } from "./ui";
+import { Button, Empty, Field, Input, Section, Rows } from "./ui";
 
 export function Research({ enabled }: { enabled: boolean }) {
   const [question, setQuestion] = useState("");
@@ -46,11 +46,11 @@ export function Research({ enabled }: { enabled: boolean }) {
       <Show query={list}>
         {(items) =>
           items.length ? (
-            <ul className="divide-y divide-line border-y border-line">
+            <Rows>
               {items.map((r) => (
                 <Answer key={r.id} item={r} />
               ))}
-            </ul>
+            </Rows>
           ) : (
             <Empty>
               Nothing looked up yet. I work on it in the background and cite what I read.

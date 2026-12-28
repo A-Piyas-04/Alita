@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Chips } from "@/components/form";
-import { Mark } from "@/components/logo";
+import { Orbit } from "@/components/orbit";
 import { Show } from "@/components/show";
 import { Button, Field, Input, Select } from "@/components/ui";
 import { focusComposer } from "@/lib/ask";
@@ -24,8 +24,8 @@ export function WelcomeScreen() {
     if (done) router.replace(finishing ? "/chat" : "/today");
   }, [status, done, finishing, router]);
   return (
-    <main className="mx-auto min-h-dvh w-full max-w-lg px-6 py-10">
-      <Mark size={48} />
+    <main className="mx-auto min-h-dvh w-full max-w-lg px-5 py-10">
+      <Orbit state="idle" size={88} follow />
       {status === "in" && !done && (
         <Show query={me} lines={5} label="Getting ready">
           {(profile) => <Start me={profile} onStart={() => setFinishing(true)} />}
@@ -57,7 +57,7 @@ function Start({ me, onStart }: { me: Profile; onStart: () => void }) {
   });
   return (
     <form
-      className="mt-8 space-y-6"
+      className="page plate mt-6 space-y-6 rounded-sheet p-6"
       onSubmit={(e) => {
         e.preventDefault();
         go.mutate();

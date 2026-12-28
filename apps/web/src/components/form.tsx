@@ -1,6 +1,7 @@
 "use client";
 
 import { DURATIONS, clock24, dayKey, duration, fromLocal } from "@alita/api-client";
+import { ChevronRight } from "lucide-react";
 import { useId } from "react";
 import { useLife } from "@/lib/data";
 import { Field, Input, Select, cx } from "./ui";
@@ -159,8 +160,8 @@ export function Chips<T extends string | number>({
                 onChange(on ? value.filter((v) => v !== o.value) : [...value, o.value])
               }
               className={cx(
-                "min-h-10 rounded-control border px-3 text-label transition-colors duration-(--motion-fast) pointer-coarse:min-h-12",
-                on ? "border-ink bg-ink text-bg" : "border-line text-muted hover:text-ink",
+                "key min-h-10 rounded-control px-3.5 text-label font-medium [--deep:2px] pointer-coarse:min-h-12",
+                on ? "key-ink text-bg" : "text-muted",
               )}
             >
               {o.label}
@@ -187,7 +188,12 @@ export const More = ({
   children: React.ReactNode;
 }) => (
   <details open={open} className="group">
-    <summary className="flex min-h-12 items-center text-label font-medium text-muted hover:text-ink">
+    <summary className="flex min-h-12 list-none items-center gap-1.5 text-label font-medium text-muted hover:text-ink [&::-webkit-details-marker]:hidden">
+      <ChevronRight
+        size={16}
+        aria-hidden
+        className="transition-transform duration-(--motion-base) group-open:rotate-90"
+      />
       {label}
     </summary>
     <div className="space-y-4 pt-2 pb-1">{children}</div>

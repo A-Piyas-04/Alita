@@ -147,7 +147,7 @@ function TaskForm({ start, task, onClose }: { start: Form; task?: Task; onClose:
     },
     { refresh: PLAN, say: task ? "Saved." : "Added. I'll find it a place.", onDone: onClose },
   );
-  const remove = useAction(() => calls.deleteTask(task!.id), {
+  const remove = useAction(async () => task && calls.deleteTask(task.id), {
     refresh: PLAN,
     say: "Deleted.",
     onDone: onClose,

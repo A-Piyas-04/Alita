@@ -7,6 +7,9 @@ import {
   type Profile,
   type ProfilePatch,
   REPEAT_DAYS,
+  SETTINGS_PARTS,
+  type SettingsPart,
+  isSettingsPart,
   VOICE_PRIVACY,
   WEEKDAYS,
   ago,
@@ -17,85 +20,117 @@ import {
   relativeDay,
   midSentence,
 } from "@alita/api-client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { ChevronRight } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Chips } from "@/components/form";
-import { Page } from "@/components/shell";
+import { LookPicker } from "@/components/look";
+import { Back, Page } from "@/components/shell";
 import { Show } from "@/components/show";
 import { useUsage } from "@/components/status";
 import { useToast } from "@/components/toast";
-import { Button, Field, Input, PageTitle, Section, Select, Switch } from "@/components/ui";
+import { Button, Field, Input, PageTitle, Select, Swap, Switch, useThumb } from "@/components/ui";
 import { calls, useAction, useMe } from "@/lib/data";
+import { useWide } from "@/lib/browser";
+import { useSave } from "@/lib/save";
 import { signOut } from "@/lib/session";
-import { type Theme, applyTheme } from "@/lib/theme";
 import { speaker, useVoices } from "@/lib/voice";
-
-/** Every control saves itself. The screen shows the new value at once and goes back if it fails. */
-export function useSave() {
-  const client = useQueryClient();
-  const toast = useToast();
-  return useMutation({
-    mutationFn: (patch: ProfilePatch) => calls.updateMe(patch),
-    onMutate: async (patch) => {
-      await client.cancelQueries({ queryKey: keys.me });
-      const before = client.getQueryData<Profile>(keys.me);
-      if (before) client.setQueryData(keys.me, { ...before, ...patch });
-      return { before };
-    },
-    onSuccess: (me) => {
-      client.setQueryData(keys.me, me);
-      void client.invalidateQueries({ queryKey: keys.today });
-      void client.invalidateQueries({ queryKey: keys.planner });
-    },
-    onError: (error, _patch, context) => {
-      if (context?.before) client.setQueryData(keys.me, context.before);
-      toast({ text: messageOf(error), bad: true });
-    },
-  });
-}
 
 interface Part {
   me: Profile;
   save: (patch: ProfilePatch) => void;
 }
 
-const SECTIONS = [
-  { id: "profile", label: "Profile and time", View: ProfileAndTime },
-  { id: "voice", label: "Voice", View: VoicePart },
-  { id: "notifications", label: "Notifications", View: NotificationsPart },
-  { id: "autonomy", label: "What I may do alone", View: AutonomyPart },
-  { id: "calendar", label: "Calendar", View: CalendarPart },
-  { id: "ai", label: "AI status", View: AiPart },
-  { id: "privacy", label: "Privacy and account", View: PrivacyPart },
-  { id: "theme", label: "Theme", View: ThemePart },
-] as const;
+const VIEWS: Record<SettingsPart, React.FC<Part>> = {
+  profile: ProfileAndTime,
+  voice: VoicePart,
+  notifications: NotificationsPart,
+  autonomy: AutonomyPart,
+  calendar: CalendarPart,
+  ai: AiPart,
+  privacy: PrivacyPart,
+};
+const at = (id: SettingsPart) => SETTINGS_PARTS.findIndex((p) => p.id === id);
 
+/** On a wide screen the subjects stay beside what they open. On a small one they take turns. */
 export function SettingsScreen() {
   const me = useMe();
   const save = useSave();
-  const wanted = useSearchParams().get("tab");
-  const ready = Boolean(me.data);
-  useEffect(() => {
-    if (ready && wanted) document.getElementById(wanted)?.scrollIntoView();
-  }, [ready, wanted]);
+  const wide = useWide();
+  const asked = useSearchParams().get("tab");
+  const part = isSettingsPart(asked) ? asked : null;
+  const shown = part ?? (wide ? "profile" : null);
+  const detail = (profile: Profile, id: SettingsPart) => {
+    const View = VIEWS[id];
+    return (
+      <div className="plate rounded-card p-5 sm:p-6">
+        <h2 className="mb-5 text-heading font-semibold">{SETTINGS_PARTS[at(id)]!.label}</h2>
+        <View me={profile} save={save.mutate} />
+      </div>
+    );
+  };
   return (
-    <Page>
-      <PageTitle>Settings</PageTitle>
+    <Page width="broad">
+      {part && !wide ? (
+        <Back href="/settings">All settings</Back>
+      ) : (
+        <Back href="/profile" small>
+          More
+        </Back>
+      )}
+      <PageTitle action={(wide || !shown) && <LookPicker />}>Settings</PageTitle>
       <Show query={me} lines={8} label="Loading your settings">
-        {(profile) => (
-          <div className="space-y-12">
-            {SECTIONS.map(({ id, label, View }) => (
-              <div key={id} id={id} className="scroll-mt-6">
-                <Section title={label}>
-                  <View me={profile} save={save.mutate} />
-                </Section>
-              </div>
-            ))}
-          </div>
-        )}
+        {(profile) =>
+          wide ? (
+            <div className="grid grid-cols-[17rem_minmax(0,1fr)] items-start gap-7">
+              <Subjects me={profile} shown={shown} />
+              <Swap id={shown!} order={at(shown!)}>
+                {detail(profile, shown!)}
+              </Swap>
+            </div>
+          ) : (
+            <Swap id={shown ?? "all"} level={shown ? 1 : 0}>
+              {shown ? detail(profile, shown) : <Subjects me={profile} shown={null} />}
+            </Swap>
+          )
+        }
       </Show>
     </Page>
+  );
+}
+
+function Subjects({ me, shown }: { me: Profile; shown: SettingsPart | null }) {
+  const [track, thumb] = useThumb(shown ?? "");
+  return (
+    <nav aria-label="Settings" className="plate rounded-card p-2">
+      <div ref={track} className="relative">
+        {thumb && (
+          <span
+            aria-hidden
+            style={thumb}
+            className="key pointer-events-none absolute top-0 left-0 rounded-[13px] !transition-transform !duration-(--motion-base)"
+          />
+        )}
+        {SETTINGS_PARTS.map((p) => (
+          <Link
+            key={p.id}
+            href={`/settings?tab=${p.id}`}
+            scroll={false}
+            aria-current={p.id === shown ? "true" : undefined}
+            data-on={p.id === shown || undefined}
+            className="relative flex min-h-16 items-center gap-3 rounded-[13px] px-3.5 py-2.5"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block font-medium">{p.label}</span>
+              <span className="num block text-label text-muted">{p.now(me)}</span>
+            </span>
+            <ChevronRight size={16} aria-hidden className="shrink-0 text-faint lg:hidden" />
+          </Link>
+        ))}
+      </div>
+    </nav>
   );
 }
 
@@ -108,7 +143,7 @@ const Row = ({
   hint?: string;
   children: React.ReactNode;
 }) => (
-  <div className="flex min-h-16 items-center justify-between gap-4 border-b border-line py-2">
+  <div className="flex min-h-16 items-center justify-between gap-4 py-2">
     <div className="min-w-0">
       <p>{label}</p>
       {hint && <p className="text-label text-muted">{hint}</p>}
@@ -267,7 +302,7 @@ function VoicePart({ me, save }: Part) {
       >
         Hear it
       </Button>
-      <div>
+      <div className="grooves">
         <Row label="Read my answers aloud" hint="Only what I say, never the cards.">
           <Switch
             label="Read answers aloud"
@@ -371,7 +406,7 @@ function NotificationsPart({ me, save }: Part) {
           )}
         </Field>
       </Grid>
-      <div>
+      <div className="grooves">
         {NUDGES.map((n) => (
           <Row key={n.label} label={n.label} hint={n.hint}>
             <Switch
@@ -409,33 +444,35 @@ function AutonomyPart({ me, save }: Part) {
     save({ autonomy: { ...me.autonomy, [key]: alone ? "auto" : "ask" } });
   return (
     <div>
-      <Row
-        label="Move flexible work when plans change"
-        hint="Off means I ask before moving anything that already has a place."
-      >
-        <Switch
-          label="Move flexible work without asking"
-          checked={me.autonomy.move_flexible_blocks === "auto"}
-          onChange={(on) => set("move_flexible_blocks", on)}
-        />
-      </Row>
-      <Row label="Remind you before events and pinned work">
-        <Switch
-          label="Send reminders"
-          checked={me.autonomy.send_reminders === "auto"}
-          onChange={(on) => set("send_reminders", on)}
-        />
-      </Row>
-      <Row
-        label="Add events to your Google Calendar"
-        hint="Off means I ask each time. Only matters once it's connected."
-      >
-        <Switch
-          label="Add events to Google Calendar without asking"
-          checked={me.autonomy.create_calendar_events === "auto"}
-          onChange={(on) => set("create_calendar_events", on)}
-        />
-      </Row>
+      <div className="grooves">
+        <Row
+          label="Move flexible work when plans change"
+          hint="Off means I ask before moving anything that already has a place."
+        >
+          <Switch
+            label="Move flexible work without asking"
+            checked={me.autonomy.move_flexible_blocks === "auto"}
+            onChange={(on) => set("move_flexible_blocks", on)}
+          />
+        </Row>
+        <Row label="Remind you before events and pinned work">
+          <Switch
+            label="Send reminders"
+            checked={me.autonomy.send_reminders === "auto"}
+            onChange={(on) => set("send_reminders", on)}
+          />
+        </Row>
+        <Row
+          label="Add events to your Google Calendar"
+          hint="Off means I ask each time. Only matters once it's connected."
+        >
+          <Switch
+            label="Add events to Google Calendar without asking"
+            checked={me.autonomy.create_calendar_events === "auto"}
+            onChange={(on) => set("create_calendar_events", on)}
+          />
+        </Row>
+      </div>
       <p className="mt-4 max-w-prose text-label text-muted">
         Some things always need your yes: messages, promises, cancelling with other people, and
         changes to who you are. I never send anything myself.
@@ -478,7 +515,7 @@ function CalendarPart({ me }: Part) {
             const isGoogle = i.provider === "google_calendar";
             const on = i.status === "connected" || i.status === "needs_reauth";
             return (
-              <div key={i.provider} className="border-b border-line pb-5">
+              <div key={i.provider} className="[&+&]:border-t [&+&]:border-line [&+&]:pt-5">
                 <p className="font-medium">
                   {isGoogle ? "Google Calendar" : "Private calendar link"}
                 </p>
@@ -567,12 +604,9 @@ function AiPart({ me }: Part) {
           <p className="mb-2">
             {u.status.state === "ready" ? "Everything works." : u.status.message}
           </p>
-          <dl>
+          <dl className="grooves">
             {u.models.map((m) => (
-              <div
-                key={m.role}
-                className="flex min-h-14 items-center justify-between gap-4 border-b border-line py-2"
-              >
+              <div key={m.role} className="flex min-h-14 items-center justify-between gap-4 py-2">
                 <dt>
                   {ROLE[m.role]}
                   <span className="block text-label text-faint">{m.model}</span>
@@ -676,30 +710,6 @@ function PrivacyPart({ me }: Part) {
           Delete my account
         </Button>
       )}
-    </div>
-  );
-}
-
-function ThemePart({ me, save }: Part) {
-  return (
-    <div className="sm:w-64">
-      <Field label="Look">
-        {(p) => (
-          <Select
-            {...p}
-            value={me.theme}
-            onChange={(e) => {
-              const theme = e.target.value as Theme;
-              applyTheme(theme);
-              save({ theme });
-            }}
-          >
-            <option value="dark">Dark</option>
-            <option value="light">Light</option>
-            <option value="system">Same as this device</option>
-          </Select>
-        )}
-      </Field>
     </div>
   );
 }

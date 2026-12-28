@@ -1,9 +1,10 @@
 "use client";
 
 import { type AgentSlug, offlineError, relativeDay } from "@alita/api-client";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useTz } from "@/lib/data";
 import { composer, focusComposer } from "@/lib/ask";
+import { calm } from "@/lib/motion";
 import { Trouble } from "../show";
 import { Button, Loading } from "../ui";
 import { Composer } from "./composer";
@@ -27,9 +28,15 @@ export function ChatView({
   const tz = useTz();
   const scroller = useRef<HTMLDivElement>(null);
   const last = waiting.at(-1)?.id ?? messages.at(-1)?.id;
+  const [opened] = useState(() => Date.now());
+  const settled = useRef<string | null>(null);
   useEffect(() => {
     const el = scroller.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (!el) return;
+    // Opening a conversation starts at its end. After that, new words are followed.
+    const follow = settled.current === thread.conversation && !calm();
+    settled.current = thread.conversation;
+    el.scrollTo({ top: el.scrollHeight, behavior: follow ? "smooth" : "instant" });
   }, [last, thread.conversation]);
 
   const start = (text: string) => {
@@ -38,7 +45,7 @@ export function ChatView({
   };
   const empty = !thread.loading && !thread.trouble && !messages.length && !waiting.length;
   return (
-    <div className="flex h-full min-h-0 flex-col">
+    <div className="engraved relative flex h-full min-h-0 flex-col">
       {header(thread)}
       <div
         ref={scroller}
@@ -56,7 +63,7 @@ export function ChatView({
           />
         )}
         {empty && (
-          <div className="flex h-full flex-col justify-center py-8">
+          <div className="arrive flex h-full flex-col justify-center py-8">
             <p className="font-display text-title font-semibold">
               Tell me what&apos;s on your plate.
             </p>
@@ -97,6 +104,7 @@ export function ChatView({
                   message={m}
                   said={messages.find((x) => x.id === m.reply_to)?.content}
                   again={thread.again}
+                  fresh={Date.parse(m.created_at) > opened}
                 />
               </Fragment>
             );

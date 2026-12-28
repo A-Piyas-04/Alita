@@ -27,7 +27,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
     (value: string) => composer.write({ ...composer.read(), [thread.thread]: value }),
     [thread.thread],
   );
-  useEffect(() => onFocusAsked(() => box.current?.focus()), []);
+  useEffect(() => onFocusAsked(() => box.current?.focus({ preventScroll: true })), []);
   // Grows with the words, up to a point.
   useEffect(() => {
     const el = box.current;
@@ -84,7 +84,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
         </p>
       )}
       <form
-        className="flex items-end gap-1 rounded-sheet border border-line bg-surface p-1.5 focus-within:border-faint"
+        className="well field flex items-end gap-1 rounded-sheet p-1.5"
         onSubmit={(e) => {
           e.preventDefault();
           submit(text, spoken);
@@ -94,9 +94,9 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
           label={state === "off" ? "Talk to ALITA. She'll answer later" : "Talk to ALITA"}
           state={state}
           level={listening.level}
-          size={big ? 48 : 40}
+          size={big ? 50 : 46}
           onClick={listening.start}
-          className="size-12"
+          className="float size-12"
         />
         <label htmlFor={`say-${thread.thread}`} className="sr-only">
           Message to ALITA
@@ -123,7 +123,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
             aria-pressed={harder}
             onClick={() => setHarder(!harder)}
             size="size-12"
-            className={cx(harder && "bg-raised text-ink")}
+            className={cx("rounded-full", harder && "bg-raised text-ink")}
           >
             <Sparkles size={18} aria-hidden />
           </IconButton>
@@ -133,7 +133,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
           type="submit"
           disabled={!text.trim()}
           size="size-12"
-          className={text.trim() ? "bg-ink !text-bg hover:bg-ink hover:opacity-90" : ""}
+          className={cx("rounded-full", text.trim() && "key key-ink !text-bg [--deep:2px]")}
         >
           <ArrowUp size={20} aria-hidden />
         </IconButton>
@@ -167,7 +167,7 @@ function ListeningSheet({
       <p
         aria-live="polite"
         lang={lang}
-        className="min-h-40 text-[1.5rem] leading-9 whitespace-pre-wrap"
+        className="min-h-28 text-[1.5rem] leading-9 whitespace-pre-wrap"
       >
         {l.text || (
           <span className="text-faint">{l.blind ? "" : "Say whatever's on your mind."}</span>
@@ -178,9 +178,10 @@ function ListeningSheet({
           label="Done"
           state={l.busy ? "thinking" : "listening"}
           level={l.level}
-          size={96}
+          size={168}
           disabled={l.busy}
           onClick={() => l.stop(true)}
+          className="dial m-1.5 size-52"
         />
         <p className="text-center text-label text-muted">{hint}</p>
         <div className="flex gap-2">

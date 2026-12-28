@@ -269,11 +269,14 @@ function DecisionForm({ decision, onClose }: { decision?: Decision; onClose: () 
       onDone: onClose,
     },
   );
-  const drop = useAction(() => calls.updateLife("decisions", decision!.id, { status: "dropped" }), {
-    refresh: ["life"],
-    say: "Dropped.",
-    onDone: onClose,
-  });
+  const drop = useAction(
+    async () => decision && calls.updateLife("decisions", decision.id, { status: "dropped" }),
+    {
+      refresh: ["life"],
+      say: "Dropped.",
+      onDone: onClose,
+    },
+  );
   return (
     <form
       className="space-y-5"
@@ -294,7 +297,7 @@ function DecisionForm({ decision, onClose }: { decision?: Decision; onClose: () 
         )}
       </Field>
       {options.length > 0 && (
-        <ul className="divide-y divide-line">
+        <ul className="grooves">
           {options.map((o) => (
             <li key={o.name} className="py-3">
               <p className="font-medium">{o.name}</p>

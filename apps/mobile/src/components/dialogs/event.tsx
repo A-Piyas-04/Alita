@@ -94,7 +94,7 @@ function EventForm({ event, draft, onClose }: Props) {
       event ? calls.updateEvent(event.id, changed<EventIn>(start, form)) : calls.createEvent(form),
     { refresh: PLAN, say: event ? "Saved." : "It's in your calendar.", onDone: onClose },
   );
-  const remove = useAction(() => calls.deleteEvent(event!.id), {
+  const remove = useAction(async () => event && calls.deleteEvent(event.id), {
     refresh: PLAN,
     say: "Deleted.",
     onDone: onClose,

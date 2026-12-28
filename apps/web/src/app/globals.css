@@ -44,23 +44,45 @@
   --text-caption: 0.8125rem;
   --text-caption--line-height: 1.125rem;
 
-  --radius-control: 10px;
-  --radius-card: 16px;
-  --radius-sheet: 24px;
+  --radius-control: 12px;
+  --radius-card: 20px;
+  --radius-sheet: 28px;
+  --color-well: var(--well);
 }
 
 @layer base {
+  /* The registered colours blend, so a theme that changes by itself doesn't blink. */
+  :root {
+    transition-property:
+      --bg, --surface, --surface-raised, --border, --text, --text-muted, --text-faint, --accent,
+      --on-accent, --accent-soft, --well, --edge, --side, --shadow, --sheen;
+    transition-duration: 420ms;
+  }
+  :root[data-spreading] {
+    transition: none;
+  }
   html {
     background: var(--bg);
     scrollbar-color: var(--border) transparent;
+    scrollbar-gutter: stable;
   }
   body {
-    background: var(--bg);
     color: var(--text);
     font-family: var(--font-sans);
     font-size: 1rem;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+  }
+  /* The table everything lies on: brushed metal under one soft lamp, upper left. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(90rem 46rem at 18% -14rem, var(--sheen), transparent 70%),
+      radial-gradient(60rem 40rem at 110% 115%, var(--shadow), transparent 75%),
+      url("/brand/brushed.webp"), var(--bg);
   }
   time,
   .num {
@@ -84,13 +106,416 @@
   }
 }
 
+/* ---------------------------------------------------------------- depth
+   Four heights and no others. A well is cut into the table, a plate lies on it,
+   a key can be pressed, and what floats is on its way. The light is always upper left. */
+@layer components {
+  .well {
+    background: var(--well);
+    box-shadow:
+      inset 0 2px 5px var(--shadow),
+      inset 0 0 0 1px color-mix(in srgb, var(--border) 55%, transparent),
+      0 1px 0 var(--edge);
+  }
+  .plate {
+    background: linear-gradient(
+      168deg,
+      color-mix(in srgb, var(--surface-raised) 55%, var(--surface)),
+      var(--surface) 42%
+    );
+    box-shadow:
+      inset 0 1px 0 var(--edge),
+      inset 0 0 0 1px color-mix(in srgb, var(--border) 60%, transparent),
+      0 1px 2px var(--shadow),
+      0 14px 30px -18px var(--shadow);
+  }
+  .float {
+    background: linear-gradient(168deg, var(--surface-raised), var(--surface) 55%);
+    box-shadow:
+      inset 0 1px 0 var(--edge),
+      inset 0 0 0 1px var(--border),
+      0 4px 10px -2px var(--shadow),
+      0 34px 70px -22px var(--shadow);
+  }
+  /* A key has a side you can see. Pressing it takes the side away. */
+  .key {
+    --deep: 3px;
+    --face: var(--surface-raised);
+    --under: var(--side);
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--face) 90%, white),
+      var(--face) 65%
+    );
+    box-shadow:
+      inset 0 1px 0 var(--edge),
+      inset 0 0 0 1px color-mix(in srgb, var(--border) 75%, transparent),
+      0 var(--deep) 0 var(--under),
+      0 calc(var(--deep) + 2px) 7px var(--shadow);
+    transform: translateY(0);
+    transition:
+      transform 110ms var(--motion-easing),
+      box-shadow 110ms var(--motion-easing),
+      filter 140ms;
+  }
+  .key:hover:not(:disabled) {
+    filter: brightness(1.07);
+  }
+  .key:active:not(:disabled),
+  .key[aria-pressed="true"] {
+    transform: translateY(calc(var(--deep) - 1px));
+    box-shadow:
+      inset 0 1px 3px var(--shadow),
+      inset 0 0 0 1px color-mix(in srgb, var(--border) 75%, transparent),
+      0 1px 0 var(--under);
+  }
+  .key-ink {
+    --face: var(--text);
+    --under: color-mix(in srgb, var(--text) 45%, var(--bg));
+    background: linear-gradient(
+      180deg,
+      var(--face),
+      color-mix(in srgb, var(--face) 88%, var(--bg))
+    );
+  }
+  .key-accent {
+    --face: var(--accent);
+    --under: color-mix(in srgb, var(--accent) 45%, black);
+    background: linear-gradient(180deg, var(--face), color-mix(in srgb, var(--face) 86%, black));
+  }
+  /* On the calendar: what is fixed is a solid piece, planned work an open frame. */
+  .block-event {
+    background: linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--steel-mid) 38%, var(--surface-raised)),
+      color-mix(in srgb, var(--steel-mid) 28%, var(--surface-raised))
+    );
+    box-shadow:
+      inset 0 1px 0 var(--edge),
+      0 2px 0 var(--side),
+      0 4px 8px var(--shadow);
+  }
+  .block-work {
+    background: var(--surface);
+    box-shadow:
+      inset 0 0 0 1.5px var(--steel-mid),
+      0 2px 5px var(--shadow);
+  }
+  /* A field lights its rim while you are in it. */
+  .field {
+    transition: box-shadow 160ms;
+  }
+  .field:focus-within,
+  .field:focus {
+    box-shadow:
+      inset 0 2px 5px var(--shadow),
+      inset 0 0 0 1.5px var(--text-faint),
+      0 1px 0 var(--edge);
+  }
+  /* A groove between two rows: dark line, light line. */
+  .grooves > * + * {
+    border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--edge) 45%, transparent);
+  }
+  /* Turned metal, the way a lathe leaves it. The Orbit rests in the middle. */
+  .dial {
+    background:
+      radial-gradient(circle, transparent 42%, var(--shadow) 71%),
+      repeating-radial-gradient(
+        circle,
+        transparent 0 2px,
+        var(--edge) 2px 2.5px,
+        transparent 2.5px 4px
+      ),
+      conic-gradient(
+        from 20deg,
+        var(--surface),
+        var(--border) 9%,
+        var(--surface) 21%,
+        var(--surface-raised) 34%,
+        var(--surface) 47%,
+        var(--border) 59%,
+        var(--surface) 71%,
+        var(--surface-raised) 84%,
+        var(--surface)
+      );
+    box-shadow:
+      inset 0 3px 9px var(--shadow),
+      0 0 0 5px var(--surface),
+      0 0 0 6px var(--border),
+      0 1px 0 6px var(--edge);
+  }
+}
+
+/* ---------------------------------------------------------------- motion */
+.ghost {
+  position: fixed;
+  overflow: visible;
+  pointer-events: none;
+}
+.ghost > * {
+  animation: none !important;
+}
+.page,
+.swap {
+  transform-origin: 50% 40vh;
+}
+@keyframes come {
+  from {
+    opacity: 0;
+    transform: var(--from);
+  }
+}
+@keyframes go {
+  to {
+    opacity: 0;
+    transform: var(--to);
+  }
+}
+.page {
+  --from: perspective(1400px) translateZ(-60px);
+  animation: come 420ms var(--motion-easing) backwards;
+}
+/* Neighbours stand side by side, like faces of one block that turns. */
+[data-way="next"] .page {
+  --from: perspective(1400px) translateX(72px) rotateY(9deg) translateZ(-50px);
+}
+[data-way="back"] .page {
+  --from: perspective(1400px) translateX(-72px) rotateY(-9deg) translateZ(-50px);
+}
+/* Deeper comes up from below the surface, back out sinks into it again. */
+[data-way="in"] .page {
+  --from: perspective(1400px) translateY(46px) translateZ(140px) rotateX(-7deg);
+}
+[data-way="out"] .page {
+  --from: perspective(1400px) translateZ(-170px) rotateX(3deg);
+}
+.page-out {
+  --to: perspective(1400px) translateZ(-90px);
+  transform-origin: 50% 40vh;
+  animation: go 240ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+[data-way="next"] .page-out {
+  --to: perspective(1400px) translateX(-72px) rotateY(-9deg) translateZ(-50px);
+}
+[data-way="back"] .page-out {
+  --to: perspective(1400px) translateX(72px) rotateY(9deg) translateZ(-50px);
+}
+[data-way="in"] .page-out {
+  --to: perspective(1400px) translateZ(-170px);
+}
+[data-way="out"] .page-out {
+  --to: perspective(1400px) translateY(56px) translateZ(120px) rotateX(-7deg);
+}
+/* What changes inside a page slides under its own tabs, flat and shorter. */
+.swap[data-from] {
+  animation: come 300ms var(--motion-easing) backwards;
+}
+.swap[data-from="next"] {
+  --from: translateX(34px);
+}
+.swap[data-from="back"] {
+  --from: translateX(-34px);
+}
+.swap[data-from="in"] {
+  --from: perspective(1200px) translateY(26px) translateZ(80px);
+}
+.swap[data-from="out"] {
+  --from: perspective(1200px) translateZ(-110px);
+}
+.swap-out {
+  animation: go 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.swap-out-next {
+  --to: translateX(-34px);
+}
+.swap-out-back {
+  --to: translateX(34px);
+}
+.swap-out-in {
+  --to: perspective(1200px) translateZ(-110px);
+}
+.swap-out-out {
+  --to: perspective(1200px) translateY(30px) translateZ(70px);
+}
+/* What was asked for, once it is here. */
+.arrive {
+  --from: translateY(10px);
+  animation: come 340ms var(--motion-easing) backwards;
+}
+.fade-out {
+  --to: none;
+  animation: go 200ms ease-in forwards;
+}
+/* Finished things fall away from their row. */
+.row-out {
+  --to: perspective(900px) translateX(44px) rotateY(-24deg) scale(0.96);
+  animation: go 260ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+/* A note tips up out of the lower edge. */
+.note-out {
+  --to: perspective(900px) translateY(26px) rotateX(-38deg);
+  transform-origin: 50% 100%;
+  animation: go 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.note {
+  --from: perspective(900px) translateY(40px) rotateX(-46deg);
+  transform-origin: 50% 100%;
+  animation: come 380ms var(--motion-easing) backwards;
+}
+/* Your words lift off from the composer. Her answers are dealt, card by card. */
+.said {
+  --from: translateY(56px) scale(0.92);
+  transform-origin: 100% 100%;
+  animation: come 360ms var(--motion-easing) backwards;
+}
+.dealt {
+  --from: perspective(900px) translateY(26px) rotateX(-34deg);
+  transform-origin: 50% 0;
+  animation: come 460ms var(--motion-easing) backwards;
+  animation-delay: calc(var(--i, 0) * 70ms + 60ms);
+}
+
+/* The chat swings in from the right edge like a door. */
+.panel {
+  --from: perspective(1600px) translateX(100%) rotateY(-28deg);
+  transform-origin: 100% 50%;
+  animation: come 440ms var(--motion-easing) backwards;
+}
+.panel-out {
+  --to: perspective(1600px) translateX(100%) rotateY(-28deg);
+  transform-origin: 100% 50%;
+  animation: go 320ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+/* Dialogs come up from where they were asked for, and go back there. */
+dialog.box {
+  --from: perspective(1200px) translate(var(--dx, 0), var(--dy, 0)) rotateX(-9deg) scale(0.82);
+  animation: come 380ms var(--motion-easing) backwards;
+}
+dialog.box::backdrop {
+  background: color-mix(in srgb, black 58%, transparent);
+  backdrop-filter: blur(3px);
+  animation: shade 300ms ease-out backwards;
+}
+@keyframes shade {
+  from {
+    opacity: 0;
+  }
+}
+.box-out {
+  --to: perspective(1200px) translate(var(--dx, 0), var(--dy, 0)) rotateX(-7deg) scale(0.84);
+  animation: go 220ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+.box-out::before {
+  content: "";
+  position: fixed;
+  inset: -100vmax;
+  background: color-mix(in srgb, black 40%, transparent);
+}
+@media (max-width: 639px) {
+  dialog.box {
+    --from: translateY(100%);
+    animation-duration: 420ms;
+  }
+  .box-out {
+    --to: translateY(100%);
+    animation-duration: 260ms;
+  }
+  .box-out::before {
+    display: none;
+  }
+}
+
+/* A small list of choices, hinged to the button that opened it. */
+.menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  opacity: 0;
+  transform: perspective(700px) rotateX(-42deg) scale(0.95);
+  transform-origin: 50% 0;
+  transition:
+    opacity 170ms,
+    transform 220ms var(--motion-easing),
+    overlay 220ms allow-discrete,
+    display 220ms allow-discrete;
+}
+.menu:popover-open {
+  opacity: 1;
+  transform: perspective(700px);
+}
+@starting-style {
+  .menu:popover-open {
+    opacity: 0;
+    transform: perspective(700px) rotateX(-42deg) scale(0.95);
+  }
+}
+
+/* A drawer in the page: the lid swings while the room grows. */
+.fold {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 320ms var(--motion-easing);
+}
+.fold > div {
+  min-height: 0;
+  overflow: clip;
+  visibility: hidden;
+  opacity: 0;
+  transform: perspective(900px) rotateX(-22deg);
+  transform-origin: 50% 0;
+  transition:
+    opacity 240ms,
+    transform 340ms var(--motion-easing),
+    visibility 0s 320ms;
+}
+.fold[data-open] {
+  grid-template-rows: 1fr;
+}
+.fold[data-open] > div {
+  visibility: visible;
+  opacity: 1;
+  transform: perspective(900px);
+  transition-delay: 0s;
+}
+details::details-content {
+  height: 0;
+  overflow: clip;
+  opacity: 0;
+  transition:
+    height 300ms var(--motion-easing),
+    opacity 240ms,
+    content-visibility 300ms allow-discrete;
+}
+details[open]::details-content {
+  height: auto;
+  opacity: 1;
+}
+:root {
+  interpolate-size: allow-keywords;
+}
+
+/* Light and dark: the new one spreads as a circle, drawn by lib/motion.ts. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
-  ::after {
+  ::after,
+  ::backdrop {
+    animation-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
+    transition-delay: 0s !important;
     transition-duration: 0.01ms !important;
   }
 }
@@ -115,6 +540,26 @@
 }
 
 /* The Orbit. Cyan means attention, so it turns steel when she can't give any. */
+.orbit {
+  position: relative;
+  display: block;
+}
+.orbit > * {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: opacity 300ms;
+}
+.orbit > canvas {
+  opacity: 0;
+}
+.orbit-solid > canvas {
+  opacity: 1;
+}
+.orbit-solid > svg {
+  opacity: 0;
+}
 .orbit ellipse {
   fill: none;
   stroke-width: 2;
@@ -167,10 +612,9 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .orbit-thinking .orbit-light,
-  .orbit-speaking .orbit-point,
-  .orbit-listening .orbit-point {
-    transform: none;
+  .orbit-thinking,
+  .orbit-speaking,
+  .orbit-listening {
     animation: orbit-fade 2.4s ease-in-out infinite !important;
     animation-duration: 2.4s !important;
     animation-iteration-count: infinite !important;
@@ -180,6 +624,26 @@
   50% {
     opacity: 0.45;
   }
+}
+
+/* Orbits cut into the metal behind the conversation: one dark line, one light line beside it. */
+.engraved {
+  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 800 800' fill='none' stroke='%23000'%3E%3Cg transform='rotate(-24 400 400)' stroke-width='1.6'%3E%3Cellipse cx='400' cy='400' rx='130' ry='60'/%3E%3Cellipse cx='400' cy='400' rx='220' ry='102'/%3E%3Cellipse cx='400' cy='400' rx='310' ry='144'/%3E%3Cellipse cx='400' cy='400' rx='400' ry='186'/%3E%3C/g%3E%3C/svg%3E");
+  isolation: isolate;
+}
+.engraved::before,
+.engraved::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--shadow);
+  mask: var(--cut) 50% 46% / max(560px, 90%) no-repeat;
+}
+.engraved::after {
+  background: var(--edge);
+  transform: translateY(1.4px);
 }
 
 /* Protected time on the calendar: softly hatched, never in the way. */

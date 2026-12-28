@@ -34,11 +34,14 @@ export function DecisionForm({ decision, onClose }: { decision?: Decision; onClo
       onDone: onClose,
     },
   );
-  const drop = useAction(() => calls.updateLife("decisions", decision!.id, { status: "dropped" }), {
-    refresh: ["life"],
-    say: "Dropped.",
-    onDone: onClose,
-  });
+  const drop = useAction(
+    async () => decision && calls.updateLife("decisions", decision.id, { status: "dropped" }),
+    {
+      refresh: ["life"],
+      say: "Dropped.",
+      onDone: onClose,
+    },
+  );
   return (
     <Stack gap={20}>
       <Field label="What's the question?">

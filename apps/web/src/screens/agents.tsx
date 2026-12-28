@@ -2,14 +2,13 @@
 
 import { type Agent, type AgentSlug, ago, keys } from "@alita/api-client";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Research } from "@/components/research";
-import { Page } from "@/components/shell";
+import { Back, Page } from "@/components/shell";
 import { Show } from "@/components/show";
-import { Button, Empty, Field, PageTitle, Section, Switch, Textarea } from "@/components/ui";
+import { Button, Empty, Field, PageTitle, Section, Switch, Textarea, Rows } from "@/components/ui";
 import { calls, useAction } from "@/lib/data";
 
 const useAgents = () => useQuery({ queryKey: keys.agents, queryFn: calls.agents });
@@ -26,17 +25,20 @@ export function AgentsScreen() {
   const agents = useAgents();
   return (
     <Page>
+      <Back href="/profile" small>
+        More
+      </Back>
       <PageTitle>Agents</PageTitle>
       <p className="-mt-3 mb-6 max-w-prose text-muted">
         Each one looks after a part of your life. You talk to me, and I bring in who&apos;s needed.
       </p>
       <Show query={agents} lines={9} label="Loading the agents">
         {(all) => (
-          <ul className="divide-y divide-line border-y border-line">
+          <Rows>
             {all.map((a) => (
               <Row key={a.slug} agent={a} />
             ))}
-          </ul>
+          </Rows>
         )}
       </Show>
     </Page>
@@ -74,12 +76,7 @@ export function AgentScreen({ slug }: { slug: string }) {
   const agents = useAgents();
   return (
     <Page>
-      <Link
-        href="/agents"
-        className="-ml-2 inline-flex min-h-12 items-center gap-1 text-label text-muted hover:text-ink"
-      >
-        <ChevronLeft size={18} aria-hidden /> Agents
-      </Link>
+      <Back href="/agents">Agents</Back>
       <Show query={agents}>
         {(all) => {
           const agent = all.find((a) => a.slug === slug);
@@ -193,7 +190,7 @@ function Runs({ slug }: { slug: AgentSlug }) {
           return <Empty>Nothing yet. It shows up here once it has done something.</Empty>;
         return (
           <>
-            <ul className="divide-y divide-line border-y border-line">
+            <Rows>
               {all.map((r) => (
                 <li key={r.id} className="py-3">
                   <p>
@@ -205,7 +202,7 @@ function Runs({ slug }: { slug: AgentSlug }) {
                   </p>
                 </li>
               ))}
-            </ul>
+            </Rows>
             {runs.hasNextPage && (
               <Button
                 small

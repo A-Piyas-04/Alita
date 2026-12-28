@@ -2,32 +2,62 @@ import {
   Activity,
   Brain,
   CalendarDays,
-  CircleUser,
   Compass,
+  LayoutGrid,
   MessageCircle,
   Settings,
   Sun,
   Users,
 } from "lucide-react";
 
+const today = { href: "/today", label: "Today", icon: Sun };
+const chat = { href: "/chat", label: "Chat", icon: MessageCircle };
+const planner = { href: "/planner", label: "Planner", icon: CalendarDays };
+const life = { href: "/life", label: "Life Hub", icon: Compass };
+const memory = { href: "/memory", label: "Memory", icon: Brain };
+const agents = { href: "/agents", label: "Agents", icon: Users };
+const activity = { href: "/activity", label: "Activity", icon: Activity };
+const settings = { href: "/settings", label: "Settings", icon: Settings };
+
+/** What you do every day, what ALITA knows about you, and what she does for you. */
 export const SIDEBAR = [
-  { href: "/today", label: "Today", icon: Sun },
-  { href: "/chat", label: "Chat", icon: MessageCircle },
-  { href: "/planner", label: "Planner", icon: CalendarDays },
-  { href: "/agents", label: "Agents", icon: Users },
-  { href: "/life", label: "Life Hub", icon: Compass },
-  { href: "/memory", label: "Memory", icon: Brain },
-  { href: "/activity", label: "Activity", icon: Activity },
-  { href: "/settings", label: "Settings", icon: Settings },
+  [today, chat, planner],
+  [life, memory],
+  [agents, activity],
 ] as const;
+export const SETTINGS = settings;
 
+/** Two on each side of the Orbit, which opens the chat. */
 export const TABS = [
-  ...SIDEBAR.slice(0, 4),
-  { href: "/profile", label: "Profile", icon: CircleUser },
+  today,
+  planner,
+  chat,
+  { ...life, label: "Life" },
+  { href: "/profile", label: "More", icon: LayoutGrid },
 ] as const;
 
-/** Sections that live behind the Profile tab on small screens. */
-export const NESTED = SIDEBAR.slice(4);
+/** What lives behind More on small screens. */
+export const NESTED = [
+  { ...agents, hint: "Who does what for you" },
+  { ...activity, hint: "What changed, and why" },
+  { ...memory, hint: "Everything I know" },
+  { ...settings, hint: "Voice, times, privacy" },
+] as const;
 
 export const isActive = (path: string, href: string) =>
   path === href || path.startsWith(`${href}/`);
+
+/** Left to right, so a neighbour comes from its own side. */
+export const ORDER = [
+  "/today",
+  "/planner",
+  "/chat",
+  "/life",
+  "/profile",
+  "/memory",
+  "/agents",
+  "/activity",
+  "/settings",
+];
+/** On phones these open from More, so they lie one step deeper than their address says. */
+export const DEEPER = ["/memory", "/agents", "/activity", "/settings"];

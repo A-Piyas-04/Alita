@@ -3,7 +3,8 @@
 import { SIGN_IN_WORDS } from "@alita/api-client";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { FullLogo } from "@/components/logo";
+import { HorizontalLogo } from "@/components/logo";
+import { Orbit } from "@/components/orbit";
 import { Button, Field, Input } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
@@ -46,61 +47,68 @@ export function SignIn() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center px-6 py-10">
-      <FullLogo />
-      <h1 className="mt-10 font-display text-title font-semibold">
-        {isNew ? "Create your account" : "Welcome back"}
-      </h1>
-      <form
-        className="mt-6 space-y-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit(new FormData(e.currentTarget));
-        }}
-      >
-        {isNew && (
-          <Field label="What should I call you?">
-            {(p) => <Input {...p} name="name" autoComplete="given-name" required maxLength={80} />}
-          </Field>
-        )}
-        <Field label="Email">
-          {(p) => <Input {...p} name="email" type="email" autoComplete="email" required />}
-        </Field>
-        <Field label="Password" hint={isNew ? "At least 8 characters." : undefined}>
-          {(p) => (
-            <Input
-              {...p}
-              name="password"
-              type="password"
-              autoComplete={isNew ? "new-password" : "current-password"}
-              required
-              minLength={isNew ? 8 : undefined}
-            />
-          )}
-        </Field>
-        <div role="alert" className="empty:hidden">
-          {error && <p className="text-label text-danger">{error}</p>}
-        </div>
-        <div role="status" className="empty:hidden">
-          {notice && <p className="text-label text-muted">{notice}</p>}
-        </div>
-        <Button type="submit" look="primary" busy={busy} className="w-full">
-          {isNew ? "Create account" : "Sign in"}
-        </Button>
-      </form>
-      <p className="mt-6 text-label text-muted">
-        {isNew ? "Already have an account?" : "First time here?"}{" "}
-        <button
-          type="button"
-          onClick={() => {
-            setIsNew(!isNew);
-            setError(null);
+    <main className="engraved flex min-h-dvh flex-col items-center justify-center px-5 py-10">
+      <div className="mb-7">
+        <Orbit state="idle" size={132} follow />
+      </div>
+      <HorizontalLogo />
+      <div className="page plate mt-8 w-full max-w-sm rounded-sheet p-6">
+        <h1 className=" font-display text-title font-semibold">
+          {isNew ? "Create your account" : "Welcome back"}
+        </h1>
+        <form
+          className="mt-6 space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit(new FormData(e.currentTarget));
           }}
-          className="min-h-12 font-medium text-ink underline underline-offset-4"
         >
-          {isNew ? "Sign in" : "Create an account"}
-        </button>
-      </p>
+          {isNew && (
+            <Field label="What should I call you?">
+              {(p) => (
+                <Input {...p} name="name" autoComplete="given-name" required maxLength={80} />
+              )}
+            </Field>
+          )}
+          <Field label="Email">
+            {(p) => <Input {...p} name="email" type="email" autoComplete="email" required />}
+          </Field>
+          <Field label="Password" hint={isNew ? "At least 8 characters." : undefined}>
+            {(p) => (
+              <Input
+                {...p}
+                name="password"
+                type="password"
+                autoComplete={isNew ? "new-password" : "current-password"}
+                required
+                minLength={isNew ? 8 : undefined}
+              />
+            )}
+          </Field>
+          <div role="alert" className="empty:hidden">
+            {error && <p className="text-label text-danger">{error}</p>}
+          </div>
+          <div role="status" className="empty:hidden">
+            {notice && <p className="text-label text-muted">{notice}</p>}
+          </div>
+          <Button type="submit" look="primary" busy={busy} className="w-full">
+            {isNew ? "Create account" : "Sign in"}
+          </Button>
+        </form>
+        <p className="mt-5 text-label text-muted">
+          {isNew ? "Already have an account?" : "First time here?"}{" "}
+          <button
+            type="button"
+            onClick={() => {
+              setIsNew(!isNew);
+              setError(null);
+            }}
+            className="min-h-12 font-medium text-ink underline underline-offset-4"
+          >
+            {isNew ? "Sign in" : "Create an account"}
+          </button>
+        </p>
+      </div>
     </main>
   );
 }

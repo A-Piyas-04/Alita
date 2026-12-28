@@ -13,16 +13,27 @@ import {
   weekday,
 } from "@alita/api-client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Trouble } from "@/components/show";
 import { useDialog } from "@/components/dialogs/context";
 import { WeekGrid, useGrid, useNow } from "@/components/planner/grid";
 import { PromiseList, Rail, TaskList } from "@/components/planner/tasks";
 import { Page } from "@/components/shell";
-import { Button, IconButton, Loading, PageTitle, Select, Tabs, cx } from "@/components/ui";
+import {
+  Button,
+  IconButton,
+  KEY,
+  Loading,
+  Menu,
+  PageTitle,
+  Swap,
+  Tabs,
+  cx,
+  useThumb,
+} from "@/components/ui";
 import { calls, useMe, useTz } from "@/lib/data";
-import { useOpenFromLink } from "@/lib/link";
+import { useOpenFromLink, useTab } from "@/lib/link";
 import { usePlanToday } from "./today";
 
 const VIEWS = [
@@ -30,20 +41,37 @@ const VIEWS = [
   { value: "tasks", label: "Tasks" },
   { value: "promises", label: "Promises" },
 ] as const;
-type View = (typeof VIEWS)[number]["value"];
 
 export function PlannerScreen() {
   useOpenFromLink();
   const open = useDialog();
-  const [view, setView] = useState<View>("calendar");
+  const [view, setView] = useTab(VIEWS);
+  const today = usePlanToday("today");
+  const tomorrow = usePlanToday("tomorrow");
+  const week = usePlanToday("week");
+  const planning = today.isPending || tomorrow.isPending || week.isPending;
   return (
-    <Page wide>
+    <Page width="full">
       <PageTitle
         action={
-          <div className="flex flex-wrap gap-2">
-            <Replan />
+          <div className="flex gap-2.5">
+            <Menu
+              className={KEY}
+              button={
+                <>
+                  {planning ? "Planning" : "Plan for me"}
+                  <ChevronDown size={16} aria-hidden className="-mr-1 text-muted" />
+                </>
+              }
+              items={[
+                { label: "Today", onSelect: () => today.mutate() },
+                { label: "Tomorrow", onSelect: () => tomorrow.mutate() },
+                { label: "This week", onSelect: () => week.mutate() },
+              ]}
+            />
             <Button
               look="primary"
+              className="max-sm:px-3.5"
               onClick={() =>
                 open(
                   view === "promises"
@@ -55,7 +83,9 @@ export function PlannerScreen() {
               }
             >
               <Plus size={18} aria-hidden />
-              {{ calendar: "Event", tasks: "Task", promises: "Promise" }[view]}
+              <span className="max-sm:sr-only">
+                {{ calendar: "Event", tasks: "Task", promises: "Promise" }[view]}
+              </span>
             </Button>
           </div>
         }
@@ -65,32 +95,12 @@ export function PlannerScreen() {
       <div className="mb-5">
         <Tabs label="View" value={view} onChange={setView} options={VIEWS} />
       </div>
-      {view === "calendar" && <Calendar />}
-      {view === "tasks" && <TaskList />}
-      {view === "promises" && <PromiseList />}
+      <Swap id={view} order={VIEWS.findIndex((v) => v.value === view)}>
+        {view === "calendar" && <Calendar />}
+        {view === "tasks" && <TaskList />}
+        {view === "promises" && <PromiseList />}
+      </Swap>
     </Page>
-  );
-}
-
-function Replan() {
-  const [scope, setScope] = useState<"today" | "tomorrow" | "week">("today");
-  const plan = usePlanToday(scope);
-  return (
-    <div className="flex">
-      <Button busy={plan.isPending} onClick={() => plan.mutate()} className="rounded-r-none">
-        Plan
-      </Button>
-      <Select
-        aria-label="What to plan"
-        value={scope}
-        onChange={(e) => setScope(e.target.value as typeof scope)}
-        className="rounded-l-none border-l-0"
-      >
-        <option value="today">today</option>
-        <option value="tomorrow">tomorrow</option>
-        <option value="week">the week</option>
-      </Select>
-    </div>
   );
 }
 
@@ -106,7 +116,8 @@ function useWidth() {
   return [ref, width] as const;
 }
 
-const RAIL = 160;
+const RAIL = 176;
+const dayOrder = (day: string) => Date.parse(day) / 86_400_000;
 
 function Calendar() {
   const tz = useTz();
@@ -190,7 +201,9 @@ function Calendar() {
           style={{ gridTemplateColumns: rail ? `${RAIL}px minmax(0, 1fr)` : "minmax(0, 1fr)" }}
         >
           {rail && <Rail grid={grid} placed={placed} />}
-          <WeekGrid plan={plan.data} days={days} grid={grid} />
+          <Swap id={days.join()} order={dayOrder(days[0]!)}>
+            <WeekGrid plan={plan.data} days={days} grid={grid} />
+          </Swap>
         </div>
       )}
       {plan.data && count === 1 && !rail && (
@@ -215,15 +228,32 @@ function WeekStrip({
   pick: (day: string) => void;
   busy: Set<string>;
 }) {
+  const [track, thumb] = useThumb(day);
   return (
-    <div role="group" aria-label="Pick a day" className="mb-3 grid grid-cols-7">
+    <div
+      ref={track}
+      role="group"
+      aria-label="Pick a day"
+      className="plate relative mb-4 grid grid-cols-7 rounded-card p-1"
+    >
+      {thumb && (
+        <span
+          aria-hidden
+          style={thumb}
+          className="key key-ink pointer-events-none absolute top-0 left-0 rounded-[15px] [--deep:2px] !transition-[transform,width] !duration-(--motion-base)"
+        />
+      )}
       {week.map((d) => (
         <button
           key={d}
           type="button"
           aria-pressed={d === day}
+          data-on={d === day || undefined}
           onClick={() => pick(d)}
-          className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-control text-caption text-muted"
+          className={cx(
+            "relative flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-[15px] text-caption transition-colors duration-(--motion-base)",
+            d === day ? "text-bg" : "text-muted",
+          )}
         >
           <span className="sr-only">
             {longDay(d)}
@@ -233,18 +263,15 @@ function WeekStrip({
           <span
             aria-hidden
             className={cx(
-              "num inline-flex size-8 items-center justify-center rounded-full text-label",
-              d === day
-                ? "bg-ink text-bg"
-                : d === today
-                  ? "border border-faint text-ink"
-                  : "text-ink",
+              "num text-heading font-semibold",
+              d !== day && "text-ink",
+              d === today && "underline decoration-2 underline-offset-4",
             )}
           >
             {dayNumber(d)}
           </span>
           <span
-            className={cx("size-1 rounded-full", busy.has(d) ? "bg-faint" : "bg-transparent")}
+            className={cx("size-1 rounded-full", busy.has(d) ? "bg-current" : "bg-transparent")}
           />
         </button>
       ))}

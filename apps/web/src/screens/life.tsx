@@ -9,21 +9,33 @@ import {
   type LifeForm,
   type LifeGroup,
   addDays,
-  inArea,
+  insideOf,
+  lifeNow,
   monthName,
   relativeDay,
   todayKey,
   when,
   midSentence,
 } from "@alita/api-client";
-import { Check, Plus } from "lucide-react";
-import { useState } from "react";
+import { Check, ChevronDown, Plus, Shield } from "lucide-react";
+import { useId, useState } from "react";
 import { useDialog } from "@/components/dialogs/context";
 import { Page } from "@/components/shell";
 import { Show } from "@/components/show";
-import { Button, Dialog, Empty, PageTitle, Section, Tabs, cx } from "@/components/ui";
+import {
+  Button,
+  Dialog,
+  Empty,
+  Fold,
+  PageTitle,
+  Rows,
+  Section,
+  Swap,
+  Tabs,
+  cx,
+} from "@/components/ui";
 import { calls, useAction, useLife, useTz } from "@/lib/data";
-import { useOpenFromLink } from "@/lib/link";
+import { useOpenFromLink, useTab } from "@/lib/link";
 import { useNow } from "@/components/planner/grid";
 
 const VIEWS = [
@@ -35,7 +47,7 @@ const VIEWS = [
 export function LifeScreen() {
   useOpenFromLink();
   const life = useLife();
-  const [view, setView] = useState<(typeof VIEWS)[number]["value"]>("now");
+  const [view, setView] = useTab(VIEWS);
   const [adding, setAdding] = useState(false);
   return (
     <Page>
@@ -55,9 +67,11 @@ export function LifeScreen() {
             <div className="mb-6">
               <Tabs label="Show" value={view} onChange={setView} options={VIEWS} />
             </div>
-            {view === "now" && <Now life={data} />}
-            {view === "decisions" && <Decisions life={data} />}
-            {view === "chapters" && <Chapters life={data} />}
+            <Swap id={view} order={VIEWS.findIndex((v) => v.value === view)}>
+              {view === "now" && <Now life={data} />}
+              {view === "decisions" && <Decisions life={data} />}
+              {view === "chapters" && <Chapters life={data} />}
+            </Swap>
           </>
         )}
       </Show>
@@ -95,7 +109,7 @@ function Proposals({ items }: { items: Approval[] }) {
   const open = useDialog();
   return (
     <Section title="Is this right?" className="mb-8">
-      <ul className="divide-y divide-line border-y border-line">
+      <Rows>
         {items.map((a) => (
           <li key={a.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 py-4">
             <div className="min-w-60 flex-1">
@@ -111,79 +125,138 @@ function Proposals({ items }: { items: Approval[] }) {
             </Button>
           </li>
         ))}
-      </ul>
+      </Rows>
     </Section>
   );
 }
 
 function Now({ life }: { life: Life }) {
-  const areas = life.areas.filter((a) => !a.archived_at);
-  const rest = inArea(life, null, new Set(areas.map((a) => a.id)));
+  const dialog = useDialog();
+  const { habits, full, empty } = lifeNow(life);
+  const [open, setOpen] = useState(() => new Set(full.slice(0, 1).map((p) => p.id)));
+  const flip = (id: string) =>
+    setOpen((was) => {
+      const now = new Set(was);
+      if (!now.delete(id)) now.add(id);
+      return now;
+    });
   return (
-    <div className="space-y-10">
-      {areas.map((a) => (
-        <AreaBlock key={a.id} area={a} life={life} />
-      ))}
-      {rest.some((g) => g.rows.length) && (
-        <Section title="Not in an area yet">
-          <Groups groups={rest} />
+    <div className="space-y-9">
+      {habits.length > 0 && (
+        <Section title="Habits">
+          <Rows>
+            {habits.map((r) => (
+              <Row key={r.id} row={r} type="habits" />
+            ))}
+          </Rows>
         </Section>
       )}
+      <Section title="Areas">
+        <div className="space-y-3">
+          {full.map((p) => (
+            <AreaBlock key={p.id} {...p} open={open.has(p.id)} onFlip={() => flip(p.id)} />
+          ))}
+        </div>
+        {empty.length > 0 && (
+          <div className={full.length ? "mt-6" : ""}>
+            <p className="mb-2.5 text-label text-muted">Nothing in these yet</p>
+            <ul className="flex flex-wrap gap-2.5">
+              {empty.map((a) => (
+                <li key={a.id}>
+                  <Button small onClick={() => dialog({ kind: "life", type: "areas", id: a.id })}>
+                    {a.name}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </Section>
     </div>
   );
 }
 
-function AreaBlock({ area, life }: { area: Area; life: Life }) {
-  const open = useDialog();
-  const groups = inArea(life, area.id);
+function AreaBlock({
+  area,
+  name,
+  groups,
+  open,
+  onFlip,
+}: {
+  area: Area | null;
+  name: string;
+  groups: LifeGroup[];
+  open: boolean;
+  onFlip: () => void;
+}) {
+  const dialog = useDialog();
+  const id = useId();
   return (
-    <Section
-      title={area.name}
-      action={
-        <Button
-          small
-          look="bare"
-          aria-label={`Edit ${area.name}`}
-          onClick={() => open({ kind: "life", type: "areas", id: area.id })}
+    <div className="plate rounded-card">
+      <h3>
+        <button
+          type="button"
+          aria-expanded={open}
+          aria-controls={id}
+          onClick={onFlip}
+          className="flex min-h-16 w-full items-center gap-4 rounded-card px-5 py-3 text-left"
         >
-          Edit
-        </Button>
-      }
-    >
-      {area.is_protected && (
-        <p className="-mt-2 mb-2 text-label text-faint">
-          Protected: work is never planned over it.
-        </p>
-      )}
-      {groups.some((g) => g.rows.length) ? (
-        <Groups groups={groups} />
-      ) : (
-        <p className="text-label text-muted">Nothing here yet.</p>
-      )}
-    </Section>
+          <span className="min-w-0 flex-1">
+            <span className="flex items-center gap-2 font-medium">
+              {name}
+              {area?.is_protected && (
+                <Shield size={14} role="img" aria-label="Protected" className="text-faint" />
+              )}
+            </span>
+            <span className="num block text-label text-muted">{insideOf(groups)}</span>
+          </span>
+          <ChevronDown
+            size={18}
+            aria-hidden
+            className={cx(
+              "shrink-0 text-faint transition-transform duration-(--motion-base)",
+              open && "rotate-180",
+            )}
+          />
+        </button>
+      </h3>
+      <Fold open={open} id={id}>
+        <div className="px-5 pb-4">
+          {area?.is_protected && (
+            <p className="mb-3 text-label text-muted">Protected: work is never planned over it.</p>
+          )}
+          <Groups groups={groups} />
+          {area && (
+            <Button
+              small
+              look="bare"
+              aria-label={`Edit this area: ${area.name}`}
+              className="mt-2 -ml-3.5"
+              onClick={() => dialog({ kind: "life", type: "areas", id: area.id })}
+            >
+              Edit this area
+            </Button>
+          )}
+        </div>
+      </Fold>
+    </div>
   );
 }
 
 const Groups = ({ groups }: { groups: LifeGroup[] }) => (
-  <dl className="border-t border-line">
-    {groups.map(
-      (g) =>
-        g.rows.length > 0 && (
-          <div
-            key={g.label}
-            className="grid border-b border-line py-1 sm:grid-cols-[7rem_minmax(0,1fr)]"
-          >
-            <dt className="pt-3 text-label text-faint">{g.label}</dt>
-            <dd>
-              <ul>
-                {g.rows.map((r) => (
-                  <Row key={r.id} row={r} type={g.type} />
-                ))}
-              </ul>
-            </dd>
-          </div>
-        ),
-    )}
+  <dl className="grooves">
+    {groups.map((g) => (
+      <div key={g.label} className="grid py-1 sm:grid-cols-[7rem_minmax(0,1fr)]">
+        <dt className="pt-3 text-label text-faint">{g.label}</dt>
+        <dd>
+          <ul>
+            {g.rows.map((r) => (
+              <Row key={r.id} row={r} type={g.type} />
+            ))}
+          </ul>
+        </dd>
+      </div>
+    ))}
   </dl>
 );
 
@@ -257,7 +330,7 @@ function Decisions({ life }: { life: Life }) {
       </Empty>
     );
   return (
-    <ul className="divide-y divide-line border-y border-line">
+    <Rows>
       {list.map((d) => (
         <li key={d.id}>
           <button
@@ -276,7 +349,7 @@ function Decisions({ life }: { life: Life }) {
           </button>
         </li>
       ))}
-    </ul>
+    </Rows>
   );
 }
 
@@ -295,12 +368,12 @@ function Chapters({ life }: { life: Life }) {
       </Empty>
     );
   return (
-    <ol className="border-l border-line pl-6">
+    <ol className="plate rounded-card pt-6 pr-5 pl-11">
       {past.map((r) => (
         <li key={r.id} className="relative pb-6">
           <span
             aria-hidden
-            className="absolute top-2.5 -left-[1.7rem] size-2 rounded-full bg-steel"
+            className="absolute top-2 -left-6 size-3 rounded-full bg-linear-to-b from-steel-light to-steel shadow-[0_2px_3px_var(--shadow)]"
           />
           <p className="num text-label text-faint">
             {r.started_on && `${monthYear(r.started_on)} to `}

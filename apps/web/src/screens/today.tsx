@@ -15,15 +15,15 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { Bell, Check, ChevronRight, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { useDialog } from "@/components/dialogs/context";
 import { InsightRow } from "@/components/insight";
-import { Mark } from "@/components/logo";
 import { OrbitButton } from "@/components/orbit";
 import { Page } from "@/components/shell";
 import { Show } from "@/components/show";
-import { Button, Empty, Section } from "@/components/ui";
+import { Button, Empty, Rows, Section, cx } from "@/components/ui";
 import { useAsk, useTalk } from "@/lib/ask";
-import { useOnline } from "@/lib/browser";
+import { useMedia, useOnline } from "@/lib/browser";
 import { PLAN, calls, useAction, useMe, useTz } from "@/lib/data";
 import { speaker, useSpeaking } from "@/lib/voice";
 
@@ -34,7 +34,7 @@ export function TodayScreen() {
     refetchInterval: 5 * 60_000,
   });
   return (
-    <Page>
+    <Page width="broad">
       <Show query={today} label="Loading your day">
         {(day) => <Day day={day} />}
       </Show>
@@ -42,106 +42,158 @@ export function TodayScreen() {
   );
 }
 
+/** More than this at once is a wall. The rest is one press away. */
+const FIRST = 2;
+const SOON = 5;
+
 function Day({ day }: { day: Today }) {
-  const ask = useAsk();
-  const talk = useTalk();
-  const online = useOnline();
-  const replan = usePlanToday();
-  const needs = day.approvals.length + day.attention.length > 0;
+  const needs = day.approvals.length + day.attention.length;
   const quiet = !needs && !day.next.length && !day.brief;
   return (
-    <>
-      <header className="mb-8">
-        <div className="mb-5 flex items-center justify-between lg:hidden">
-          <Mark size={36} />
-          <BellLink count={day.unread_notifications} />
-        </div>
-        <div className="flex items-start justify-between gap-4">
-          <p className="text-label text-muted">{longDay(day.day)}</p>
-          <div className="hidden lg:-mt-2.5 lg:block">
-            <BellLink count={day.unread_notifications} />
-          </div>
-        </div>
-        <h1 className="text-muted">
-          {day.greeting}
-          {day.name && `, ${day.name}`}.
-        </h1>
-        <p className="mt-2 max-w-[22ch] font-display text-hero font-semibold text-balance sm:max-w-[26ch]">
-          {day.brief?.headline ??
-            (day.next.length ? `${day.next[0]!.title} is next.` : "Nothing planned.")}
-        </p>
-        {day.brief ? (
-          <Brief brief={day.brief} />
-        ) : (
-          <p className="mt-3 max-w-prose text-muted">
-            {quiet ? "Tell me what's on your plate." : freeToday(day)}
-          </p>
+    <div className="@container">
+      <Hero day={day} quiet={quiet} />
+      <div
+        className={cx(
+          "mt-9 grid items-start gap-x-8 gap-y-9",
+          (needs > 0 || day.suggestion) && !quiet && "@3xl:grid-cols-2",
         )}
-        <div className="mt-5 flex flex-wrap gap-2">
-          {day.brief && <Listen brief={day.brief} />}
-          {quiet ? (
-            <Button look="primary" onClick={() => ask("Here's what's on my plate: ")}>
-              Tell ALITA
-            </Button>
-          ) : (
-            <Button busy={replan.isPending} onClick={() => replan.mutate()}>
-              Plan my day
-            </Button>
-          )}
-        </div>
-      </header>
-      <div className="space-y-8">
-        {needs && (
-          <Section title="Needs you">
-            <ul className="divide-y divide-line border-y border-line">
-              {day.approvals.map((a) => (
-                <Ask key={a.id} approval={a} />
-              ))}
-              {day.attention.map((i) => (
-                <li key={i.id} className="py-4">
-                  <InsightRow insight={i} />
-                </li>
-              ))}
-            </ul>
-            {day.pending_approvals > day.approvals.length && (
-              <Link
-                href="/activity?tab=approvals"
-                className="inline-flex min-h-12 items-center text-label font-medium underline underline-offset-4"
-              >
-                See all {day.pending_approvals}
-              </Link>
+      >
+        {(needs > 0 || day.suggestion) && (
+          <div className="space-y-9">
+            {needs > 0 && <NeedsYou day={day} />}
+            {day.suggestion && (
+              <Section title="ALITA suggests">
+                <div className="plate rounded-card p-5">
+                  <InsightRow insight={day.suggestion} lead />
+                </div>
+              </Section>
             )}
-          </Section>
+          </div>
         )}
         {!quiet && (
-          <Section title="Next">
+          <Section
+            title="Next"
+            action={
+              day.next.length > 0 && (
+                <Link
+                  href="/planner"
+                  className="inline-flex min-h-10 items-center gap-1 text-label font-medium text-muted hover:text-ink"
+                >
+                  Whole day <ChevronRight size={16} aria-hidden />
+                </Link>
+              )
+            }
+          >
             {day.next.length ? (
-              <ul className="divide-y divide-line border-y border-line">
-                {day.next.map((n) => (
+              <Rows>
+                {day.next.slice(0, SOON).map((n) => (
                   <Next key={`${n.kind}-${n.id}`} item={n} today={day.day} />
                 ))}
-              </ul>
+              </Rows>
             ) : (
               <Empty>Nothing planned. Tell me what&apos;s on your plate.</Empty>
             )}
           </Section>
         )}
-        {day.suggestion && (
-          <Section title="ALITA suggests">
-            <InsightRow insight={day.suggestion} lead />
-          </Section>
-        )}
       </div>
-      <div className="pointer-events-none fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-10 flex justify-center bg-linear-to-t from-bg from-55% to-transparent pt-8 pb-1 lg:hidden">
-        <OrbitButton
-          label="Talk to ALITA"
-          state={!online || day.ai.state === "out_of_quota" ? "off" : "idle"}
-          size={72}
-          onClick={talk}
-          className="pointer-events-auto"
-        />
+    </div>
+  );
+}
+
+/** What today is about in one line, and ALITA herself, ready to listen. */
+function Hero({ day, quiet }: { day: Today; quiet: boolean }) {
+  const ask = useAsk();
+  const talk = useTalk();
+  const online = useOnline();
+  const replan = usePlanToday();
+  const roomy = useMedia("(min-width: 640px)");
+  const asleep = !online || day.ai.state === "out_of_quota";
+  return (
+    <header className="plate relative rounded-sheet p-5 @2xl:p-8 @3xl:pr-10">
+      <div className="absolute top-3 right-3">
+        <BellLink count={day.unread_notifications} />
       </div>
-    </>
+      <div className="grid items-center gap-x-10 gap-y-6 @2xl:grid-cols-[minmax(0,1fr)_auto]">
+        <div>
+          <p className="pr-14 text-label text-muted">{longDay(day.day)}</p>
+          <h1 className="text-muted">
+            {day.greeting}
+            {day.name && `, ${day.name}`}.
+          </h1>
+          <p className="mt-2 max-w-[24ch] font-display text-hero font-semibold tracking-tight text-balance">
+            {day.brief?.headline ??
+              (day.next.length ? `${day.next[0]!.title} is next.` : "Nothing planned.")}
+          </p>
+          {day.brief ? (
+            <Brief brief={day.brief} />
+          ) : (
+            <p className="mt-3 max-w-prose text-muted">
+              {quiet ? "Tell me what's on your plate." : freeToday(day)}
+            </p>
+          )}
+          <div className="mt-6 flex flex-wrap gap-2.5">
+            {quiet ? (
+              <Button look="primary" onClick={() => ask("Here's what's on my plate: ")}>
+                Tell ALITA
+              </Button>
+            ) : (
+              <Button look="primary" busy={replan.isPending} onClick={() => replan.mutate()}>
+                Plan my day
+              </Button>
+            )}
+            {day.brief && <Listen brief={day.brief} />}
+          </div>
+        </div>
+        <div className="flex flex-col items-center gap-3 @2xl:pt-4">
+          <OrbitButton
+            label={asleep ? "Talk to ALITA. She'll answer later" : "Talk to ALITA"}
+            state={asleep ? "off" : "idle"}
+            size={roomy ? 168 : 126}
+            follow
+            onClick={talk}
+            className="dial m-1.5 size-40 sm:size-52"
+          />
+          <p aria-hidden className="text-label text-muted">
+            {asleep ? "Resting. She'll answer later" : "Press to talk"}
+          </p>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+function NeedsYou({ day }: { day: Today }) {
+  const [all, setAll] = useState(false);
+  const rows = [
+    ...day.approvals.map((a) => <Ask key={a.id} approval={a} />),
+    ...day.attention.map((i) => (
+      <li key={i.id} className="py-4">
+        <InsightRow insight={i} />
+      </li>
+    )),
+  ];
+  const hidden = rows.length - FIRST;
+  return (
+    <Section
+      title="Needs you"
+      action={
+        day.pending_approvals > day.approvals.length && (
+          <Link
+            href="/activity?tab=approvals"
+            className="inline-flex min-h-10 items-center gap-1 text-label font-medium text-muted hover:text-ink"
+          >
+            See all {day.pending_approvals} <ChevronRight size={16} aria-hidden />
+          </Link>
+        )
+      }
+    >
+      <Rows>{all ? rows : rows.slice(0, FIRST)}</Rows>
+      {hidden > 0 && (
+        <Button small look="bare" className="mt-2" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? "Show fewer" : `Show ${hidden} more`}
+        </Button>
+      )}
+    </Section>
   );
 }
 
@@ -170,7 +222,7 @@ const BellLink = ({ count }: { count: number }) => (
   <Link
     href="/activity?tab=notifications"
     aria-label={count ? `Notifications, ${count} unread` : "Notifications"}
-    className="inline-flex min-h-12 min-w-12 items-center justify-center gap-1.5 rounded-control text-muted hover:bg-raised hover:text-ink"
+    className="inline-flex min-h-12 min-w-12 items-center justify-center gap-1.5 rounded-control text-muted transition-colors duration-(--motion-fast) hover:bg-raised hover:text-ink"
   >
     <Bell size={20} aria-hidden />
     {count > 0 && <span className="num text-label text-ink">{count}</span>}
@@ -280,7 +332,7 @@ function Next({ item: n, today }: { item: NextItem; today: string }) {
           onClick={() => done.mutate()}
           className="group inline-flex size-12 shrink-0 items-center justify-center"
         >
-          <span className="inline-flex size-6 items-center justify-center rounded-full border border-faint text-transparent transition-colors duration-(--motion-fast) group-hover:border-ink group-hover:text-ink">
+          <span className="inline-flex size-6 items-center justify-center rounded-full border border-faint text-transparent transition-[color,border-color,scale] duration-(--motion-fast) group-hover:border-ink group-hover:text-ink group-active:scale-75">
             <Check size={14} aria-hidden />
           </span>
         </button>

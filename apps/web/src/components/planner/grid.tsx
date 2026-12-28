@@ -160,8 +160,8 @@ export function WeekGrid({ plan, days, grid }: { plan: Planner; days: string[]; 
   const columns = { gridTemplateColumns: `3rem repeat(${days.length}, minmax(0, 1fr))` };
 
   return (
-    <div className="min-w-0 rounded-card border border-line">
-      <div className="grid border-b border-line" style={columns}>
+    <div className="plate min-w-0 overflow-clip rounded-card">
+      <div className="grid" style={columns}>
         <span />
         {days.map((day) => (
           <DayHead key={day} day={day} today={today} plan={plan} narrow={days.length > 3} />
@@ -173,7 +173,7 @@ export function WeekGrid({ plan, days, grid }: { plan: Planner; days: string[]; 
         role="region"
         aria-label="Calendar"
         className={cx(
-          "h-[calc(100dvh-20rem)] min-h-96 overflow-y-auto focus-visible:-outline-offset-2",
+          "well h-[calc(100dvh-24rem)] min-h-96 overflow-y-auto focus-visible:-outline-offset-2",
           grid.held && "cursor-grabbing select-none",
         )}
       >
@@ -227,7 +227,7 @@ export function WeekGrid({ plan, days, grid }: { plan: Planner; days: string[]; 
               {grid.held?.drop?.day === day && (
                 <div
                   aria-hidden
-                  className="num pointer-events-none absolute inset-x-1 z-20 rounded-md border border-dashed border-ink bg-raised/80 px-1.5 py-0.5 text-caption"
+                  className="num pointer-events-none absolute inset-x-1 z-20 rounded-lg border border-dashed border-ink bg-raised/80 px-1.5 py-0.5 text-caption"
                   style={{ top: px(grid.held.drop.top), height: px(grid.held.minutes) }}
                 >
                   {clock(fromLocal(day, hhmm(grid.held.drop.top), tz), tz)}
@@ -247,7 +247,7 @@ function NowLine({ now, tz }: { now: Date; tz: string }) {
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-x-0 z-10 h-px bg-ink before:absolute before:-top-[3px] before:-left-1 before:size-[7px] before:rounded-full before:bg-ink"
+      className="pointer-events-none absolute inset-x-0 z-10 h-0.5 bg-ink shadow-[0_1px_3px_var(--shadow)] before:absolute before:-top-[3px] before:-left-1 before:size-2 before:rounded-full before:bg-ink"
       style={{ top: px(hour * 60 + m) }}
     />
   );
@@ -343,14 +343,12 @@ function Thing({ placed: p, grid }: { placed: Placed; grid: Grid }) {
         width: `calc(${width}% - 4px)`,
       }}
       className={cx(
-        "absolute z-[1] flex flex-col overflow-hidden rounded-md px-1.5 py-0.5 text-left text-caption leading-4 hover:z-[2]",
-        item.kind === "event"
-          ? "bg-[color-mix(in_srgb,var(--steel-mid)_32%,var(--bg))]"
-          : "border border-steel bg-bg",
+        "absolute z-[1] flex flex-col overflow-hidden rounded-lg px-2 py-1 text-left text-caption leading-4 transition-[opacity,filter,scale] duration-(--motion-base) hover:z-[2] hover:brightness-110",
+        item.kind === "event" ? "block-event" : "block-work",
         movable && "pointer-fine:cursor-grab",
-        status === "done" && "border-line text-muted",
-        status === "missed" && "border-dashed border-line text-faint line-through",
-        lifted && "opacity-40",
+        status === "done" && "text-muted opacity-80",
+        status === "missed" && "text-faint line-through opacity-80",
+        lifted && "scale-95 opacity-40",
       )}
     >
       <span className="flex items-start gap-1">

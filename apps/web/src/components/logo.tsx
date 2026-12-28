@@ -33,22 +33,3 @@ export const HorizontalLogo = () => (
     height={32}
   />
 );
-
-export const Mark = ({ size = 32 }: { size?: number }) => (
-  <Pair
-    dark="/brand/alita-mark-on-dark.svg"
-    light="/brand/alita-mark-on-light.svg"
-    width={size}
-    height={Math.round(size * 0.926)}
-  />
-);
-
-export const FullLogo = () => (
-  <Pair
-    dark="/brand/alita-full-original-art-black.png"
-    light="/brand/alita-full-on-light.svg"
-    width={320}
-    height={320}
-    className="mx-auto h-auto w-full max-w-72"
-  />
-);

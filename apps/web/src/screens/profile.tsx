@@ -1,46 +1,50 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import Link from "next/link";
+import { Lamp } from "@/components/look";
 import { Page } from "@/components/shell";
 import { Show } from "@/components/show";
-import { Button, PageTitle } from "@/components/ui";
+import { PageTitle } from "@/components/ui";
 import { useApprovals, useMe } from "@/lib/data";
 import { NESTED } from "@/lib/nav";
-import { signOut } from "@/lib/session";
 
-/** The way into everything that doesn't fit in five tabs. */
+/** Everything that doesn't fit on the dock, one press from here. */
 export function ProfileScreen() {
   const me = useMe();
   const waiting = useApprovals().data?.items.length ?? 0;
   return (
     <Page>
-      <PageTitle>Profile</PageTitle>
-      <Show query={me} lines={2}>
-        {(p) => (
-          <div className="mb-6">
-            <p className="text-heading font-semibold">{p.display_name || "You"}</p>
-            <p className="text-label text-muted">{p.email}</p>
-          </div>
-        )}
-      </Show>
-      <ul className="divide-y divide-line border-y border-line">
-        {NESTED.map(({ href, label, icon: Icon }) => (
+      <PageTitle action={<Lamp />}>More</PageTitle>
+      <ul className="grid grid-cols-2 gap-4">
+        {NESTED.map(({ href, label, hint, icon: Icon }) => (
           <li key={href}>
-            <Link href={href} className="flex min-h-14 items-center gap-4">
-              <Icon size={20} aria-hidden className="text-muted" />
-              <span className="flex-1">{label}</span>
-              {href === "/activity" && waiting > 0 && (
-                <span className="num text-label text-accent">{waiting} waiting</span>
-              )}
-              <ChevronRight size={16} aria-hidden className="text-faint" />
+            <Link
+              href={href}
+              className="key flex h-full min-h-36 flex-col justify-between gap-5 rounded-card p-4 [--deep:4px]"
+            >
+              <span className="flex items-start justify-between">
+                <Icon size={24} aria-hidden className="text-muted" />
+                {href === "/activity" && waiting > 0 && (
+                  <span className="num rounded-full bg-accent-soft px-2 text-caption font-medium text-accent">
+                    {waiting} waiting
+                  </span>
+                )}
+              </span>
+              <span>
+                <span className="block text-heading font-semibold">{label}</span>
+                <span className="block text-label text-muted">{hint}</span>
+              </span>
             </Link>
           </li>
         ))}
       </ul>
-      <Button className="mt-8" onClick={() => void signOut()}>
-        Sign out
-      </Button>
+      <Show query={me} lines={2}>
+        {(p) => (
+          <p className="mt-9 text-center text-label wrap-anywhere text-muted">
+            Signed in as {p.display_name || p.email}
+          </p>
+        )}
+      </Show>
     </Page>
   );
 }

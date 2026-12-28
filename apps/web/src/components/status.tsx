@@ -20,7 +20,7 @@ export function StatusBanner() {
   return (
     <div role="status">
       {text && (
-        <p className="border-b border-line bg-surface px-5 py-2.5 text-center text-label text-muted">
+        <p className="arrive well mx-4 mt-3 rounded-control px-4 py-2 text-center text-label text-muted">
           {text}
         </p>
       )}

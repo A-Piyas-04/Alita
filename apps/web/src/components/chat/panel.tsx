@@ -2,9 +2,10 @@
 
 import { History, Maximize2, PanelRightClose, SquarePen } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { focusComposer, panel } from "@/lib/ask";
 import { useTz } from "@/lib/data";
+import { useLeaving } from "@/lib/motion";
 import { type AgentSlug, relativeDay } from "@alita/api-client";
 import { Dialog, IconButton } from "../ui";
 import type { Thread } from "./thread";
@@ -67,15 +68,18 @@ function Earlier({ thread, onClose }: { thread: Thread; onClose: () => void }) {
 /** ALITA beside whatever is open. */
 export function ChatPanel() {
   const agent: AgentSlug | null = null;
+  const ref = useRef<HTMLElement>(null);
+  useLeaving(ref, "panel-out");
   return (
     <aside
+      ref={ref}
       aria-label="Chat with ALITA"
-      className="sticky top-0 hidden h-dvh border-l border-line lg:block"
+      className="panel plate sticky top-0 hidden h-dvh w-[380px] lg:block"
     >
       <ChatView
         agent={agent}
         header={(thread) => (
-          <div className="flex items-center justify-between gap-2 border-b border-line py-2 pr-2 pl-5">
+          <div className="flex items-center justify-between gap-2 py-2.5 pr-2 pl-5">
             <h2 className="text-label font-semibold">Chat</h2>
             <div className="flex">
               <ChatTools thread={thread} />

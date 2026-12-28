@@ -2,12 +2,12 @@
 
 import { type Insight, messageOf } from "@alita/api-client";
 import { useMutation } from "@tanstack/react-query";
-import { X } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useAsk, useShowRecovery } from "@/lib/ask";
 import { PLAN, TRUST, calls, useAction, useRefresh } from "@/lib/data";
 import { useToast } from "./toast";
-import { Button, IconButton, cx } from "./ui";
+import { Button, Menu, cx } from "./ui";
 
 const AFTER = [...PLAN, ...TRUST, "insights", "life", "activity"] as const;
 
@@ -40,13 +40,31 @@ export function InsightRow({ insight, lead }: { insight: Insight; lead?: boolean
   });
   const dismiss = useAction(() => calls.dismiss(insight.id), { refresh: AFTER });
   return (
-    <div className="flex items-start gap-2">
-      <div className="min-w-0 flex-1">
-        <p className={cx("font-medium", insight.severity === "urgent" && "text-warning")}>
-          {insight.title}
-        </p>
-        <p className="mt-0.5 text-label text-muted">{insight.body}</p>
-        <div className="mt-2 flex flex-wrap gap-2">
+    <div>
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className={cx("font-medium", insight.severity === "urgent" && "text-warning")}>
+            {insight.title}
+          </p>
+          <p className="mt-0.5 text-label text-muted">{insight.body}</p>
+        </div>
+        {/* Two ways to say no, rarely wanted, so they wait behind one button. */}
+        <Menu
+          label={`Not now: ${insight.title}`}
+          button={<MoreHorizontal size={18} aria-hidden />}
+          className="-mt-2 -mr-2 inline-flex size-10 shrink-0 items-center justify-center rounded-control text-faint transition-colors duration-(--motion-fast) hover:bg-raised hover:text-ink pointer-coarse:size-12"
+          items={[
+            {
+              label: "Not now",
+              hint: "I'll bring it up again later",
+              onSelect: () => later.mutate(),
+            },
+            { label: "Dismiss", hint: "Don't mention it again", onSelect: () => dismiss.mutate() },
+          ]}
+        />
+      </div>
+      {insight.actions.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-2.5 pb-1">
           {insight.actions.map((a, i) => (
             <Button
               key={a.kind}
@@ -58,18 +76,8 @@ export function InsightRow({ insight, lead }: { insight: Insight; lead?: boolean
               {a.label}
             </Button>
           ))}
-          <Button small look="bare" busy={later.isPending} onClick={() => later.mutate()}>
-            Not now
-          </Button>
         </div>
-      </div>
-      <IconButton
-        label={`Dismiss: ${insight.title}`}
-        disabled={dismiss.isPending}
-        onClick={() => dismiss.mutate()}
-      >
-        <X size={16} aria-hidden />
-      </IconButton>
+      )}
     </div>
   );
 }

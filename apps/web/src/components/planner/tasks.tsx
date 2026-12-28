@@ -18,7 +18,7 @@ import { useState } from "react";
 import { PLAN, calls, useAction, useLife, useOpenTasks, usePromises, useTz } from "@/lib/data";
 import { useDialog } from "../dialogs/context";
 import { Show } from "../show";
-import { Button, Empty, IconButton, Input, Section, Select, cx } from "../ui";
+import { Button, Empty, IconButton, Input, Section, Select, cx, Rows } from "../ui";
 import { type Grid, useNow } from "./grid";
 
 export function useFinish(task: Task) {
@@ -41,13 +41,13 @@ export function CheckOff({ task }: { task: Task }) {
     >
       <span
         className={cx(
-          "inline-flex size-5 items-center justify-center rounded-full border transition-colors duration-(--motion-fast)",
+          "inline-flex size-6 items-center justify-center rounded-full border transition-[color,border-color,scale] duration-(--motion-fast) group-active:scale-75",
           done
             ? "border-faint text-faint"
             : "border-faint text-transparent group-hover:border-ink group-hover:text-ink",
         )}
       >
-        <Check size={12} aria-hidden />
+        <Check size={14} aria-hidden />
       </span>
     </button>
   );
@@ -68,7 +68,7 @@ export function Rail({ grid, placed }: { grid: Grid; placed: Set<string> }) {
           return (
             <>
               <p className="mb-2 text-caption text-faint">Drag one onto the calendar.</p>
-              <ul className="max-h-[calc(100dvh-20rem)] space-y-1.5 overflow-y-auto pr-1">
+              <ul className="max-h-[calc(100dvh-20rem)] space-y-2.5 overflow-y-auto pr-1 pb-2">
                 {free.slice(0, 60).map((t) => (
                   <li key={t.id}>
                     <button
@@ -78,7 +78,7 @@ export function Rail({ grid, placed }: { grid: Grid; placed: Set<string> }) {
                         minutes: Math.min(120, t.estimate_minutes ?? 60),
                       })}
                       onClick={grid.clicked(() => open({ kind: "task", id: t.id }))}
-                      className="w-full rounded-md border border-line px-2.5 py-2 text-left text-label select-none hover:border-faint pointer-fine:cursor-grab"
+                      className="key w-full rounded-control px-3 py-2 text-left text-label select-none [--deep:2px] pointer-fine:cursor-grab"
                     >
                       <span className="block wrap-anywhere">{t.title}</span>
                       <span
@@ -154,11 +154,11 @@ export function TaskList() {
                 return (
                   inside.length > 0 && (
                     <Section key={g} title={g}>
-                      <ul className="divide-y divide-line border-y border-line">
+                      <Rows>
                         {inside.map((t) => (
                           <TaskRow key={t.id} task={t} />
                         ))}
-                      </ul>
+                      </Rows>
                     </Section>
                   )
                 );
@@ -186,11 +186,11 @@ function Finished() {
     <Show query={done}>
       {({ items }) =>
         items.length ? (
-          <ul className="divide-y divide-line border-y border-line">
+          <Rows>
             {items.map((t) => (
               <TaskRow key={t.id} task={t} />
             ))}
-          </ul>
+          </Rows>
         ) : (
           <Empty>Nothing finished yet.</Empty>
         )
@@ -259,7 +259,7 @@ function QuickAdd() {
         type="submit"
         disabled={!title.trim() || add.isPending}
         size="size-12"
-        className="border border-line"
+        className="key !text-ink"
       >
         <Plus size={18} aria-hidden />
       </IconButton>
@@ -308,7 +308,7 @@ function Promises({ title, items }: { title: string; items: Commitment[] }) {
   const at = (c: Commitment) => (c.promised_due_at ? Date.parse(c.promised_due_at) : Infinity);
   return (
     <Section title={title}>
-      <ul className="divide-y divide-line border-y border-line">
+      <Rows>
         {[...items]
           .sort((a, b) => at(a) - at(b))
           .map((c) => (
@@ -339,7 +339,7 @@ function Promises({ title, items }: { title: string; items: Commitment[] }) {
               </button>
             </li>
           ))}
-      </ul>
+      </Rows>
     </Section>
   );
 }

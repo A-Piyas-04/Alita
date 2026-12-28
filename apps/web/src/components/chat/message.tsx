@@ -14,7 +14,7 @@ import { ResultCard } from "./card";
 const Bubble = ({ children, faded }: { children: React.ReactNode; faded?: boolean }) => (
   <div
     className={cx(
-      "ml-auto w-fit max-w-[85%] rounded-card rounded-br-sm bg-raised px-4 py-2.5 whitespace-pre-wrap wrap-anywhere",
+      "plate ml-auto w-fit max-w-[85%] rounded-card rounded-br-md px-4 py-2.5 whitespace-pre-wrap wrap-anywhere",
       faded && "opacity-60",
     )}
   >
@@ -26,11 +26,14 @@ export function MessageRow({
   message: m,
   said,
   again,
+  fresh,
 }: {
   message: Message;
   /** What the user had said, for cards that offer to save it by hand. */
   said?: string;
   again: (m: Message) => Promise<void>;
+  /** It came while you were here. */
+  fresh?: boolean;
 }) {
   const tz = useTz();
   const mine = m.role === "user";
@@ -41,11 +44,11 @@ export function MessageRow({
         <Bubble>{m.content}</Bubble>
       ) : (
         <div className="max-w-[92%]">
-          <p className="whitespace-pre-wrap wrap-anywhere">{m.content}</p>
+          <p className={cx("whitespace-pre-wrap wrap-anywhere", fresh && "arrive")}>{m.content}</p>
           {m.cards.length > 0 && (
-            <ul className="mt-3 space-y-2" aria-label="What changed">
+            <ul className="mt-3 space-y-3" aria-label="What changed">
               {m.cards.map((c, i) => (
-                <ResultCard key={i} card={c} said={said} />
+                <ResultCard key={i} card={c} said={said} order={fresh ? i : undefined} />
               ))}
             </ul>
           )}
@@ -143,7 +146,7 @@ export function WaitingRow({
   go: (w: Waiting) => Promise<void>;
 }) {
   return (
-    <li>
+    <li className="said">
       <p className="sr-only">You said</p>
       <Bubble faded={w.state !== "refused"}>{w.text}</Bubble>
       {w.state !== "sending" && (

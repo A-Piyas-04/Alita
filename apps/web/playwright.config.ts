@@ -15,6 +15,8 @@ export default defineConfig({
     actionTimeout: 15_000,
     timezoneId: "Asia/Dhaka",
     locale: "en-US",
+    // What leaves stays in the picture for a moment. motion.spec.ts looks at that, the rest doesn't wait.
+    contextOptions: { reducedMotion: "reduce" },
     trace: "retain-on-failure",
     permissions: ["clipboard-read", "clipboard-write"],
   },

@@ -20,3 +20,16 @@ export function useOpenFromLink() {
     router.replace(rest.size ? `${path}?${rest}` : path);
   }, [params, path, router, open]);
 }
+
+/** The tab a screen is on. It lives in the address, so a reload or a link keeps the place. */
+export function useTab<T extends string>(tabs: readonly { value: T }[]) {
+  const params = useSearchParams();
+  const asked = params.get("tab");
+  const tab = (tabs.find((t) => t.value === asked) ?? tabs[0]!).value;
+  const set = (to: T) => {
+    const next = new URLSearchParams(params);
+    next.set("tab", to);
+    window.history.replaceState(null, "", `?${next}`);
+  };
+  return [tab, set] as const;
+}

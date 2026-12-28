@@ -12,9 +12,9 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Lock, Pin, Plus } from "lucide-react";
 import { useDeferredValue, useState } from "react";
 import { useDialog } from "@/components/dialogs/context";
-import { Page } from "@/components/shell";
+import { Back, Page } from "@/components/shell";
 import { Show } from "@/components/show";
-import { Button, Empty, Input, PageTitle, Section, Select } from "@/components/ui";
+import { Button, Empty, Input, PageTitle, Section, Select, Rows } from "@/components/ui";
 import { calls, useTz } from "@/lib/data";
 import { useOpenFromLink } from "@/lib/link";
 
@@ -32,6 +32,9 @@ export function MemoryScreen() {
   });
   return (
     <Page>
+      <Back href="/profile" small>
+        More
+      </Back>
       <PageTitle
         action={
           <Button onClick={() => open({ kind: "memory" })}>
@@ -117,7 +120,7 @@ function List({ items }: { items: Memory[] }) {
   const tz = useTz();
   const open = useDialog();
   return (
-    <ul className="divide-y divide-line border-y border-line">
+    <Rows>
       {items.map((m) => (
         <li key={m.id}>
           <button
@@ -141,6 +144,6 @@ function List({ items }: { items: Memory[] }) {
           </button>
         </li>
       ))}
-    </ul>
+    </Rows>
   );
 }

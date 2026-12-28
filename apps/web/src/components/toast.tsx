@@ -3,8 +3,9 @@
 import { messageOf } from "@alita/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
-import { createContext, use, useCallback, useState } from "react";
+import { createContext, use, useCallback, useRef, useState } from "react";
 import { api } from "@/lib/api";
+import { useLeaving } from "@/lib/motion";
 import { unwrap } from "@alita/api-client";
 import { Button, IconButton, Notes, cx } from "./ui";
 
@@ -19,6 +20,22 @@ const Context = createContext<(toast: Toast) => void>(() => undefined);
 export const useToast = () => use(Context);
 
 let next = 1;
+
+function Note({ bad, children }: { bad?: boolean; children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLeaving(ref, "note-out", { layer: "70" });
+  return (
+    <div
+      ref={ref}
+      className={cx(
+        "note float pointer-events-auto flex max-w-md items-center gap-3 rounded-card py-1.5 pr-1.5 pl-4 text-label",
+        bad && "outline outline-danger",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [shown, setShown] = useState<Shown[]>([]);
@@ -50,16 +67,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex flex-col items-center gap-2 lg:bottom-8"
+      className="pointer-events-none fixed inset-x-4 bottom-28 z-50 flex flex-col items-center gap-2 lg:bottom-8"
     >
       {shown.map((t) => (
-        <div
-          key={t.id}
-          className={cx(
-            "pointer-events-auto flex max-w-md items-center gap-3 rounded-card border bg-raised py-1.5 pr-1.5 pl-4 text-label shadow-lg",
-            t.bad ? "border-danger" : "border-line",
-          )}
-        >
+        <Note key={t.id} bad={t.bad}>
           <span className="py-1.5">{t.text}</span>
           {t.undo && (
             <Button small look="quiet" onClick={() => void undo(t)}>
@@ -69,7 +80,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           <IconButton label="Close this note" onClick={() => drop(t.id)}>
             <X size={16} aria-hidden />
           </IconButton>
-        </div>
+        </Note>
       ))}
     </div>
   );

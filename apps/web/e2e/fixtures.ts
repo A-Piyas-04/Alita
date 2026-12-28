@@ -41,6 +41,8 @@ export async function newUser(onboarded = true): Promise<User> {
       work_start: "06:00",
       work_end: "23:30",
       work_on_weekends: true,
+      // Still to come, or the next brief would be tomorrow's.
+      briefing_time: "23:59",
       quiet_start: "00:00",
       quiet_end: "00:01",
     });

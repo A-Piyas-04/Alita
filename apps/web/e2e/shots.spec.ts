@@ -15,6 +15,7 @@ const SCREENS = [
   ["activity", "/activity?tab=approvals"],
   ["everything", "/activity?tab=everything"],
   ["settings", "/settings"],
+  ["voice", "/settings?tab=voice"],
   ["profile", "/profile"],
 ] as const satisfies [string, string][];
 
