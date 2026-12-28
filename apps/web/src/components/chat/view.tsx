@@ -1,6 +1,6 @@
 "use client";
 
-import { type AgentSlug, relativeDay } from "@alita/api-client";
+import { type AgentSlug, offlineError, relativeDay } from "@alita/api-client";
 import { Fragment, useEffect, useRef } from "react";
 import { useTz } from "@/lib/data";
 import { composer, focusComposer } from "@/lib/ask";
@@ -50,7 +50,10 @@ export function ChatView({
       >
         {thread.loading && <Loading label="Loading the conversation" />}
         {thread.trouble && (
-          <Trouble error={thread.trouble.error} retry={() => void thread.trouble!.refetch()} />
+          <Trouble
+            error={thread.trouble.error ?? offlineError()}
+            retry={() => void thread.trouble!.refetch()}
+          />
         )}
         {empty && (
           <div className="flex h-full flex-col justify-center py-8">

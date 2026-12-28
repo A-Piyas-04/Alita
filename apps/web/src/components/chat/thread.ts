@@ -1,6 +1,13 @@
 "use client";
 
-import { type AgentSlug, type ChatOut, type Message, keys, newId } from "@alita/api-client";
+import {
+  type AgentSlug,
+  type ChatOut,
+  type Message,
+  keepLooking,
+  keys,
+  newId,
+} from "@alita/api-client";
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -117,11 +124,11 @@ export function useThread(agent: AgentSlug | null) {
         if (w.thread === thread && (w.state === "waiting" || stuck)) await go(w);
       }
     };
-    void flush();
-    const timer = setInterval(() => void flush(), 30_000);
-    return () => clearInterval(timer);
+    return keepLooking(flush);
   }, [online, go, thread, started]);
 
+  const stuck = (q: { data: unknown; isError: boolean; fetchStatus: string }) =>
+    q.data === undefined && (q.isError || q.fetchStatus === "paused");
   return {
     thread,
     conversation,
@@ -129,8 +136,10 @@ export function useThread(agent: AgentSlug | null) {
     history,
     messages,
     waiting,
-    loading: list.isPending || (Boolean(conversation) && history.isPending),
-    trouble: conversation && history.isError && !history.data ? history : null,
+    loading:
+      (list.isPending && list.fetchStatus !== "paused") ||
+      (Boolean(conversation) && history.isPending && history.fetchStatus !== "paused"),
+    trouble: conversation ? (stuck(history) ? history : null) : stuck(list) ? list : null,
     thinking:
       waiting.some((w) => w.state === "sending") || messages.at(-1)?.status === "processing",
     send,

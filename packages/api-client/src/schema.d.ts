@@ -1803,6 +1803,8 @@ export interface components {
              * @default false
              */
             think_harder?: boolean;
+            /** Written At */
+            written_at?: string | null;
         };
         /** ChatOut */
         ChatOut: {

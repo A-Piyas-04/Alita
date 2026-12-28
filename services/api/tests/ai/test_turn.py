@@ -65,6 +65,15 @@ def test_cards_can_be_undone(a: Person, fake: FakeProvider) -> None:
     assert a.get("/tasks")["items"] == []
 
 
+def test_asking_twice_changes_nothing_and_says_so(a: Person, fake: FakeProvider) -> None:
+    fake.script(*[turn("I'll fit it in.", tasks_create=[task("N1", "Buy milk")])] * 2)
+    a.say("buy milk")
+    out = a.say("buy milk please")
+    assert out["reply"]["content"] == "I'll fit it in. Nothing new there, so I changed nothing."
+    assert [c["title"] for c in out["reply"]["cards"]] == ["Buy milk is already on your list"]
+    assert len(a.get("/tasks")["items"]) == 1
+
+
 def test_a_card_says_what_became_of_it(a: Person, fake: FakeProvider) -> None:
     rafi = a.post("/people", {"name": "Rafi"})["id"]
     a.post("/commitments", {"title": "Client feature", "person_id": rafi})
@@ -193,6 +202,25 @@ def test_no_quota_saves_the_message_and_answers_later(
     assert [m["status"] for m in messages if m["role"] == "user"] == ["complete"]
     titles = [n["title"] for n in a.get("/notifications")["items"]]
     assert "ALITA answered your message" in titles
+
+
+def test_tomorrow_counts_from_when_it_was_written(
+    a: Person, fake: FakeProvider, at: Callable[..., Any]
+) -> None:
+    # Held on a phone since Sunday, so "tomorrow" is today, Monday.
+    a.say("call the bank tomorrow", written_at=dhaka(10, 22))
+    assert "[Written Sunday 2027-01-10T22:00" in fake.prompts[-1]
+    [bank] = a.get("/tasks")["items"]
+    assert bank["due_at"].startswith("2027-01-11")
+    # Held here overnight, until there was a model again.
+    fake.script(QuotaError(True, 0, None), QuotaError(True, 0, None))
+    a.say("finish the slides tomorrow")
+    at(hours=20)
+    worker.run_due()
+    assert "[Written Monday 2027-01-11T09:00" in fake.prompts[-1]
+    # The usual case says nothing about it, and nobody writes from the future.
+    a.say("hello", written_at=dhaka(20, 9))
+    assert "[Written" not in fake.prompts[-1]
 
 
 def test_a_hiccup_moves_on_to_the_backup(a: Person, fake: FakeProvider) -> None:

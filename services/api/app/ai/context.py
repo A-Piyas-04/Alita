@@ -18,6 +18,7 @@ from ..engine.types import Task, World
 from ..services import approvals, memories, world
 
 MAX_CHARS = 24_000
+HELD_UP = timedelta(minutes=30)
 HISTORY = 12
 WEEKDAY = "%a %d %b"
 
@@ -100,6 +101,17 @@ class _Builder:
             f"sleep {p.sleep_start:%H:%M}-{p.sleep_end:%H:%M}.\n"
             f"Free working time left today: {minutes_text(free[0])}. "
             f"Tomorrow: {minutes_text(free[1])}."
+        )
+
+    def waited(self, written: datetime) -> str:
+        """A message that was held up means the days it was written among, not today's."""
+        if self.now - written < HELD_UP:
+            return ""
+        local = to_local(written, self.prefs.tz)
+        return (
+            f"[Written {local:%A %Y-%m-%dT%H:%M} and only delivered "
+            "now. Its today, tonight, tomorrow and weekdays count from then. "
+            "If that has passed, say so and leave the date out.]\n"
         )
 
     def schedule(self) -> None:
@@ -349,6 +361,7 @@ def build(
     input_mode: str,
     vector: Sequence[float] | None,
     now: datetime,
+    written_at: datetime | None = None,
 ) -> Context:
     b = _Builder(tx, now)
     b.schedule()
@@ -360,11 +373,13 @@ def build(
     b.approvals()
     b.monitoring()
     summary, history = _history(tx, conversation_id, message_id)
-    text = _assemble(b, summary, history, message, input_mode)
+    text = _assemble(b, summary, history, message, input_mode, b.waited(written_at or now))
     return Context(text, b.handles, b.world, b.ranks, b.recoveries)
 
 
-def _assemble(b: _Builder, summary: str, history: list[str], message: str, input_mode: str) -> str:
+def _assemble(
+    b: _Builder, summary: str, history: list[str], message: str, input_mode: str, waited: str
+) -> str:
     """Longest lists give way first when the prompt gets too big. The new message never does."""
     sections = [(title, list(lines)) for title, lines in b.sections]
     history = list(history)
@@ -379,7 +394,7 @@ def _assemble(b: _Builder, summary: str, history: list[str], message: str, input
         heading += "; voice may contain recognition errors, resolve names against People)"
         if input_mode != "voice":
             heading = f"# NEW MESSAGE ({input_mode})"
-        parts.append(f"\n{heading}\n{message}")
+        parts.append(f"\n{heading}\n{waited}{message}")
         text = "\n".join(parts)
         if len(text) <= MAX_CHARS + len(message):
             return text

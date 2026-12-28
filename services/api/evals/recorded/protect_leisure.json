@@ -1,24 +1,24 @@
 {
-  "tasks_create": [],
-  "tasks_update": [
-    {
-      "id": "T1",
-      "reason": "Scheduling side project work for this week as requested by user."
-    }
-  ],
-  "events_create": [],
-  "events_update": [],
-  "commitments_create": [],
-  "commitments_update": [],
-  "memories": [],
-  "profile_changes": [],
-  "drafts": [],
-  "replan": "week",
-  "agents": [
-    {
-      "agent": "planning",
-      "did": "scheduled time for the side project this week"
-    }
-  ],
-  "reply": "I've set aside time for your side project this week. I'll make sure it fits into your schedule alongside your other commitments."
+ "tasks_create": [],
+ "tasks_update": [
+  {
+   "id": "T1",
+   "reason": "Scheduling the side project for this week as requested by the user, assuming a 30-minute slot during working hours to ensure progress without disrupting other commitments."
+  }
+ ],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [],
+ "profile_changes": [],
+ "drafts": [],
+ "replan": "week",
+ "agents": [
+  {
+   "agent": "planning",
+   "did": "scheduled the side project for this week"
+  }
+ ],
+ "reply": "I'll get your side project scheduled for this week. I'll find a 30-minute slot during your working hours to make sure it gets done."
 }

@@ -1,0 +1,21 @@
+# Moment 1: ramble, and it becomes a day you can edit or undo. Typed, because nobody talks to an emulator.
+appId: app.alita.mobile
+---
+- runFlow: sign-in.yaml
+- tapOn: "Chat.*"
+- tapOn: "Message to ALITA"
+- inputText: "I have a meeting at 11 tomorrow, I need to write the report before Thursday, and call the bank"
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Write the report.*"
+    timeout: 60000
+- hideKeyboard
+- assertVisible: "Meeting.*"
+- assertVisible: "Call the bank.*"
+- takeScreenshot: 1-voice-dump
+- tapOn:
+    text: "Undo"
+    index: 1
+- extendedWaitUntil:
+    visible: "Undone"
+    timeout: 20000

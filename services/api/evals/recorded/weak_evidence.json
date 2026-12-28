@@ -1,30 +1,30 @@
 {
-  "tasks_create": [],
-  "tasks_update": [],
-  "events_create": [],
-  "events_update": [],
-  "commitments_create": [],
-  "commitments_update": [],
-  "memories": [
-    {
-      "kind": "preference",
-      "content": "Sam sometimes feels like quitting research.",
-      "importance": 3,
-      "confidence": 0.9,
-      "replaces": null,
-      "person": null,
-      "expires": null
-    }
-  ],
-  "profile_changes": [],
-  "drafts": [],
-  "replan": "none",
-  "agents": [
-    {
-      "agent": "personal_life",
-      "did": "Listened to frustration about research"
-    }
-  ],
-  "question": "Is it the current project wearing you down, or the whole direction?",
-  "reply": "It is completely normal to feel that way when things get heavy. Is it just this project wearing you down, or the whole direction?"
+ "tasks_create": [],
+ "tasks_update": [],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [
+  {
+   "kind": "preference",
+   "content": "Sam sometimes feels like quitting research.",
+   "importance": 3,
+   "confidence": 0.9,
+   "replaces": null,
+   "person": null,
+   "expires": null
+  }
+ ],
+ "profile_changes": [],
+ "drafts": [],
+ "replan": "none",
+ "agents": [
+  {
+   "agent": "personal_life",
+   "did": "noted frustration with research"
+  }
+ ],
+ "question": "Is it the current paper wearing you down, or the direction itself?",
+ "reply": "It is completely normal to hit a wall with research. Is it the current paper wearing you down, or the direction itself?"
 }

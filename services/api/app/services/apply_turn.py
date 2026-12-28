@@ -100,6 +100,7 @@ class Turn:
     new_events: list[str] = field(default_factory=list)
     needs_plan: bool = False
     asked: int = 0
+    repeats: int = 0  # asked for again while already there
     bulk: list[dict[str, Any]] | None = None  # collects changes when there are too many at once
     renegotiated: dict[str, datetime | None] = field(default_factory=dict)
 
@@ -258,6 +259,7 @@ def _create_tasks(t: Turn, items: list[TaskCreate]) -> None:
         if twin:
             t.refs[item.ref] = twin
             t.card("notice", f"{title} is already on your list", None)
+            t.repeats += 1
             continue
         due = t.moment(item.due, title)
         work_at = t.moment(item.work_at, title)
@@ -386,6 +388,7 @@ def _create_events(t: Turn, items: list[Any]) -> None:
         )
         if twin:
             t.card("notice", f"{item.title} is already on your calendar", None)
+            t.repeats += 1
             continue
         people = [p for p in (t.person(n) for n in item.people) if p]
         unknown = [n for n in item.people if not t.person(n)]
@@ -1090,6 +1093,8 @@ def _finish(t: Turn, result: TurnResult) -> Result:
     question = (result.question or "").strip()
     if question and question.lower() not in reply.lower() and "?" not in reply:
         reply = f"{reply} {question}"
+    if t.repeats and not t.did and not t.asked:
+        t.note("Nothing new there, so I changed nothing.")
     if t.asked:
         t.notes.append("That needs your OK first." if t.asked == 1 else "Those need your OK first.")
     extra = [n for n in t.notes if n.lower() not in reply.lower()]

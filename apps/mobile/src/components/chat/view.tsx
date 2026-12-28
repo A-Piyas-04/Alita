@@ -1,4 +1,4 @@
-import { type AgentSlug, type Message, relativeDay } from "@alita/api-client";
+import { type AgentSlug, type Message, offlineError, relativeDay } from "@alita/api-client";
 import { History, SquarePen } from "@/components/icons";
 import { useState } from "react";
 import { FlatList, KeyboardAvoidingView, View } from "react-native";
@@ -48,14 +48,20 @@ export function ChatView({
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       {header(<ChatTools thread={thread} />)}
       <View style={{ flex: 1 }}>
-        {thread.loading || thread.trouble || !lines.length ? (
+        {thread.trouble && (
+          <View style={{ paddingHorizontal: 20 }}>
+            <Trouble
+              error={thread.trouble.error ?? offlineError()}
+              retry={() => void thread.trouble!.refetch()}
+            />
+          </View>
+        )}
+        {(thread.loading || !lines.length) && !thread.trouble ? (
           <View style={{ flex: 1, paddingHorizontal: 20, justifyContent: "center" }}>
             {thread.loading ? (
               <View style={{ flex: 1 }}>
                 <Loading label="Loading the conversation" />
               </View>
-            ) : thread.trouble ? (
-              <Trouble error={thread.trouble.error} retry={() => void thread.trouble!.refetch()} />
             ) : (
               <Opening start={start} />
             )}

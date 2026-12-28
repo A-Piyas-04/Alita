@@ -29,6 +29,9 @@ const HOUR = 60;
 const GUTTER = 52;
 const px = (minutes: number) => (minutes / 60) * HOUR;
 
+/** A half hour is only so tall, so text in the day grows less than elsewhere. */
+const LARGEST = 1.25;
+
 /** One day from midnight to midnight. Events are solid, planned work is outlined. */
 export function DayView({ plan, day, today }: { plan: Planner; day: string; today: string }) {
   const c = useColors();
@@ -67,9 +70,10 @@ export function DayView({ plan, day, today }: { plan: Planner; day: string; toda
                 size="caption"
                 tone="faint"
                 num
-                maxFontSizeMultiplier={1.1}
+                maxFontSizeMultiplier={1}
                 accessible={false}
                 importantForAccessibility="no"
+                numberOfLines={1}
                 style={styles.hourText}
               >
                 {`${(i + 1) % 12 || 12} ${i + 1 < 12 ? "AM" : "PM"}`}
@@ -240,6 +244,7 @@ function Thing({ placed: p }: { placed: Placed }) {
           tone={status === "missed" ? "faint" : status === "done" ? "muted" : "text"}
           struck={status === "missed"}
           numberOfLines={height < 44 ? 1 : undefined}
+          maxFontSizeMultiplier={LARGEST}
           style={{ flex: 1 }}
         >
           {item.title}
@@ -247,7 +252,7 @@ function Thing({ placed: p }: { placed: Placed }) {
         {Mark && <Mark size={13} color={c.textMuted} style={{ marginTop: 3 }} />}
       </View>
       {height >= 44 && (
-        <T size="caption" tone="muted" num>
+        <T size="caption" tone="muted" num numberOfLines={1} maxFontSizeMultiplier={LARGEST}>
           {clock(item.from, tz)} to {clock(item.to, tz)}
         </T>
       )}

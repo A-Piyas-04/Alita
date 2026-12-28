@@ -1,80 +1,81 @@
 {
-  "tasks_create": [
-    {
-      "ref": "N1",
-      "title": "Finish backend integration",
-      "due": null,
-      "due_kind": "none",
-      "importance": 3,
-      "consequence_level": 2,
-      "miss_consequence": null,
-      "estimate_minutes": 120,
-      "estimate_is_from_user": false,
-      "area": "Professional",
-      "project": null,
-      "depends_on": [],
-      "not_before": null,
-      "work_at": null
-    },
-    {
-      "ref": "N2",
-      "title": "Call friend",
-      "due": null,
-      "due_kind": "none",
-      "importance": 2,
-      "consequence_level": 1,
-      "miss_consequence": null,
-      "estimate_minutes": 30,
-      "estimate_is_from_user": false,
-      "area": "Social",
-      "project": null,
-      "depends_on": [],
-      "not_before": null,
-      "work_at": null
-    },
-    {
-      "ref": "N3",
-      "title": "Send CV",
-      "due": "2027-01-13T23:59:00",
-      "due_kind": "soft",
-      "importance": 3,
-      "consequence_level": 2,
-      "miss_consequence": null,
-      "estimate_minutes": 45,
-      "estimate_is_from_user": false,
-      "area": "Professional",
-      "project": null,
-      "depends_on": [],
-      "not_before": null,
-      "work_at": null
-    }
-  ],
-  "tasks_update": [],
-  "events_create": [
-    {
-      "ref": "E1",
-      "title": "Meeting",
-      "start": "2027-01-12T11:00:00",
-      "end": "2027-01-12T12:00:00",
-      "all_day": false,
-      "flexibility": "fixed",
-      "area": null,
-      "people": []
-    }
-  ],
-  "events_update": [],
-  "commitments_create": [],
-  "commitments_update": [],
-  "memories": [],
-  "profile_changes": [],
-  "drafts": [],
-  "replan": "week",
-  "agents": [
-    {
-      "agent": "planning",
-      "did": "Scheduled new tasks and meeting for tomorrow"
-    }
-  ],
-  "question": null,
-  "reply": "I've added your meeting tomorrow at 11, along with the backend integration, your call, and sending your CV before Thursday. You have enough time across the week, but I'd tackle the backend integration first since it's the heaviest task."
+ "tasks_create": [
+  {
+   "ref": "N1",
+   "title": "Finish the backend integration",
+   "due": null,
+   "due_kind": "none",
+   "importance": 3,
+   "consequence_level": 2,
+   "miss_consequence": null,
+   "estimate_minutes": 180,
+   "estimate_is_from_user": false,
+   "area": "Professional",
+   "project": null,
+   "depends_on": [],
+   "not_before": null,
+   "work_at": null
+  },
+  {
+   "ref": "N2",
+   "title": "Call friend",
+   "due": "2027-01-12T21:00",
+   "due_kind": "soft",
+   "importance": 2,
+   "consequence_level": 0,
+   "miss_consequence": null,
+   "estimate_minutes": 30,
+   "estimate_is_from_user": false,
+   "area": "Social",
+   "project": null,
+   "depends_on": [],
+   "not_before": null,
+   "work_at": null
+  },
+  {
+   "ref": "N3",
+   "title": "Send CV",
+   "due": "2027-01-13T23:59",
+   "due_kind": "hard",
+   "importance": 3,
+   "consequence_level": 2,
+   "miss_consequence": null,
+   "estimate_minutes": 60,
+   "estimate_is_from_user": false,
+   "area": "Professional",
+   "project": null,
+   "depends_on": [],
+   "not_before": null,
+   "work_at": null
+  }
+ ],
+ "tasks_update": [],
+ "events_create": [
+  {
+   "ref": "E1",
+   "title": "Meeting",
+   "start": "2027-01-12T11:00",
+   "end": null,
+   "all_day": false,
+   "flexibility": "fixed",
+   "area": "Professional",
+   "people": []
+  }
+ ],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [],
+ "profile_changes": [],
+ "drafts": [],
+ "research_question": null,
+ "replan": "week",
+ "agents": [
+  {
+   "agent": "planning",
+   "did": "Scheduled meeting and tasks for tomorrow and the week"
+  }
+ ],
+ "question": null,
+ "reply": "I've added your meeting tomorrow at 11, and set up tasks for the backend integration, calling your friend, and sending your CV. You have enough time this week, but I'll prioritize the CV and backend work first."
 }

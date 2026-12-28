@@ -1,40 +1,31 @@
 {
-  "tasks_create": [],
-  "tasks_update": [],
-  "events_create": [
-    {
-      "ref": "N1",
-      "title": "Client call",
-      "start": "2027-01-12T10:00:00",
-      "end": "2027-01-12T11:00:00",
-      "all_day": false,
-      "flexibility": "fixed",
-      "area": "Professional"
-    }
-  ],
-  "events_update": [],
-  "commitments_create": [],
-  "commitments_update": [],
-  "memories": [
-    {
-      "kind": "fact",
-      "content": "Sam has a client call scheduled for Tuesday, January 12, 2027, at 10:00 AM for one hour.",
-      "importance": 3,
-      "confidence": 1.0
-    }
-  ],
-  "profile_changes": [],
-  "drafts": [],
-  "replan": "tomorrow",
-  "agents": [
-    {
-      "agent": "planning",
-      "did": "scheduled the client call for tomorrow morning"
-    },
-    {
-      "agent": "memory",
-      "did": "recorded the client call details"
-    }
-  ],
-  "reply": "I've added the client call to your calendar for tomorrow at 10 AM. I'll make sure your schedule is clear for that hour."
+ "tasks_create": [],
+ "tasks_update": [],
+ "events_create": [
+  {
+   "ref": "E1",
+   "title": "Client call",
+   "start": "2027-01-12T10:00",
+   "end": "2027-01-12T11:00",
+   "all_day": false,
+   "flexibility": "fixed",
+   "area": "Professional",
+   "people": []
+  }
+ ],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [],
+ "profile_changes": [],
+ "drafts": [],
+ "replan": "tomorrow",
+ "agents": [
+  {
+   "agent": "planning",
+   "did": "added client call event"
+  }
+ ],
+ "question": null,
+ "reply": "I'll put the client call tomorrow at 10 AM for an hour and replan your day."
 }

@@ -64,6 +64,7 @@ export function createOutbox(box: Kept<Waiting[]>, send: Calls["send"]) {
         input_mode: message.voice ? "voice" : "text",
         think_harder: message.harder,
         agent: message.agent,
+        written_at: message.at,
       });
       forget(id);
       box.write(
@@ -92,4 +93,24 @@ export function createOutbox(box: Kept<Waiting[]>, send: Calls["send"]) {
   }
 
   return { put, deliver, forget };
+}
+
+/** A phone says "online" a moment before it really is, so look again soon, then now and then. */
+const LOOKS = [0, 1_000, 3_000, 10_000, 30_000];
+
+/** Runs now and keeps running until the returned function is called. Never twice at once. */
+export function keepLooking(run: () => Promise<unknown>): () => void {
+  let timer: ReturnType<typeof setTimeout>;
+  let stopped = false;
+  const next = (i: number) => {
+    timer = setTimeout(async () => {
+      await run().catch(() => undefined);
+      if (!stopped) next(Math.min(i + 1, LOOKS.length - 1));
+    }, LOOKS[i]);
+  };
+  next(0);
+  return () => {
+    stopped = true;
+    clearTimeout(timer);
+  };
 }

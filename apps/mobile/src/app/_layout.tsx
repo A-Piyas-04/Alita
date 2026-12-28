@@ -45,7 +45,12 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeContext value={theme}>
-        <PersistQueryClientProvider client={client} persistOptions={persistOptions}>
+        <PersistQueryClientProvider
+          client={client}
+          persistOptions={persistOptions}
+          // What was kept is shown at once and then checked: things change while the app is closed.
+          onSuccess={() => client.invalidateQueries()}
+        >
           <ToastProvider>
             <SessionProvider>
               <Door />

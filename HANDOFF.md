@@ -1,0 +1,72 @@
+# Handoff
+
+ALITA V1 is built and tested on this computer. **Nothing has been deployed**, and no cloud project, account or git remote was created. When you are ready, [DEPLOY.md](DEPLOY.md) takes you through it in about an hour.
+
+## What you must do
+
+1. **Look at `.env.example`.** It contains what looks like a real Gemini key. The file was never committed, but the name suggests it is safe to share, and it isn't. Delete the key from it. If you ever sent that file to anyone, make a new key in Google AI Studio and put it in `.env`.
+2. **Deploy**, following [DEPLOY.md](DEPLOY.md): Supabase, then two Vercel projects, then the APK. All free, no card.
+3. **Do the eight checks** at the end of DEPLOY.md. They cover what can't be tested before deployment.
+4. Optional, each on its own: Firebase (notifications when the app has been closed for long), Google Calendar both ways, Tavily (better research). ALITA works without them and says what is missing.
+
+## Run it on this computer
+```bash
+pnpm install
+pnpm run setup      # creates two local secrets in .env and lists what is present
+pnpm db:start       # local Supabase, needs Docker
+pnpm dev            # web on http://localhost:3000, API on http://localhost:8000
+pnpm db:cron        # second terminal: plays the scheduler, for briefs and nudges
+```
+Open http://localhost:3000 and create an account. Any email works locally. The phone app and all other commands are in [README.md](README.md).
+
+## What is finished
+
+All twenty features in `docs/01-PRODUCT.md`:
+
+| | Feature | State |
+|---|---|---|
+| F1 F16 | Voice and text chat, read-aloud | Done. See "Not verified" for real speech |
+| F2 F3 F4 F5 | Extraction, tasks, rescheduling, promises | Done |
+| F6 F7 F14 | Memory, life profile, Life Hub | Done |
+| F8 F9 | Briefs, reviews, nudges, calm notifications | Done. 14 simulated days pass |
+| F10 F11 F12 | Agents, approvals, activity with undo | Done |
+| F13 F15 F17 | Planner, decisions, same everywhere | Done |
+| F18 | Calendar | Private link (ICS) works. Google two-way needs your OAuth keys |
+| F19 | Research | Works with Wikipedia and links you give, and says "limited sources". Better with a Tavily key |
+| F20 | Out-of-quota mode | Done |
+
+### How it was tested
+@@RESULTS@@
+
+### Failures tested on purpose
+| Failure | Where it is tested |
+|---|---|
+| Gemini down for a day, quota gone at 10 AM | `test_no_quota_saves_the_message_and_answers_later`, `test_briefs_come_without_the_model`, `states.spec.ts` (out of quota) |
+| Database connection dropped mid-turn | `test_a_broken_turn_leaves_nothing_half_done` |
+| Same message sent twice, a job run twice | `test_the_same_message_twice_is_one_turn`, `test_a_claimed_job_isnt_claimed_twice`, `test_the_brief_is_written_once_and_told_once` |
+| Two devices editing one task | `test_two_devices_editing_the_same_task_keep_both_changes`, `states.spec.ts` (two screens) |
+| Phone offline for two days | `outbox.test.ts` on both clients, `test_tomorrow_counts_from_when_it_was_written`, airplane mode on the emulator |
+| Travel to another time zone | `test_moving_to_another_time_zone_moves_the_brief` |
+| Microphone denied, no speech engine | `voice.test.ts`, `states.spec.ts` (the microphone) |
+| An event moved over a locked block | `test_locked_and_imminent_blocks_never_move`, `test_conflicts_and_overload` |
+| 500 open tasks | `test_five_hundred_open_tasks` |
+| A 4,000-character dump, Bangla | `test_long_bangla_voice_dumps_fit`, eval `banglish` |
+| A calendar entry with orders for the AI | `test_calendar_text_is_only_data`, eval `injection_in_calendar` |
+
+## Not verified
+These need a deployment, a key or a real phone:
+
+- **The hosted services**: Supabase cloud, Vercel, the EAS build. Locally the same migrations ran on a real Supabase in Docker, and production builds pass.
+- **Real speech.** On the emulator Google's recogniser starts, listens and stops, but nobody spoke to it. Try English and Bangla on your phone. If a language is missing, ALITA says how to add it.
+- **Notifications through Firebase.** Without Firebase the phone sets its own alarms, and that was tested on the emulator with the app closed. Some brands (Xiaomi, Oppo, Vivo, Samsung) stop background apps. If reminders are late, set ALITA to "unrestricted" in the phone's battery settings.
+- **Google Calendar and Tavily** ran against stand-ins only.
+- **Phones older than Android 15.** The emulator runs Android 15.
+
+## Good to know
+
+- **Free AI allowance.** About 500 requests a day; one message costs one. ALITA limits herself and keeps a share for you. @@QUOTA@@ The free plan lets Google use what you send to improve its products. The app says so at sign-up and in Settings.
+- **`CREDENTIALS_KEY`** encrypts calendar access. Keep a copy somewhere safe.
+- **The APK is signed with Android's standard development key.** Fine for your own phone, not for a store. From 2027 Google extends developer verification to more countries; DEPLOY.md says what to do.
+- **Known audit findings.** `pip-audit` is clean. `pnpm audit` lists findings in `css-what`, `domutils`, `glob` and `minimatch`, which come with the SVG library and test tools and never see outside input (D-62 in [DECISIONS.md](DECISIONS.md)).
+- **Disk space.** `.android-sdk`, `.gradle-home`, `.cxx` and `.cache` (all ignored by git) hold the Android tools and leftovers of builds. Delete them to win back @@DISK@@. `pnpm apk` then needs Android Studio, or use the EAS way.
+- **Leftovers on this computer.** Docker still has the local Supabase (`pnpm db:stop`) and a small test database (`docker rm -f alita-test-db`). Both hold invented people only.

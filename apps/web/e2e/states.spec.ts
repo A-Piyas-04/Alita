@@ -80,6 +80,27 @@ test("trouble: every screen says what happened and offers another try", async ({
   await expect(page.getByText("No notifications yet")).toBeVisible();
 });
 
+test("trouble inside a dialog is said there, not behind it", async ({ page, user }) => {
+  const { late } = await fill(user);
+  await page.goto(`/planner?task=${late}`);
+  const form = page.getByRole("dialog", { name: "Task" });
+  await expect(form).toBeVisible();
+  await page.route(`${API}/v1/**`, (route) =>
+    route.request().method() === "GET"
+      ? route.fallback()
+      : route.fulfill({
+          status: 500,
+          headers: { "access-control-allow-origin": "*" },
+          json: { error: { code: "internal", message: "Something broke on my side." } },
+        }),
+  );
+  await form.getByRole("button", { name: "I couldn't finish it" }).click();
+  await expect(form.getByText("Something broke on my side.")).toBeInViewport();
+  // On top for real: something behind the dialog couldn't be pressed.
+  await form.getByRole("button", { name: "Close this note" }).click();
+  await expect(form.getByText("Something broke on my side.")).toBeHidden();
+});
+
 test("empty: a new person sees what each place is for", async ({ page, user }) => {
   void user;
   for (const [path, words] of [

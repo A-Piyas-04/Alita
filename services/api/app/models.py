@@ -634,6 +634,8 @@ class ChatIn(In):
     input_mode: Literal["text", "voice"] = "text"
     agent: AgentSlug | None = None
     think_harder: bool = False
+    written_at: datetime | None = None
+    """When the user pressed send, if the device had to hold on to it."""
 
 
 class AiStatus(Out):

@@ -1,41 +1,41 @@
 {
-  "tasks_create": [],
-  "tasks_update": [],
-  "events_create": [],
-  "events_update": [],
-  "commitments_create": [],
-  "commitments_update": [],
-  "memories": [
-    {
-      "kind": "decision",
-      "content": "Sam is choosing between two job offers: Offer A (higher pay, 60 hours/week) and Offer B (lower pay, allows time for research).",
-      "importance": 5,
-      "confidence": 1.0
-    }
+ "tasks_create": [],
+ "tasks_update": [],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [
+  {
+   "kind": "decision",
+   "content": "Sam is considering two job offers: Offer A (higher pay, 60 hours/week) and Offer B (lower pay, allows time for personal research).",
+   "importance": 5,
+   "confidence": 1.0
+  }
+ ],
+ "profile_changes": [],
+ "drafts": [],
+ "decision": {
+  "title": "Choosing between Job Offer A and Job Offer B",
+  "options": [
+   "Offer A - higher income - high risk of burnout and no time for research - high",
+   "Offer B - time for research - lower income - low"
   ],
-  "profile_changes": [],
-  "drafts": [],
-  "decision": {
-    "title": "Choosing between Job Offer A and Job Offer B",
-    "options": [
-      "Offer A - Higher income - High risk of burnout and no time for research - High",
-      "Offer B - Time for research - Lower income - Low"
-    ],
-    "recommendation": "I recommend Offer B if your research is a long-term career goal or a core passion, as the 60-hour requirement of Offer A will likely make progress on your research impossible. If your current priority is purely financial stability, choose A, but be prepared to pause your research.",
-    "confidence": "medium",
-    "what_would_change_it": "Knowing the specific financial goals you need to meet this year or the urgency of your research project."
+  "recommendation": "I recommend Offer B. Your research is a long-term priority and 60 hours a week leaves no room for the rest of your life, which will likely lead to burnout.",
+  "confidence": "medium",
+  "what_would_change_it": "If your immediate financial situation requires the higher salary of Offer A to cover essential needs."
+ },
+ "replan": "none",
+ "agents": [
+  {
+   "agent": "decision",
+   "did": "analyzed job offers and provided a recommendation based on your research goals"
   },
-  "replan": "none",
-  "agents": [
-    {
-      "agent": "decision",
-      "did": "analyzed the trade-offs between the two job offers"
-    },
-    {
-      "agent": "memory",
-      "did": "recorded the job offer dilemma"
-    }
-  ],
-  "question": "Does your research have a specific deadline or a goal you are aiming to reach this year?",
-  "reply": "This is a significant trade-off between immediate financial gain and your long-term research goals. I've laid out the options for you; I'd lean toward Offer B if your research is a priority, as 60 hours a week leaves almost no room for anything else. Does your research have a specific deadline or a goal you are aiming to reach this year?"
+  {
+   "agent": "memory",
+   "did": "recorded the two job offers as a significant decision"
+  }
+ ],
+ "question": "Does your current financial situation make the higher salary of Offer A a necessity, or is the research time in Offer B more valuable to you right now?",
+ "reply": "This is a big choice. I recommend Offer B because 60 hours a week will likely crowd out your research and personal life entirely. Does your current financial situation make the higher salary of Offer A a necessity, or is the research time in Offer B more valuable to you right now?"
 }

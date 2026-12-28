@@ -4,7 +4,6 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch as NativeSwitch,
   TextInput,
   type TextInputProps,
   View,
@@ -227,16 +226,25 @@ export function Switch({
 }) {
   const c = useColors();
   return (
-    <View style={styles.switch}>
-      <NativeSwitch
-        accessibilityLabel={label}
-        value={checked}
-        onValueChange={onChange}
-        disabled={disabled}
-        trackColor={{ false: c.border, true: c.text }}
-        thumbColor={checked ? c.bg : c.textFaint}
-      />
-    </View>
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked, disabled }}
+      disabled={disabled}
+      onPress={() => onChange(!checked)}
+      style={[styles.switch, disabled && { opacity: 0.5 }]}
+    >
+      <View
+        style={[
+          styles.track,
+          checked
+            ? { backgroundColor: c.text, borderColor: c.text, alignItems: "flex-end" }
+            : { borderColor: c.textFaint },
+        ]}
+      >
+        <View style={[styles.thumb, { backgroundColor: checked ? c.bg : c.textFaint }]} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -449,7 +457,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  switch: { minHeight: TOUCH, minWidth: TOUCH, alignItems: "center", justifyContent: "center" },
+  switch: { minHeight: TOUCH, minWidth: TOUCH, alignItems: "flex-end", justifyContent: "center" },
+  track: {
+    width: 44,
+    height: 26,
+    borderRadius: 13,
+    borderWidth: 1,
+    padding: 3,
+    justifyContent: "center",
+  },
+  thumb: { width: 18, height: 18, borderRadius: 9 },
   toggle: { flexDirection: "row", alignItems: "center", gap: 16, paddingVertical: 4 },
   tab: {
     minHeight: TOUCH,

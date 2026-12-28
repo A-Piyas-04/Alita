@@ -1,27 +1,33 @@
 {
-  "tasks_create": [],
-  "tasks_update": [
-    {
-      "id": "T1",
-      "status": "in_progress",
-      "user_confirmed": true,
-      "reason": "User said they worked on the backend a bit."
-    }
-  ],
-  "events_create": [],
-  "events_update": [],
-  "commitments_create": [],
-  "commitments_update": [],
-  "memories": [],
-  "profile_changes": [],
-  "drafts": [],
-  "replan": "none",
-  "agents": [
-    {
-      "agent": "planning",
-      "did": "Updated backend task status to in progress."
-    }
-  ],
-  "question": null,
-  "reply": "I've marked the backend integration as in progress."
+ "tasks_create": [],
+ "tasks_update": [
+  {
+   "id": "T1",
+   "status": "in_progress",
+   "title": null,
+   "due": null,
+   "importance": null,
+   "estimate_minutes": null,
+   "actual_minutes": null,
+   "work_at": null,
+   "user_confirmed": true,
+   "reason": "The user reported they worked on the backend integration."
+  }
+ ],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [],
+ "profile_changes": [],
+ "drafts": [],
+ "replan": "none",
+ "agents": [
+  {
+   "agent": "planning",
+   "did": "Updated task status to in_progress."
+  }
+ ],
+ "question": null,
+ "reply": "I have marked the backend integration as in progress."
 }

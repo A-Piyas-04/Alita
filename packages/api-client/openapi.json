@@ -1467,6 +1467,18 @@
             "default": false,
             "title": "Think Harder",
             "type": "boolean"
+          },
+          "written_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Written At"
           }
         },
         "required": [

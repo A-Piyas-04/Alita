@@ -20,6 +20,7 @@ const PROBLEM: Partial<Record<ExpoSpeechRecognitionErrorCode, string>> = {
 /** Pauses, not problems. The recogniser starts again. */
 const PAUSES = new Set<string>(["no-speech", "speech-timeout", "aborted"]);
 const QUIET_AFTER = 3000;
+const DEAF_AFTER = 2000;
 const CONTINUOUS_SINCE = 33;
 
 export interface Listening {
@@ -74,7 +75,15 @@ export function useListening(
       clearTimeout(quietTimer);
       quietTimer = setTimeout(() => setState((s) => ({ ...s, quiet: true })), QUIET_AFTER);
     };
-    const listen = () =>
+    // Some recognisers stop after a silence and tell nobody. While they work they report the
+    // loudness ten times a second, so a gap means that nobody is listening any more.
+    let pulse: ReturnType<typeof setTimeout> | undefined;
+    const alive = () => {
+      clearTimeout(pulse);
+      pulse = setTimeout(() => Ear.abort(), DEAF_AFTER);
+    };
+    const listen = () => {
+      clearTimeout(pulse);
       Ear.start({
         lang,
         interimResults: true,
@@ -82,6 +91,7 @@ export function useListening(
         contextualStrings: [...names],
         volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
       });
+    };
     const subs = [
       Ear.addListener("result", ({ isFinal, results }) => {
         interim = results[0]?.transcript ?? "";
@@ -89,9 +99,10 @@ export function useListening(
         setState((s) => ({ ...s, text: said(), quiet: false }));
         hush();
       }),
-      Ear.addListener("volumechange", ({ value }) =>
-        setState((s) => ({ ...s, level: Math.max(0, Math.min(1, value / 10)) })),
-      ),
+      Ear.addListener("volumechange", ({ value }) => {
+        alive();
+        setState((s) => ({ ...s, level: Math.max(0, Math.min(1, value / 10)) }));
+      }),
       Ear.addListener("error", ({ error }) => {
         if (PAUSES.has(error)) return;
         // What was already heard is worth keeping, whatever went wrong after it.
@@ -111,6 +122,7 @@ export function useListening(
     const finish = () => {
       open = false;
       clearTimeout(quietTimer);
+      clearTimeout(pulse);
       for (const s of subs) s.remove();
       stopper.current = null;
     };

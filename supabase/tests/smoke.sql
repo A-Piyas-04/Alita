@@ -6,8 +6,8 @@ insert into auth.users (id, email, raw_user_meta_data) values
  ('00000000-0000-0000-0000-00000000000b','b@test.dev','{}');
 
 do $$ begin
-  assert (select count(*) from public.life_areas where user_id::text like '%a') = 8, 'bootstrap areas';
-  assert (select count(*) from public.agent_settings where user_id::text like '%a') = 9, 'bootstrap agents';
+  assert (select count(*) from public.life_areas where user_id = '00000000-0000-0000-0000-00000000000a') = 8, 'bootstrap areas';
+  assert (select count(*) from public.agent_settings where user_id = '00000000-0000-0000-0000-00000000000a') = 9, 'bootstrap agents';
 end $$;
 
 insert into public.tasks (user_id,title) values

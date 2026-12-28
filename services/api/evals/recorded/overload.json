@@ -1,24 +1,23 @@
 {
-  "tasks_create": [],
-  "tasks_update": [],
-  "events_create": [],
-  "events_update": [],
-  "commitments_create": [],
-  "commitments_update": [],
-  "memories": [],
-  "profile_changes": [],
-  "drafts": [],
-  "replan": "today",
-  "agents": [
-    {
-      "agent": "planning",
-      "did": "evaluated workload and identified critical items for today"
-    },
-    {
-      "agent": "monitoring",
-      "did": "highlighted overloaded schedule and unyielding deadlines"
-    }
-  ],
-  "question": null,
-  "reply": "Your lab report first, because it is due tonight. Then the slides. The side project can wait."
+ "tasks_create": [],
+ "tasks_update": [],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [],
+ "profile_changes": [],
+ "drafts": [],
+ "replan": "today",
+ "agents": [
+  {
+   "agent": "planning",
+   "did": "analyzed today's workload and identified conflicts"
+  },
+  {
+   "agent": "monitoring",
+   "did": "flagged that slides and lab report exceed available time"
+  }
+ ],
+ "reply": "You have five hours of work due today but only 48 minutes free before your classes. I recommend focusing on the slides first since they are critical, but you will need to move the lab report to tomorrow. The side project will have to wait."
 }

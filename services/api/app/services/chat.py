@@ -22,6 +22,7 @@ from . import apply_turn, clock, queue, runs, world
 log = logging.getLogger("alita")
 PER_MINUTE = 20
 STUCK = timedelta(minutes=3)
+LONGEST_WAIT = timedelta(days=14)
 SUMMARISE_AFTER = 30
 KEEP_VERBATIM = context.HISTORY
 CONFUSED = (
@@ -165,6 +166,11 @@ def _repeat(tx: Tx, user_id: UUID, client_id: UUID) -> m.ChatOut | None:
     )
 
 
+def _written(at: datetime | None, now: datetime) -> datetime:
+    """A device's clock can be wrong, but a message is never from the future or from last month."""
+    return min(now, max(at, now - LONGEST_WAIT)) if at else now
+
+
 def send(user_id: UUID, body: m.ChatIn) -> m.ChatOut:
     text, _ = redact(body.text)
     with user_tx(user_id) as tx:
@@ -180,14 +186,16 @@ def send(user_id: UUID, body: m.ChatIn) -> m.ChatOut:
         conversation_id = _conversation(tx, body)
         row = tx.one(
             """insert into messages (user_id, conversation_id, role, content, input_mode, status,
-                 client_message_id)
-               values (%(uid)s, %(conv)s, 'user', %(text)s, %(mode)s, 'processing', %(client)s)
+                 client_message_id, written_at)
+               values (%(uid)s, %(conv)s, 'user', %(text)s, %(mode)s, 'processing', %(client)s,
+                 %(written)s)
                returning *""",
             {
                 "conv": conversation_id,
                 "text": text,
                 "mode": body.input_mode,
                 "client": body.client_message_id,
+                "written": _written(body.written_at, clock.now()),
             },
         )
         assert row is not None
@@ -322,6 +330,7 @@ def answer(
             input_mode=row["input_mode"],
             vector=vector,
             now=now,
+            written_at=row["written_at"],
         )
     first = agent or (thread["agent"] if thread else None)
     parts = prompt.fragments(enabled, first)

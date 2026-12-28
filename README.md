@@ -1,10 +1,65 @@
-# ALITA build kit
+# ALITA
 
-**A**utonomous **L**ayer of **I**ntelligent **T**hinking **A**gents: a personal AI chief of staff for Android and web, designed to run at $0.
+**A**utonomous **L**ayer of **I**ntelligent **T**hinking **A**gents: a personal AI chief of staff. Say what's on your mind, by voice or text, and it becomes an organised day. ALITA keeps track of what you promised to whom, moves work when plans change, speaks up when something matters, and asks before anything that touches other people.
 
-- **Owner:** open `START_HERE.md`.
-- **Claude Code:** open `CLAUDE.md`.
+One shared brain, two apps: a web app and an Android app. Designed to run at $0.
 
-`docs/` specification and plan · `spec/` prompts, AI contract, evals, design tokens · `supabase/` database, tested · `brand/` logos and icons · `.claude/` permissions, rules and the `/continue-build` skill (a hidden folder: keep it when copying).
+| | |
+|---|---|
+| [DEPLOY.md](DEPLOY.md) | Put it online and on your phone, step by step |
+| [HANDOFF.md](HANDOFF.md) | What is finished, what is left for the owner, what isn't verified |
+| [DECISIONS.md](DECISIONS.md) | Every choice made along the way, and why |
+| [docs/](docs) | The full specification |
 
-Claude Code replaces this file with the app's own README in Phase 10.
+## Run it on your computer
+
+You need Node.js 22.13+, [pnpm](https://pnpm.io) 11, Python 3.12, [uv](https://docs.astral.sh/uv/) and Docker.
+
+```bash
+pnpm install
+pnpm run setup        # creates two local secrets in .env, and shows which settings are present
+pnpm db:start         # local Supabase in Docker. The first time downloads about 2 GB
+pnpm dev              # web on http://localhost:3000, API on http://localhost:8000
+```
+Open http://localhost:3000 and create an account. Any email works locally.
+
+With `GEMINI_API_KEY` in `.env` ALITA really thinks. Without it, or with `LLM_MODE=fake`, she runs on a small demo brain and says so.
+
+`pnpm db:cron` plays the scheduler: it wakes the API when a job is due, as Supabase does once deployed. Keep it running in a second terminal to get briefs and nudges locally.
+
+### The phone app, locally
+```bash
+pnpm apk --arch x86_64      # for an emulator; leave --arch out for a real phone
+adb install -r alita-local-x86_64.apk
+adb reverse tcp:8000 tcp:8000
+adb reverse tcp:54321 tcp:54321
+```
+`adb reverse` lets the phone reach the servers on this computer. `adb` is in `.android-sdk/platform-tools`.
+
+## Commands
+| Command | What it does |
+|---|---|
+| `pnpm dev` | Web and API, restarting on changes |
+| `pnpm check` | Lint, types and all tests. Needs Docker for the test database |
+| `pnpm e2e` | Browser tests against the local Supabase |
+| `pnpm eval` | 16 conversations with the real model, about one request each. Use sparingly |
+| `pnpm apk` | An Android APK built here |
+| `pnpm gen:api` | Regenerates the TypeScript client after an API change |
+| `pnpm format` | Formats everything |
+| `pnpm db:stop` | Stops the local Supabase |
+
+## How it is put together
+```
+apps/web               Next.js
+apps/mobile            Expo (React Native), Android
+services/api           FastAPI. engine/ is the product: scheduling, priority, dates, permissions
+packages/api-client    The typed client and everything both apps share
+packages/tokens        Colours, type and spacing, from spec/design/tokens.json
+supabase/              Migrations and database tests
+spec/                  Prompts, AI contract, evals. Written by scripts/sync-spec.mjs, except evals and design
+```
+The rules that shape it:
+- **Code computes, the model converses.** Dates, free time, conflicts, priorities and permissions are plain Python with tests. The model extracts, explains and drafts, in one call per message.
+- **Nothing happens to other people without a yes.** ALITA can't send messages at all. She drafts, you send.
+- **Moving your work doesn't change your promise.** A promised date changes only when you say the other person agreed. The database itself refuses anything else.
+- **It works without AI.** When the free allowance runs out, the planner, reminders and briefs carry on, and messages are answered later.

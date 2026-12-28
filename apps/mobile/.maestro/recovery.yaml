@@ -1,0 +1,29 @@
+# Moment 2: "I couldn't finish it." A real slot, the promise at risk, and the message ready.
+appId: app.alita.mobile
+---
+- runFlow: sign-in.yaml
+- openLink: alita://planner
+- tapOn: "Tasks"
+- scrollUntilVisible:
+    element: "Workshop slides.*"
+- tapOn: "Workshop slides.*"
+- scrollUntilVisible:
+    element: "I couldn.t finish it"
+- tapOn: "I couldn.t finish it"
+- extendedWaitUntil:
+    visible: "Read the message|Approve the message"
+    timeout: 60000
+- takeScreenshot: 2-recovery
+- runFlow:
+    when:
+      visible: "Read the message"
+    commands:
+      - tapOn: "Read the message"
+- extendedWaitUntil:
+    visible: "Approve the message"
+    timeout: 30000
+- takeScreenshot: 2-message
+- tapOn: "Approve the message"
+- extendedWaitUntil:
+    visible: "Message to Farhan"
+    timeout: 30000

@@ -119,7 +119,7 @@ export function useThread(agent: AgentSlug | null) {
     loading:
       (list.isPending && list.fetchStatus !== "paused") ||
       (Boolean(conversation) && history.isPending && history.fetchStatus !== "paused"),
-    trouble: conversation && stuck(history) ? history : stuck(list) ? list : null,
+    trouble: conversation ? (stuck(history) ? history : null) : stuck(list) ? list : null,
     thinking:
       waiting.some((w) => w.state === "sending") || messages.at(-1)?.status === "processing",
     send,

@@ -17,6 +17,7 @@ from typing import Any
 
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 NOW_LINE = re.compile(r"^Now: \w+ (\d{4}-\d{2}-\d{2}T\d{2}:\d{2})", re.MULTILINE)
+WRITTEN_LINE = re.compile(r"^\[Written \w+ (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}) [^\]]*\]\s*")
 CLOCK = re.compile(r"\b(?:at|around)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\b", re.IGNORECASE)
 EVENT = re.compile(
     r"\b(meeting|appointment|class|exam|interview|demo|lunch|dinner|call at)\b", re.I
@@ -120,18 +121,21 @@ def _day(text: str, today: date) -> tuple[date | None, bool]:
 
 def read_message(prompt: str) -> dict[str, Any]:
     message = prompt.rsplit("# NEW MESSAGE", 1)[-1].split("\n", 1)[-1].strip()
+    held = WRITTEN_LINE.match(message)
+    message = message[held.end() :] if held else message
     found = NOW_LINE.search(prompt)
     now = (
         datetime.fromisoformat(found.group(1))
         if found
         else datetime.fromisoformat("2027-01-11T09:00")
     )
+    said = datetime.fromisoformat(held.group(1)) if held else now
     tasks: list[dict[str, Any]] = []
     events: list[dict[str, Any]] = []
     for part in SPLIT.split(message):
         phrase = part.strip(" .,!?")
         clock = CLOCK.search(phrase)
-        day, earlier = _day(phrase, now.date())
+        day, earlier = _day(phrase, said.date())
         core = phrase
         while (shorter := LEAD.sub("", core)) != core:
             core = shorter
@@ -146,11 +150,13 @@ def read_message(prompt: str) -> dict[str, Any]:
             hour = int(clock.group(1)) % 12 if clock.group(3) else int(clock.group(1))
             if (clock.group(3) or "").lower() == "pm" or (not clock.group(3) and 0 < hour < 7):
                 hour += 12
-            start = datetime.combine(day or now.date(), datetime.min.time()).replace(
+            start = datetime.combine(day or said.date(), datetime.min.time()).replace(
                 hour=hour % 24, minute=int(clock.group(2) or 0)
             )
-            if start < now:
+            if start < said:
                 start += timedelta(days=1)
+            if start < now:
+                continue
             name = (title or "Meeting")[:80]
             events.append(
                 {
@@ -178,7 +184,7 @@ def read_message(prompt: str) -> dict[str, Any]:
         return {"reply": reply}
     count = len(tasks) + len(events)
     return {
-        "reply": f"I picked out {count} thing{'s' if count != 1 else ''} and I'll fit them in.",
+        "reply": f"I picked out {count} thing{'s' if count != 1 else ''} to fit in.",
         "tasks_create": tasks,
         "events_create": events,
         "replan": "week",

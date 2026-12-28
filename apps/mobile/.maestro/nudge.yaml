@@ -1,0 +1,15 @@
+# Moment 3: the nudge that names what decides today, and opens it.
+appId: app.alita.mobile
+---
+- runFlow: sign-in.yaml
+- assertVisible: "You promised Farhan Workshop slides.*"
+- takeScreenshot: 3-nudge
+- tapOn: "Notifications, .* unread"
+- tapOn: "You promised Farhan Workshop slides.*"
+- extendedWaitUntil:
+    visible: "Find a slot"
+    timeout: 20000
+- tapOn: "Find a slot"
+- extendedWaitUntil:
+    visible: "Here.s what I found|Message to Farhan"
+    timeout: 60000

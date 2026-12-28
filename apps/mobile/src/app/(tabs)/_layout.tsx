@@ -1,4 +1,5 @@
 import { Tabs } from "expo-router/js-tabs";
+import { Text } from "react-native";
 import { CalendarDays, MessageCircle, Sun, UserRound, Users } from "@/components/icons";
 import { FONTS, type, useColors } from "@/lib/theme";
 
@@ -20,7 +21,6 @@ export default function TabsLayout() {
         tabBarActiveTintColor: c.text,
         tabBarInactiveTintColor: c.textFaint,
         tabBarStyle: { backgroundColor: c.bg, borderTopColor: c.border, elevation: 0 },
-        tabBarLabelStyle: { fontFamily: FONTS["400"], fontSize: type.caption[0] },
         // The composer sits on the keyboard, not on a row of tabs.
         tabBarHideOnKeyboard: true,
       }}
@@ -29,7 +29,20 @@ export default function TabsLayout() {
         <Tabs.Screen
           key={name}
           name={name}
-          options={{ title, tabBarIcon: ({ color }) => <Icon size={20} color={color} /> }}
+          options={{
+            title,
+            tabBarIcon: ({ color }) => <Icon size={20} color={color} />,
+            // Five words share one row, so they grow only a little with the phone's font size.
+            tabBarLabel: ({ color }) => (
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.15}
+                style={{ color, fontFamily: FONTS["400"], fontSize: type.caption[0] }}
+              >
+                {title}
+              </Text>
+            ),
+          }}
         />
       ))}
     </Tabs>

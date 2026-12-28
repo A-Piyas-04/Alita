@@ -37,4 +37,5 @@ A1 | profile change: archive "Internship"
 {{last_12_messages}}
 
 # NEW MESSAGE ({{input_mode}}; voice may contain recognition errors, resolve names against People)
+{{written_note, only for a message that waited 30 minutes or more}}
 {{user_message}}

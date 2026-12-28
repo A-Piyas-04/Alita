@@ -1,0 +1,17 @@
+# Signs in the person made by apps/web/e2e/seed.spec.ts: -e EMAIL=…
+appId: app.alita.mobile
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Welcome back"
+    timeout: 60000
+- tapOn: "Email"
+- inputText: ${EMAIL}
+- tapOn: "Password"
+- inputText: "correct horse battery"
+- hideKeyboard
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Needs you"
+    timeout: 60000

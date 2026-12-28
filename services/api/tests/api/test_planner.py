@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -197,3 +198,29 @@ def test_a_cancelled_task_leaves_the_promise_visible(
     a.patch(f"/tasks/{promised['task']['id']}", {"status": "cancelled"})
     assert a.get("/commitments")[0]["status"] == "open"
     a.post(f"/commitments/{promised['promise']['id']}/recover", expect=409)
+
+
+def test_five_hundred_open_tasks(
+    a: Person, fake: FakeProvider, sql: psycopg.Connection[Any]
+) -> None:
+    """A year of never cleaning up: every screen still answers, and the prompt stays small."""
+    sql.execute(
+        """insert into tasks (user_id, title, estimate_minutes, importance, due_at, due_kind)
+           select %s, 'Task ' || n, 15 + (n %% 8) * 15, 1 + n %% 5,
+                  case when n %% 3 = 0
+                       then timestamptz '2027-01-12T12:00Z' + (n %% 60) * '1 day'::interval end,
+                  case when n %% 3 = 0 then 'hard' else 'none' end
+           from generate_series(1, 500) n""",
+        (a.id,),
+    )
+    started = time.perf_counter()
+    plan = a.post("/planner/replan", {"scope": "week"})
+    assert plan["add"]
+    a.post("/planner/apply", {"proposal_id": plan["id"]})
+    a.get("/today")
+    a.get("/planner?from=2027-01-11&to=2027-01-17")
+    assert a.get("/tasks")["next_cursor"]
+    fake.script({"reply": "All right."})
+    a.say("what's first?")
+    assert len(fake.prompts[0]) < 40_000
+    assert time.perf_counter() - started < 10  # far slower machines than Vercel's still pass

@@ -1,28 +1,36 @@
 {
-  "tasks_create": [],
-  "tasks_update": [
-    {
-      "id": "T1",
-      "reason": "The user is questioning the value of this task after multiple postponements."
-    }
+ "tasks_create": [],
+ "tasks_update": [],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [],
+ "profile_changes": [],
+ "drafts": [],
+ "decision": {
+  "title": "Redesign old blog",
+  "options": [
+   "Keep pushing it - minor improvements over time - slow progress - risk of endless procrastination",
+   "Scope it down - build a minimal landing page first - quick win - lower effort",
+   "Drop it entirely - free up focus for professional and education goals - zero progress on blog - risk of regret"
   ],
-  "events_create": [],
-  "events_update": [],
-  "commitments_create": [],
-  "commitments_update": [],
-  "memories": [],
-  "profile_changes": [],
-  "drafts": [],
-  "replan": "none",
-  "agents": [
-    {
-      "agent": "planning",
-      "did": "analyzed the recurring delay of the blog redesign"
-    },
-    {
-      "agent": "monitoring",
-      "did": "flagged the task for potential removal"
-    }
-  ],
-  "reply": "You have pushed the blog redesign five times now, which suggests it might not be a priority or the scope is too large. I recommend we either archive it for now or break it down into a single, tiny action you can finish today. Does it still matter to you, or should we let it go?"
+  "recommendation": "I'd scope it down to a simple landing page because ten hours is too heavy right now, or let it go if it no longer matters.",
+  "confidence": "medium",
+  "what_would_change_it": "If the blog becomes a core professional priority."
+ },
+ "research_question": null,
+ "replan": "none",
+ "agents": [
+  {
+   "agent": "decision",
+   "did": "Weighed options for the slipping blog redesign"
+  },
+  {
+   "agent": "monitoring",
+   "did": "Addressed repeatedly postponed task"
+  }
+ ],
+ "question": "Shall we drop the blog redesign for now, or make a much smaller version?",
+ "reply": "You've postponed the blog redesign five times. I'd either make a much smaller version or let it go so it stops taking up mental space. Shall we drop it?"
 }

@@ -62,6 +62,27 @@ test("a pause doesn't cut anyone off", async () => {
   expect(onText).not.toHaveBeenCalled();
 });
 
+test("a recogniser that falls silent without saying so is woken up", async () => {
+  jest.useFakeTimers();
+  try {
+    const { now } = await listen();
+    await emit("volumechange", { value: 2 });
+    await act(async () => jest.advanceTimersByTime(1000));
+    await emit("volumechange", { value: 0 });
+    await act(async () => jest.advanceTimersByTime(1500));
+    expect(Ear.abort).not.toHaveBeenCalled();
+    await act(async () => jest.advanceTimersByTime(2000));
+    expect(Ear.abort).toHaveBeenCalledTimes(1);
+    await emit("error", { error: "aborted" });
+    await emit("end");
+    expect(Ear.start).toHaveBeenCalledTimes(2);
+    expect(now()).toMatchObject({ active: true, problem: null });
+    await act(async () => now().stop());
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test("cancelling keeps nothing", async () => {
   const { now, onText } = await listen();
   await result("Never mind");
@@ -74,6 +95,13 @@ test("without the microphone it says how to allow it", async () => {
   const { now } = await listen();
   expect(now().problem).toMatch(/microphone/);
   expect(Ear.start).not.toHaveBeenCalled();
+});
+
+test("without a speech engine it says so, and typing is the way", async () => {
+  jest.mocked(Ear.isRecognitionAvailable).mockReturnValueOnce(false);
+  const { now } = await listen();
+  expect(now().problem).toMatch(/Typing works/);
+  expect(Ear.requestPermissionsAsync).not.toHaveBeenCalled();
 });
 
 test("a language the phone can't hear is said before listening starts", async () => {

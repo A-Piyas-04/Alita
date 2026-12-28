@@ -48,3 +48,19 @@ Append-only. Newest last. Format: `D-nn | date | decision | why`.
 - D-45 | 2026-12-28 | Within 2 hours of waking, nudges wait for the morning brief, and what it named isn't sent again | Two notifications about one promise within 15 minutes is nagging.
 - D-46 | 2026-12-28 | Tasks show the deadline once, so the reason next to it leaves the date out | "Due Wednesday. It's due Wednesday." is noise.
 - D-47 | 2026-12-28 | Clients listen only to published tables, and a test compares both lists | Supabase rejects the whole subscription when one table isn't published.
+- D-48 | 2026-12-28 | The Android SDK, Gradle's home, Java 17 and Maestro live inside the project (`.android-sdk`, `.gradle-home`, gitignored) | Nothing is installed on the owner's machine, and it all goes away by deleting two folders.
+- D-49 | 2026-12-28 | `pnpm apk` builds the APK here; EAS stays as the second way | No queue, no account and no cost. It also shortens build paths, because Windows stops at 260 characters.
+- D-50 | 2026-12-28 | Plain `http` is allowed only in APKs built for the local stack | `pnpm apk --hosted` refuses anything but https.
+- D-51 | 2026-12-28 | Forms, words, links, the outbox and the calendar arithmetic are shared in `packages/api-client` | Web and Android say and do the same thing.
+- D-52 | 2026-12-28 | The phone keeps profile, today, tasks, planner, promises and usage for offline use, but not memories or people | The most private things stay off the phone's disk.
+- D-53 | 2026-12-28 | `messages.written_at` (fourth migration): dates in a message count from when it was written, not delivered | A message written offline on Monday that says "tomorrow" means Tuesday, even if it arrives on Wednesday.
+- D-54 | 2026-12-28 | After a reconnect the outbox tries at 0, 1, 3 and 10 seconds, then every 30 | The network says "up" before it works.
+- D-55 | 2026-12-28 | "In an hour" on a reminder is done by the phone itself | It works without a connection, and the next refresh of the plan doesn't remove it.
+- D-56 | 2026-12-28 | Notification permission is offered on Today once something is planned | A reason first, then the question.
+- D-57 | 2026-12-28 | `USE_EXACT_ALARM` in the Android manifest | Without it Android 14 and later may deliver a reminder up to an hour late (seen on the emulator). Calendar and reminder apps are allowed to use it.
+- D-58 | 2026-12-28 | The phone's day view has no dragging; tap to edit | On touch a drag scrolls, as in D-44.
+- D-59 | 2026-12-28 | No bundled Bengali font and no over-the-air updates | Android has a good Bengali font already; updates would need another service.
+- D-60 | 2026-12-28 | lucide icons are imported one by one in the app; react-query is pinned to one version everywhere | A 5.4 MB bundle instead of 8 MB, and the offline cache needs matching versions.
+- D-61 | 2026-12-28 | `scripts/push-env.mjs` hands values to Vercel on standard input | Secrets never appear in a command line or the shell history.
+- D-62 | 2026-12-28 | Accepted `pnpm audit` findings in `css-what`, `domutils`, `glob` and `minimatch` | They come with react-native-svg and test tools, need hostile CSS selectors or patterns, and get none here. `pip-audit` is clean.
+- D-63 | 2026-12-28 | When everything in a message was already there, the reply says nothing changed | Non-negotiable 6: the model had said "I'll fit them in".

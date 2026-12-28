@@ -15,7 +15,7 @@ Database: `user_tx` runs `set local role authenticated` and `set_config('request
 | `GET /health` · `GET /health/deep` | Liveness (public) · database, models, quota (authenticated) |
 | `GET /me` · `PATCH /me` | Profile and settings |
 | `GET /today` | Everything Today needs in one call: brief, next items, attention, suggestion, pending counts, AI status |
-| `POST /chat` | `{conversation_id?, client_message_id, text, input_mode, agent?, think_harder?}` -> ALITA's message with cards |
+| `POST /chat` | `{conversation_id?, client_message_id, text, input_mode, agent?, think_harder?, written_at?}` -> ALITA's message with cards |
 | `GET /conversations` · `GET /conversations/{id}/messages?before=` | History |
 | `POST /voice/transcribe` | Fallback for browsers without speech recognition. 60 s, 4 MB maximum. Counts as an LLM request. Audio is not stored |
 | `GET/POST /tasks` · `GET/PATCH/DELETE /tasks/{id}` | Filters: status, area, project, due range. Includes `why` |

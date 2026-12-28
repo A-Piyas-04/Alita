@@ -120,13 +120,15 @@ test("what the server already decided to say is said once", async () => {
   expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(1);
 });
 
-const response = (actionIdentifier: string) =>
-  ({
+let shown = 0;
+const response = (actionIdentifier: string, raw = false) => {
+  const data = { task_id: "t1", route: "/planner" };
+  const content = raw ? { dataString: JSON.stringify(data) } : { data };
+  return {
     actionIdentifier,
-    notification: {
-      request: { identifier: "block:1", content: { data: { task_id: "t1", route: "/planner" } } },
-    },
-  }) as never;
+    notification: { date: ++shown, request: { identifier: "block:1", content } },
+  } as never;
+};
 
 test("Done finishes the task, a tap opens the right screen", async () => {
   await answer(response("done"));
@@ -134,6 +136,25 @@ test("Done finishes the task, a tap opens the right screen", async () => {
   expect(follow).not.toHaveBeenCalled();
   await answer(response("tap"));
   expect(follow).toHaveBeenCalledWith("/planner");
+});
+
+test("Done works with the app closed, where Android hands over the raw text", async () => {
+  await answer(response("done", true));
+  expect(calls.completeTask).toHaveBeenCalledWith("t1");
+});
+
+test("one press counts once, also when Android reports it twice", async () => {
+  const press = response("done");
+  await Promise.all([answer(press), answer(press)]);
+  expect(calls.completeTask).toHaveBeenCalledTimes(1);
+});
+
+test("a press that failed can be tried again", async () => {
+  jest.mocked(calls.completeTask).mockRejectedValueOnce(new Error("offline"));
+  const press = response("done");
+  await expect(answer(press)).rejects.toThrow("offline");
+  await answer(press);
+  expect(calls.completeTask).toHaveBeenCalledTimes(2);
 });
 
 test("In an hour survives the next refresh of the plan", async () => {

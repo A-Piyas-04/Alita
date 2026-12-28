@@ -149,12 +149,34 @@ export async function releaseDevice() {
 }
 
 // ---------------------------------------------------------------- what the user does with one
-export async function answer({
-  actionIdentifier,
-  notification,
-}: Notifications.NotificationResponse) {
+type Response = Notifications.NotificationResponse;
+type Payload = { route?: unknown; task_id?: unknown };
+
+/** With the app closed Android hands over the payload as text. The library unpacks it only later. */
+function payload({ content }: Response["notification"]["request"]): Payload {
+  const text = (content as { dataString?: unknown }).dataString;
+  return typeof text === "string" ? (JSON.parse(text) as Payload) : (content.data ?? {});
+}
+
+/** In the background Android reports one press twice: to the task below and to the open app. */
+const pressed = new Set<string>();
+export async function answer(response: Response) {
+  const { actionIdentifier, notification } = response;
+  const press = [actionIdentifier, notification.request.identifier, notification.date].join(" ");
+  if (pressed.has(press)) return;
+  pressed.add(press);
+  try {
+    await act(response);
+  } catch (error) {
+    pressed.delete(press);
+    throw error;
+  }
+}
+
+async function act({ actionIdentifier, notification }: Response) {
   const { content, identifier } = notification.request;
-  const task = content.data?.task_id;
+  const data = payload(notification.request);
+  const task = data.task_id;
   if (actionIdentifier === "done" && typeof task === "string") {
     await calls.completeTask(task);
     await Notifications.dismissNotificationAsync(identifier);
@@ -164,7 +186,7 @@ export async function answer({
       content: {
         title: content.title,
         body: content.body,
-        data: content.data,
+        data,
         categoryIdentifier: content.categoryIdentifier ?? undefined,
       },
       trigger: {
@@ -174,8 +196,7 @@ export async function answer({
       },
     });
     await Notifications.dismissNotificationAsync(identifier);
-  } else if (actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER)
-    follow(content.data?.route);
+  } else if (actionIdentifier === Notifications.DEFAULT_ACTION_IDENTIFIER) follow(data.route);
 }
 
 // Android starts these without any screen, so they live in this file's top level.
