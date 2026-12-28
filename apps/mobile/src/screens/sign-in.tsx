@@ -5,9 +5,10 @@ import { KeyboardAvoidingView, Pressable, ScrollView, View } from "react-native"
 import { SafeAreaView } from "react-native-safe-area-context";
 import onDark from "@/assets/images/alita-full-original-art-transparent.png";
 import onLight from "@/assets/images/alita-full-on-light.png";
+import { Eye, EyeOff } from "@/components/icons";
 import { Table } from "@/components/surface";
 import { T } from "@/components/text";
-import { Alert, Button, Field, Fold, Input, Plate, Stack } from "@/components/ui";
+import { Alert, Button, Field, Fold, IconButton, Input, Plate, Stack } from "@/components/ui";
 import { supabase } from "@/lib/supabase";
 import { useScheme } from "@/lib/theme";
 
@@ -22,6 +23,7 @@ export function SignInScreen() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState(false);
   const ready =
     /\S+@\S+\.\S+/.test(email.trim()) &&
     password.length >= (isNew ? SHORTEST : 1) &&
@@ -88,14 +90,26 @@ export function SignInScreen() {
                 />
               </Field>
               <Field label="Password" hint={isNew ? `At least ${SHORTEST} characters.` : undefined}>
-                <Input
-                  accessibilityLabel="Password"
-                  autoComplete={isNew ? "new-password" : "current-password"}
-                  secureTextEntry
-                  value={password}
-                  onChangeText={setPassword}
-                  onSubmitEditing={() => void submit()}
-                />
+                <View style={{ justifyContent: "center" }}>
+                  <Input
+                    accessibilityLabel="Password"
+                    autoComplete={isNew ? "new-password" : "current-password"}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    secureTextEntry={!shown}
+                    value={password}
+                    onChangeText={setPassword}
+                    onSubmitEditing={() => void submit()}
+                    style={{ paddingRight: 52 }}
+                  />
+                  <View style={{ position: "absolute", right: 2 }}>
+                    <IconButton
+                      icon={shown ? EyeOff : Eye}
+                      label={shown ? "Hide password" : "Show password"}
+                      onPress={() => setShown(!shown)}
+                    />
+                  </View>
+                </View>
               </Field>
               {error && <Alert>{error}</Alert>}
               {notice && <Alert tone="muted">{notice}</Alert>}

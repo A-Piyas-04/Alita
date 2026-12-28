@@ -11,6 +11,8 @@ export { default as ChevronRight } from "lucide-react-native/icons/chevron-right
 export { default as ChevronUp } from "lucide-react-native/icons/chevron-up";
 export { default as Compass } from "lucide-react-native/icons/compass";
 export { default as Ellipsis } from "lucide-react-native/icons/ellipsis";
+export { default as Eye } from "lucide-react-native/icons/eye";
+export { default as EyeOff } from "lucide-react-native/icons/eye-off";
 export { default as History } from "lucide-react-native/icons/history";
 export { default as LayoutGrid } from "lucide-react-native/icons/layout-grid";
 export { default as Lock } from "lucide-react-native/icons/lock";

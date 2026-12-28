@@ -1,11 +1,12 @@
 "use client";
 
 import { SIGN_IN_WORDS } from "@alita/api-client";
+import { Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { HorizontalLogo } from "@/components/logo";
 import { Orbit } from "@/components/orbit";
-import { Button, Field, Input } from "@/components/ui";
+import { Button, Field, IconButton, Input } from "@/components/ui";
 import { useSession } from "@/lib/session";
 import { supabase } from "@/lib/supabase";
 
@@ -16,6 +17,7 @@ export function SignIn() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState(false);
 
   useEffect(() => {
     if (status === "in") router.replace("/today");
@@ -75,14 +77,27 @@ export function SignIn() {
           </Field>
           <Field label="Password" hint={isNew ? "At least 8 characters." : undefined}>
             {(p) => (
-              <Input
-                {...p}
-                name="password"
-                type="password"
-                autoComplete={isNew ? "new-password" : "current-password"}
-                required
-                minLength={isNew ? 8 : undefined}
-              />
+              <div className="relative">
+                <Input
+                  {...p}
+                  name="password"
+                  type={shown ? "text" : "password"}
+                  autoComplete={isNew ? "new-password" : "current-password"}
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  minLength={isNew ? 8 : undefined}
+                  // Edge draws an eye of its own.
+                  className="pr-13 [&::-ms-reveal]:hidden"
+                />
+                <IconButton
+                  label={shown ? "Hide password" : "Show password"}
+                  onClick={() => setShown(!shown)}
+                  className="absolute inset-y-0 right-1 my-auto"
+                >
+                  {shown ? <EyeOff size={20} /> : <Eye size={20} />}
+                </IconButton>
+              </div>
             )}
           </Field>
           <div role="alert" className="empty:hidden">
