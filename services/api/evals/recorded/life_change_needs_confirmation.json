@@ -8,30 +8,39 @@
  "memories": [
   {
    "kind": "fact",
-   "content": "Graduated on January 10, 2027.",
+   "content": "Graduated on 2027-01-10.",
    "importance": 5,
    "confidence": 1.0
   },
   {
    "kind": "fact",
-   "content": "Starts full-time job at BrightSoft on February 1, 2027.",
+   "content": "Starts full-time job at BrightSoft on 2027-02-01.",
    "importance": 5,
    "confidence": 1.0
   }
  ],
  "profile_changes": [
   {
+   "kind": "goal",
+   "change": "add",
+   "title": "Graduate",
+   "target_date": "2027-01-10",
+   "user_said": true,
+   "evidence": "I graduated yesterday!"
+  },
+  {
    "kind": "responsibility",
    "change": "add",
-   "title": "Full-time at BrightSoft",
-   "details": "Starts February 1, 2027",
+   "title": "BrightSoft full-time",
+   "target_date": "2027-02-01",
    "user_said": true,
    "evidence": "Starting full time at BrightSoft on the first of February."
   }
  ],
  "week": [],
- "settings": {},
  "drafts": [],
+ "decision": null,
+ "research_question": null,
  "moves": [],
  "replan": "none",
  "answered": [],
@@ -39,20 +48,11 @@
  "questions": [
   {
    "about": "Q1",
-   "question": "What are your usual working hours going to be at BrightSoft?",
-   "why": "So I can block out the right time for your new job.",
-   "options": [
-    "9 to 5",
-    "Flexible hours",
-    "Shift work"
-   ]
-  },
-  {
-   "about": "Q2",
-   "question": "What would you love to have done or changed a few months from now?",
-   "why": "So there's always a little time for it, even in busy weeks."
+   "question": "What will your hours look like at BrightSoft starting in February?",
+   "why": "So I can plan your working week around your new job.",
+   "options": []
   }
  ],
  "needs_team": false,
- "reply": "Congratulations on graduating! That is wonderful news. I've noted that you start at BrightSoft on the first of February. What are your usual working hours going to be there?"
+ "reply": "Congratulations on graduating! That is wonderful news. Starting at BrightSoft on the first of February is a big step too."
 }

@@ -8,9 +8,7 @@
  "memories": [
   {
    "kind": "fact",
-   "content": "No longer works at Nexa Labs and moved to BrightSoft.",
-   "importance": 5,
-   "confidence": 1.0,
+   "content": "They work at BrightSoft.",
    "replaces": "M1"
   }
  ],
@@ -19,20 +17,21 @@
    "kind": "responsibility",
    "change": "add",
    "title": "BrightSoft",
+   "details": "New employment",
    "user_said": true,
-   "evidence": "I don't work at Nexa any more, I moved to BrightSoft."
+   "evidence": "I moved to BrightSoft"
+  },
+  {
+   "kind": "responsibility",
+   "change": "archive",
+   "title": "Nexa Labs",
+   "user_said": true,
+   "evidence": "I don't work at Nexa any more"
   }
  ],
  "week": [],
- "settings": {},
  "drafts": [],
- "decision": {
-  "title": "dummy",
-  "options": [],
-  "recommendation": "dummy",
-  "confidence": "low",
-  "what_would_change_it": "dummy"
- },
+ "decision": null,
  "research_question": null,
  "moves": [],
  "replan": "none",
@@ -40,16 +39,18 @@
  "check_ins": [],
  "questions": [
   {
-   "about": "Q1",
-   "question": "What are your working hours like at BrightSoft?",
-   "why": "So I can set up your ordinary week properly.",
-   "options": [
-    "Standard 9 to 5",
-    "Flexible hours",
-    "Late nights"
-   ]
+   "question": "What are your typical working hours at BrightSoft?",
+   "why": "To set up your weekly schedule correctly."
+  },
+  {
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "So there's always a little time for it, even in busy weeks."
+  },
+  {
+   "question": "Is there something you do regularly that I should protect?",
+   "why": "I'll keep that time free and plan around it."
   }
  ],
  "needs_team": false,
- "reply": "Got it, I've updated your job to BrightSoft. What are your working hours like there?"
+ "reply": "Congratulations on the new role at BrightSoft. I've updated your profile to reflect the change. To make sure I'm planning your time well, what are your typical working hours there?"
 }

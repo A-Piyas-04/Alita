@@ -9,22 +9,29 @@
  "profile_changes": [],
  "week": [],
  "drafts": [],
+ "decision": null,
+ "research_question": null,
  "moves": [],
  "replan": "none",
  "answered": [],
  "check_ins": [],
  "questions": [
   {
-   "about": "T1",
-   "question": "Is this blog redesign still something you care about, or should we let it go for now?",
-   "why": "It has been pushed back five times, which usually means it's either too big or no longer a priority.",
-   "options": [
-    "Let's drop it",
-    "Make it much smaller",
-    "Keep it, I just need a different time"
-   ]
+   "about": "Q1",
+   "question": "What fills your days? Tell me about every job, study or side work you have.",
+   "why": "So I can give each its own hours."
+  },
+  {
+   "about": "Q2",
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "To make sure we're making time for what matters."
+  },
+  {
+   "about": "Q3",
+   "question": "Is there something you do regularly that I should protect?",
+   "why": "I'll keep that time free and plan around it."
   }
  ],
  "needs_team": false,
- "reply": "I've noticed you've put off the blog redesign five times now. When something sits there that long, it's usually either too big or just not the right time. Shall we drop it, or break it down into something tiny?"
+ "reply": "It’s been on your list for a while, and 10 hours is a big commitment for a side project. If it keeps slipping, it might be that the task is too big, or perhaps it’s just not a priority right now. Would you like to break it into smaller, manageable steps, or shall we consider dropping it for now?"
 }

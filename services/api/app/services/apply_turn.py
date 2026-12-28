@@ -19,9 +19,11 @@ from .. import models as m
 from ..ai.context import Context
 from ..ai.schemas import (
     CommitmentUpdate,
+    DecisionAnalysis,
     Draft,
     EventUpdate,
     MemoryWrite,
+    PlanMove,
     TaskCreate,
     TaskUpdate,
     TurnResult,
@@ -74,6 +76,10 @@ CLAIMS = re.compile(
 )
 HEDGE = re.compile(r"\b(?:if|once|when|until|after|whether|unless)\b", re.IGNORECASE)
 SENTENCE = re.compile(r"[^.!?\n]+[.!?]*\s*")
+NAMES_A_TIME = re.compile(r"\d|\bnoon\b|\bmidnight\b", re.IGNORECASE)
+# "Job A - pay - commute - boredom", or the same with "Upside:" and "Downside:" in it.
+SIDE = r"(?:upside|downside|risk)s?\s*:\s*"
+BETWEEN = re.compile(rf"(?:\s+[-–—]\s+|[.;,]?\s+(?={SIDE}))(?:{SIDE})?", re.IGNORECASE)
 CHOICE = re.compile(
     r"\?|\b(?:should|shall|choos\w*|choice|decid\w*|decision|which|either|whether|torn|or|versus|vs"
     r"|options?|offers?|naki|konta|kon)\b",
@@ -111,6 +117,7 @@ class Turn:
     worked_on: set[str] = field(default_factory=set)  # tasks whose reported time was written down
     bulk: list[dict[str, Any]] | None = None  # collects changes when there are too many at once
     renegotiated: dict[str, datetime | None] = field(default_factory=dict)
+    wishes: list[PlanMove] = field(default_factory=list)  # times she picked, not the user
 
     # ------------------------------------------------------------ small helpers
     @property
@@ -374,7 +381,7 @@ def _pin(t: Turn, task_id: str, start: datetime) -> None:
     end = start + timedelta(minutes=min(180, max(25, remaining(known, w.prefs))))
     t.tx.run(
         """delete from time_blocks where user_id = %(uid)s and task_id = %(id)s
-           and status = 'planned' and starts_at > %(now)s""",
+           and status = 'planned' and ends_at > %(now)s""",
         {"id": task_id, "now": t.now},
     )
     row = entities.get(t.tx, "task", task_id)
@@ -539,9 +546,12 @@ def _update_task(t: Turn, item: TaskUpdate, facts: Facts) -> None:
         if item.status == "done" and item.actual_minutes is not None:
             values["actual_minutes"] = item.actual_minutes
     if item.work_at and item.status not in ("done", "cancelled"):
-        start = t.moment(item.work_at, title)
-        if start:
-            _pin(t, task_id, start)
+        if item.user_confirmed or NAMES_A_TIME.search(t.message):
+            start = t.moment(item.work_at, title)
+            if start:
+                _pin(t, task_id, start)
+        else:
+            t.wishes.append(PlanMove(id=item.id, to=item.work_at, reason=item.reason))
     values = {k: v for k, v in values.items() if row.get(k) != v}
     if not values:
         return
@@ -555,6 +565,9 @@ def _update_task(t: Turn, item: TaskUpdate, facts: Facts) -> None:
     words = {"done": f"Mark “{title}” as done", "cancelled": f"Drop “{title}”"}.get(
         values.get("status", ""), f"Change “{title}”"
     )
+
+    if verdict == "approval" and values.get("status") == "done" and t.bulk is None:
+        t.note(f"“{title}” isn't marked as done yet.")
 
     def run() -> None:
         _, activity = tasks.change(
@@ -981,14 +994,19 @@ def _choosing(message: str) -> bool:
     return not message.isascii() or bool(CHOICE.search(message))
 
 
-def _decision(t: Turn, d: Any) -> None:
-    if d is None or not d.user_asked_to_choose or not _choosing(t.message):
+def _weighed(d: DecisionAnalysis | None) -> bool:
+    """The model sometimes fills in the form without a choice to weigh."""
+    return d is not None and bool(d.title.strip() and d.options)
+
+
+def _decision(t: Turn, d: DecisionAnalysis | None) -> None:
+    if d is None or not _weighed(d) or not d.user_asked_to_choose or not _choosing(t.message):
         return
     if not t.is_on("decision"):
         return
     options = []
     for text in d.options[:4]:
-        parts = [p.strip() for p in re.split(r"\s+[-–—]\s+", text, maxsplit=3)]
+        parts = [p.strip() for p in BETWEEN.split(text, maxsplit=3)]
         parts += [""] * (4 - len(parts))
         options.append(
             {"name": parts[0], "upside": parts[1], "downside": parts[2], "risk": parts[3]}
@@ -1113,7 +1131,7 @@ def _corrected(reply: str) -> str:
 
 def _finish(t: Turn, result: TurnResult) -> Result:
     reply = t.ctx.plain(_corrected(result.reply))
-    asked = turn_life.wonder(t, result.questions, weighing=result.decision is not None)
+    asked = turn_life.wonder(t, result.questions, weighing=_weighed(result.decision))
     if asked:
         reply = turn_life.without(reply, asked)
         t.did_it("memory", f"asked {len(asked)} question{'s' if len(asked) > 1 else ''}")
@@ -1173,7 +1191,7 @@ def apply(t: Turn, result: TurnResult) -> Result:
     _memories(t, result.memories)
     _decision(t, result.decision)
     _research(t, result.research_question)
-    turn_plan.moves(t, result.moves)
+    turn_plan.moves(t, [*result.moves, *t.wishes])
     clash = _conflicts(t)
     if t.plan_week:
         _replan(t, "week")

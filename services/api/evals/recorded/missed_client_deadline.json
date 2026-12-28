@@ -3,7 +3,9 @@
  "tasks_update": [
   {
    "id": "T1",
-   "reason": "User stated they couldn't finish it yet"
+   "status": "in_progress",
+   "user_confirmed": true,
+   "reason": "User confirmed the task is not yet finished."
   }
  ],
  "events_create": [],
@@ -14,7 +16,7 @@
    "id": "C1",
    "status": "renegotiating",
    "proposed_due": "2027-01-11T10:00",
-   "reason": "Missed yesterday's deadline, proposing new time"
+   "reason": "Missed deadline, proposing new time to client for completion today at 10:00 AM instead of yesterday 6 PM."
   }
  ],
  "memories": [],
@@ -24,21 +26,13 @@
   {
    "recipient": "Client",
    "channel": "email",
-   "subject": "Authentication feature update",
-   "body": "Hi, I'm sorry for the delay on the authentication feature. I'll have it ready for you by 10 AM today. Does that work?",
+   "subject": "Update on Authentication feature",
+   "body": "Hi, I'm sorry for the delay on the authentication feature. I'm working on it now and will have it to you by 10:00 AM today. Thanks for your patience.",
    "commitment": "C1",
-   "why": "To inform the client about the delay and propose a new time"
+   "why": "Renegotiating overdue commitment."
   }
  ],
- "decision": {
-  "title": "Authentication feature delivery",
-  "options": [
-   "Deliver at 10 AM today - quick finish - minor further delay - trust impact"
-  ],
-  "recommendation": "Propose delivery at 10 AM today",
-  "confidence": "high",
-  "what_would_change_it": "Client rejecting the new time"
- },
+ "decision": null,
  "research_question": null,
  "moves": [],
  "replan": "today",
@@ -48,16 +42,14 @@
   {
    "about": "Q1",
    "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "Each of them gets its own hours, instead of one box for everything.",
-   "options": []
+   "why": "To help me understand your schedule and protect your time."
   },
   {
    "about": "Q2",
    "question": "What would you love to have done or changed a few months from now?",
-   "why": "So there's always a little time for it, even in busy weeks.",
-   "options": []
+   "why": "To make sure we're making progress on what matters to you."
   }
  ],
  "needs_team": false,
- "reply": "No trouble at all. I've drafted a note to your client proposing 10 AM today, and I'll put the authentication feature right at the top of your morning so you can finish it."
+ "reply": "I understand. I've kept the authentication feature in progress and drafted a note to your client proposing 10:00 AM today to get it to them—does that work for you? To help me support you better, could you tell me a bit about what fills your days?"
 }

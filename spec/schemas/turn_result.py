@@ -10,9 +10,9 @@ Datetimes are LOCAL wall-clock 'YYYY-MM-DDTHH:MM' in the user's timezone; the se
 from __future__ import annotations
 
 import re
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 Agent = Literal[
     "planning",
@@ -348,6 +348,13 @@ class TurnResult(M):
     reply: str = Field(
         description="What ALITA says. Spoken-friendly. No claims that something external was sent or agreed."
     )
+
+    @model_validator(mode="after")
+    def _honest_confidence(self) -> Self:
+        """Whoever still has questions isn't sure yet, whatever the model says about itself."""
+        if self.decision and self.questions and self.decision.confidence == "high":
+            self.decision.confidence = "medium"
+        return self
 
 
 if __name__ == "__main__":

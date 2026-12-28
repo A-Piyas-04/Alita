@@ -413,6 +413,36 @@ def test_think_harder_uses_the_smart_model(a: Person, fake: FakeProvider) -> Non
     assert saved["recommendation"] == "Job B"
 
 
+@pytest.mark.parametrize(
+    "option",
+    [
+        "Offer A - Good pay - No time for research - Burnout",
+        "Offer A. Upside: Good pay. Downside: No time for research. Risk: Burnout",
+        "Offer A - Upside: Good pay - Downside: No time for research - Risk: Burnout",
+    ],
+)
+def test_an_option_is_read_however_it_is_written(
+    a: Person, fake: FakeProvider, option: str
+) -> None:
+    weighed = {
+        "title": "Which offer",
+        "options": [option],
+        "recommendation": "B",
+        "confidence": "low",
+        "what_would_change_it": "Debt",
+    }
+    fake.script(turn(decision=weighed))
+    a.say("which offer should I take?")
+    assert a.get("/decisions")[0]["options"] == [
+        {
+            "name": "Offer A",
+            "upside": "Good pay",
+            "downside": "No time for research",
+            "risk": "Burnout",
+        }
+    ]
+
+
 def test_a_direct_thread_leads_with_its_agent(a: Person, fake: FakeProvider) -> None:
     fake.script(turn(), turn())
     out = a.say("hi", agent="planning")
@@ -433,3 +463,58 @@ def test_history_pages_backwards(a: Person, fake: FakeProvider) -> None:
     assert newest["items"][0]["content"] == "three"
     older = a.get(f"/conversations/{conversation}/messages?limit=2&before={newest['next_cursor']}")
     assert older["items"][0]["content"] == "two"
+
+
+def test_an_empty_decision_is_no_decision(a: Person, fake: FakeProvider) -> None:
+    """The model sometimes fills in the form without a choice to weigh."""
+    blank = {
+        "title": "",
+        "options": [],
+        "recommendation": "",
+        "confidence": "low",
+        "what_would_change_it": "",
+    }
+    fake.script(turn(decision=blank))
+    out = a.say("আজ খুব ক্লান্ত লাগছে")
+    assert "decision" not in kinds(out)
+    assert a.get("/decisions") == []
+
+
+def test_work_reported_under_the_task_needs_no_second_call(a: Person, fake: FakeProvider) -> None:
+    """She means the task, not a planned block. That's clear, so nobody has to ask again."""
+    backend = a.post("/tasks", {"title": "Backend", "estimate_minutes": 300})
+    slides = a.post("/tasks", {"title": "Slides"})
+    fake.script(
+        turn(
+            check_ins=[
+                {"id": "T1", "how": "progress", "minutes": 60},
+                {"id": "T2", "how": "finished"},
+            ]
+        )
+    )
+    out = a.say("I did an hour on the backend, and the slides are finished")
+    assert len(fake.prompts) == 1
+    told = {c["title"]: c["detail"] for c in out["reply"]["cards"] if c["type"] == "task_updated"}
+    assert told == {"Backend": "1 h done, about 4 h to go", "Slides": "Done"}
+    assert a.get(f"/tasks/{backend['id']}")["status"] != "done"
+    assert a.get(f"/tasks/{slides['id']}")["status"] == "done"
+
+
+def test_only_a_time_the_user_named_is_locked(a: Person, fake: FakeProvider) -> None:
+    """She may suggest a time, and then it's a plan like any other: checked, and free to move."""
+    lab = a.post("/tasks", {"title": "Lab report", "estimate_minutes": 60})
+    wish = {"id": "T1", "work_at": "2027-01-12T09:00", "user_confirmed": False, "reason": "Fresh"}
+    fake.script(turn(tasks_update=[wish], replan="tomorrow"))
+    a.say("What's tomorrow like?")
+    assert not any(b["is_locked"] for b in blocks(a, lab["id"]))
+
+    fake.script(turn(tasks_update=[{**wish, "work_at": "2027-01-12T17:00"}]))
+    a.say("I'll do the lab report tomorrow at 5 pm")
+    assert [(b["starts_at"], b["is_locked"]) for b in blocks(a, lab["id"])] == [
+        ("2027-01-12T11:00:00Z", True)
+    ]
+
+
+def blocks(a: Person, task_id: str) -> list[dict[str, Any]]:
+    found = a.get("/planner?from=2027-01-11&to=2027-01-17")["blocks"]
+    return [b for b in found if b["task_id"] == task_id]

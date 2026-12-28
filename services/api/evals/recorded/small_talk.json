@@ -9,6 +9,7 @@
  "profile_changes": [],
  "week": [],
  "drafts": [],
+ "decision": null,
  "moves": [],
  "replan": "none",
  "answered": [],
@@ -16,10 +17,17 @@
  "questions": [
   {
    "about": "Q1",
-   "question": "What fills your days? Tell me about your work, studies, or any ongoing projects.",
-   "why": "Each of them gets its own hours, instead of one box for everything.",
+   "question": "What fills your days? Tell me about every job, study, or side work you have.",
+   "why": "So that each of them gets its own hours, instead of one box for everything.",
+   "options": []
+  },
+  {
+   "about": "Q2",
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "So there's always a little time for it, even in busy weeks.",
    "options": []
   }
  ],
- "reply": "Good morning! I'm glad to be here to help you run things. To get us started on the right foot, tell me a bit about what fills your days."
+ "needs_team": false,
+ "reply": "Good morning! It's good to meet you. To start things off right, tell me a little bit about what fills your days."
 }

@@ -16,7 +16,7 @@ from uuid import UUID
 from .. import models as m
 from ..ai import context, gateway, ledger, prompt
 from ..ai.redact import redact
-from ..ai.schemas import PlanMove, TurnResult
+from ..ai.schemas import CheckIn, PlanMove, TaskUpdate, TurnResult
 from ..config import get_settings
 from ..db import Row, Tx, user_tx
 from ..engine.dates import clock_text
@@ -370,13 +370,28 @@ def _think(
 
 
 def _sort_out(r: TurnResult, handles: context.Handles) -> TurnResult:
-    """Planned work isn't an event, but asking to move it that way is clear enough."""
+    """Said in the wrong list, but clear enough. Asking again would cost a call and seconds."""
     planned = [x for x in r.events_update if handles.find(x.id, "block")]
-    if not planned:
-        return r
     r.events_update = [x for x in r.events_update if x not in planned]
     r.moves += [PlanMove(id=x.id, to=x.start, reason=x.reason) for x in planned]
+    reported = [x for x in r.check_ins if handles.find(x.id, "task")]
+    r.check_ins = [x for x in r.check_ins if x not in reported]
+    known = {x.id for x in r.tasks_update}
+    r.tasks_update += [_as_update(x) for x in reported if x.how != "missed" and x.id not in known]
     return r
+
+
+def _as_update(x: CheckIn) -> TaskUpdate:
+    status: Literal["done", "in_progress"] | None = "done" if x.how == "finished" else None
+    if status is None and not x.minutes:
+        status = "in_progress"
+    return TaskUpdate(
+        id=x.id,
+        status=status,
+        actual_minutes=x.minutes,
+        user_confirmed=True,
+        reason="You told me how it went",
+    )
 
 
 def _unknown_handles(r: TurnResult, handles: context.Handles) -> str:

@@ -9,6 +9,7 @@
  "profile_changes": [],
  "week": [],
  "drafts": [],
+ "decision": null,
  "moves": [],
  "replan": "week",
  "answered": [],
@@ -16,15 +17,9 @@
  "questions": [
   {
    "about": "Q1",
-   "question": "What fills your days? Tell me about every job, study, or side work you have.",
+   "question": "What fills your days? Tell me about every job, study or side work you have.",
    "why": "So that each of them gets its own hours, instead of one box for everything."
-  },
-  {
-   "about": "Q2",
-   "question": "What would you love to have done or changed a few months from now?",
-   "why": "So there's always a little time for it, even in busy weeks."
   }
  ],
- "needs_team": false,
- "reply": "I'll make sure to fit your side project into this week's plan. To help me get a better sense of your rhythm, could you tell me a bit about what fills your days—any jobs or studies? And what's one thing you'd love to have changed or accomplished a few months from now?"
+ "reply": "I've slotted in thirty minutes for your side project this week."
 }

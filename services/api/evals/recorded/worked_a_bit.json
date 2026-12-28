@@ -3,8 +3,19 @@
  "tasks_update": [
   {
    "id": "T1",
+   "status": null,
+   "title": null,
+   "due": null,
+   "importance": null,
+   "estimate_minutes": null,
    "actual_minutes": 60,
-   "reason": "User reported one hour of progress on backend integration."
+   "daily_minutes": null,
+   "part_of_day": null,
+   "role": null,
+   "not_before": null,
+   "work_at": null,
+   "user_confirmed": true,
+   "reason": "User said they did an hour on the backend."
   }
  ],
  "events_create": [],
@@ -15,6 +26,8 @@
  "profile_changes": [],
  "week": [],
  "drafts": [],
+ "decision": null,
+ "research_question": null,
  "moves": [],
  "replan": "none",
  "answered": [],
@@ -23,14 +36,10 @@
   {
    "about": "Q1",
    "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "So each of them gets its own hours, instead of one box for everything."
-  },
-  {
-   "about": "Q2",
-   "question": "What would you love to have done or changed a few months from now?",
-   "why": "So there's always a little time for it, even in busy weeks."
+   "why": "Each of them gets its own hours, instead of one box for everything.",
+   "options": []
   }
  ],
  "needs_team": false,
- "reply": "Good start on the backend integration. I've logged that hour for you. To help me get a better sense of your life and how to plan around it, could you tell me a bit about what you do?"
+ "reply": "Good start on the backend. When you have a moment, tell me what fills your days—any jobs, studies, or side work you're juggling?"
 }

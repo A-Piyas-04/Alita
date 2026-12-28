@@ -74,6 +74,33 @@ def test_the_schema_carries_nothing_gemini_refuses() -> None:
     assert {"tasks_create", "memories", "replan", "reply"} <= set(top["required"])
 
 
+def test_what_the_model_forgets_must_be_stated() -> None:
+    """Left out it means no: she asks for an OK on what she was just told, or weighs nothing."""
+    top = sendable(TurnResult)
+    assert "decision" in top["required"]
+    assert top["properties"]["decision"]["type"] == ["object", "null"]
+    lists = top["properties"]
+    assert "user_confirmed" in lists["tasks_update"]["items"]["required"]
+    assert "user_said" in lists["profile_changes"]["items"]["required"]
+    assert "user_said" in lists["week"]["items"]["required"]
+
+
+def test_with_open_questions_nobody_is_sure() -> None:
+    choice = {
+        "title": "Which offer",
+        "options": ["A - x - y - z"],
+        "recommendation": "A",
+        "confidence": "high",
+        "what_would_change_it": "Debt",
+    }
+    sure = TurnResult.model_validate({"reply": "x", "decision": choice})
+    asking = TurnResult.model_validate(
+        {"reply": "x", "decision": choice, "questions": [{"question": "Any debt?", "why": "x"}]}
+    )
+    assert sure.decision and sure.decision.confidence == "high"
+    assert asking.decision and asking.decision.confidence == "medium"
+
+
 def test_harmless_time_formats_arent_worth_a_repair() -> None:
     made = TurnResult.model_validate(
         {

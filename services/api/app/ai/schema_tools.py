@@ -16,6 +16,10 @@ DROP = {
     *("minimum", "maximum", "minItems", "maxItems"),
 }
 LOCAL_TIME = "YYYY-MM-DDTHH:MM"
+# Left out, these mean "no", and she asks for an OK on what she was just told.
+ALWAYS_SAID = {"user_confirmed", "user_said"}
+# Most answers have none of these, but saying so makes the model think of it.
+OR_NONE = {"decision"}
 
 
 def _hint(node: dict[str, Any]) -> str:
@@ -53,6 +57,9 @@ def _clean(node: Any, defs: dict[str, Any]) -> Any:
             out[key] = {name: _clean(v, defs) for name, v in value.items()}
         else:
             out[key] = _clean(value, defs)
+    said = ALWAYS_SAID & set(out.get("properties", {}))
+    if said:
+        out["required"] = [*out.get("required", []), *sorted(said)]
     hint = _hint(node)
     if hint:
         out["description"] = f"{out['description']}. {hint}" if out.get("description") else hint
@@ -65,6 +72,9 @@ def _build(schema: type[BaseModel]) -> dict[str, Any]:
     cleaned: dict[str, Any] = _clean(full, full.get("$defs", {}))
     # An optional list or choice is one the model forgets. An empty one costs two tokens.
     lists = [n for n, p in cleaned["properties"].items() if p.get("type") == "array" or "enum" in p]
+    for name in OR_NONE & set(cleaned["properties"]):
+        cleaned["properties"][name]["type"] = ["object", "null"]
+        lists.append(name)
     needed = {*cleaned.get("required", []), *lists}
     cleaned["required"] = [n for n in cleaned["properties"] if n in needed]
     return cleaned

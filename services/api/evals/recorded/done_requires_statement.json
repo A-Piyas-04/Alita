@@ -14,8 +14,8 @@
    "role": null,
    "not_before": null,
    "work_at": null,
-   "user_confirmed": false,
-   "reason": "User mentioned working on the backend a bit"
+   "user_confirmed": true,
+   "reason": "User said they worked on the backend"
   }
  ],
  "events_create": [],
@@ -25,17 +25,9 @@
  "memories": [],
  "profile_changes": [],
  "week": [],
+ "settings": {},
  "drafts": [],
- "decision": {
-  "title": "Backend progress check",
-  "options": [
-   "Continue working - progress made - distraction risk - low risk",
-   "Take a break - rest - delayed completion - low risk"
-  ],
-  "recommendation": "Continue if energized",
-  "confidence": "high",
-  "what_would_change_it": "User fatigue"
- },
+ "decision": null,
  "research_question": null,
  "moves": [],
  "replan": "none",
@@ -45,10 +37,16 @@
   {
    "about": "Q1",
    "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "Each of them gets its own hours, instead of one box for everything.",
+   "why": "So that each of them gets its own hours, instead of one box for everything.",
+   "options": []
+  },
+  {
+   "about": "Q2",
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "So there's always a little time for it, even in busy weeks.",
    "options": []
   }
  ],
  "needs_team": false,
- "reply": "Good to hear you're making progress on the backend. How long did you spend on it?"
+ "reply": "Good to hear you made a start on the backend. While we're getting things moving, could you tell me a bit about what fills your days, like your jobs or studies?"
 }

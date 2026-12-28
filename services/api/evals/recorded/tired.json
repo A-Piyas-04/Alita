@@ -1,69 +1,39 @@
 {
  "tasks_create": [],
- "tasks_update": [
-  {
-   "id": "T2",
-   "status": null,
-   "title": null,
-   "due": null,
-   "importance": null,
-   "estimate_minutes": null,
-   "actual_minutes": null,
-   "daily_minutes": null,
-   "part_of_day": null,
-   "role": null,
-   "not_before": "2027-01-13T09:00",
-   "work_at": null,
-   "user_confirmed": false,
-   "reason": "Pushing until Wednesday because of exhaustion."
-  },
-  {
-   "id": "T3",
-   "status": null,
-   "title": null,
-   "due": null,
-   "importance": null,
-   "estimate_minutes": null,
-   "actual_minutes": null,
-   "daily_minutes": null,
-   "part_of_day": null,
-   "role": null,
-   "not_before": "2027-01-13T09:00",
-   "work_at": null,
-   "user_confirmed": false,
-   "reason": "Pushing until Wednesday because of exhaustion."
-  }
- ],
+ "tasks_update": [],
  "events_create": [],
  "events_update": [],
  "commitments_create": [],
  "commitments_update": [],
- "memories": [
-  {
-   "kind": "preference",
-   "content": "The user is exhausted and hardly slept at the start of the week on 2027-01-11.",
-   "importance": 4,
-   "confidence": 0.9,
-   "replaces": null,
-   "person": null,
-   "expires": null
-  }
- ],
+ "memories": [],
  "profile_changes": [],
  "week": [],
  "drafts": [],
- "moves": [],
- "replan": "today",
+ "decision": null,
+ "research_question": null,
+ "moves": [
+  {
+   "id": "T2",
+   "reason": "Clearing schedule for rest"
+  },
+  {
+   "id": "T3",
+   "reason": "Clearing schedule for rest"
+  }
+ ],
+ "replan": "week",
  "answered": [],
  "check_ins": [],
  "questions": [
   {
-   "about": "Q1",
    "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "Each of them gets its own hours, instead of one box for everything.",
-   "options": []
+   "why": "So I can help you balance your time better."
+  },
+  {
+   "question": "What would you love to have changed a few months from now?",
+   "why": "To make sure we're working toward what matters to you."
   }
  ],
  "needs_team": false,
- "reply": "I hear you, and running on little sleep changes everything for today. Let's get the quarterly report finished this morning while you have some focus left, and leave the website and photos for later in the week when you've caught up on rest."
+ "reply": "I hear you. Let's focus only on the report due today and clear everything else off your plate. I'll move the website and photo tasks to later in the week so you can get some proper rest tonight."
 }

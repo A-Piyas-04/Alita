@@ -20,11 +20,20 @@
  "profile_changes": [],
  "week": [],
  "drafts": [],
+ "decision": null,
+ "research_question": null,
  "moves": [],
  "replan": "tomorrow",
  "answered": [],
  "check_ins": [],
- "questions": [],
+ "questions": [
+  {
+   "about": "Q1",
+   "question": "Apnar shob miliye day gulo kemon jay? Job ba study ki ki ache?",
+   "why": "So that each job gets its own hours.",
+   "options": []
+  }
+ ],
  "needs_team": false,
- "reply": "Kal shokale client-er sathe call-ta add kore dichhi, 10ta theke 11ta porjonto."
+ "reply": "Kal sokal 10 tay client er shathe call ta add kore dilam."
 }

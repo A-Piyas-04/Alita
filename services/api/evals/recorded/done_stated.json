@@ -6,7 +6,7 @@
    "status": "done",
    "actual_minutes": 240,
    "user_confirmed": true,
-   "reason": "User reported it is finished and took about 4 hours"
+   "reason": "User stated backend integration is finished and took about 4 hours."
   }
  ],
  "events_create": [],
@@ -17,11 +17,11 @@
  "profile_changes": [],
  "week": [],
  "drafts": [],
+ "decision": null,
  "moves": [],
  "replan": "none",
  "answered": [],
  "check_ins": [],
  "questions": [],
- "needs_team": false,
- "reply": "Got it, I've marked backend integration as done."
+ "reply": "I've marked the backend integration as done."
 }

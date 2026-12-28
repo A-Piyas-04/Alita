@@ -9,18 +9,12 @@
  "profile_changes": [],
  "week": [],
  "drafts": [],
+ "decision": null,
  "moves": [],
  "replan": "none",
  "answered": [],
  "check_ins": [],
- "questions": [
-  {
-   "about": "Q1",
-   "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "So that each of them gets its own hours, instead of one box for everything.",
-   "options": []
-  }
- ],
+ "questions": [],
  "needs_team": false,
- "reply": "Tomorrow is clear and wide open right now, with nearly nine hours free. Before we fill it, what fills your days—do you have a job, studies, or side work we should make room for?"
+ "reply": "Tomorrow looks mostly open, except for your appointment from 3 to 4 PM. We could use some of the morning or late afternoon to work on your lab report if you'd like."
 }

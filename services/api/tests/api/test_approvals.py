@@ -34,7 +34,8 @@ def event(a: Person, **extra: Any) -> dict[str, Any]:
 def test_done_needs_the_users_word(a: Person, fake: FakeProvider) -> None:
     task = a.post("/tasks", {"title": "Report"})
     done = {"id": "T1", "status": "done", "reason": "Sounds finished"}
-    say(a, fake, "how is my day", tasks_update=[done])
+    out = say(a, fake, "how is my day", reply="That's off the list.", tasks_update=[done])
+    assert "“Report” isn't marked as done yet. That needs your OK first." in out["reply"]["content"]
     assert a.get(f"/tasks/{task['id']}")["status"] == "todo"
     assert pending(a)[0]["action_type"] == "task.change"
     a.post(f"/approvals/{pending(a)[0]['id']}/reject")

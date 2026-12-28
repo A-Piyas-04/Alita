@@ -8,12 +8,20 @@
  "memories": [],
  "profile_changes": [],
  "week": [],
+ "settings": {},
  "drafts": [],
+ "decision": null,
+ "research_question": null,
  "moves": [],
  "replan": "none",
  "answered": [],
  "check_ins": [],
- "questions": [],
+ "questions": [
+  {
+   "question": "Is it a particular project that's wearing you down right now?",
+   "why": "To understand what's making research feel heavy today."
+  }
+ ],
  "needs_team": false,
- "reply": "It sounds like a heavy day. Research can take a lot out of you when nothing seems to move."
+ "reply": "Some days it just gets heavy. Do you want to vent about what's dragging it down, or shall we set it aside for a bit?"
 }

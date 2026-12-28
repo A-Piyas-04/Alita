@@ -8,19 +8,18 @@
  "memories": [
   {
    "kind": "fact",
-   "content": "Sam has three jobs: a bank job from 9 to 5, Sunday to Thursday, an online shop, and teaching guitar.",
+   "content": "They work at a bank Sunday to Thursday, 09:00 to 17:00. They also run an online shop and teach guitar.",
    "importance": 5,
-   "confidence": 1.0
+   "confidence": 1
   }
  ],
  "profile_changes": [
   {
    "kind": "responsibility",
    "change": "add",
-   "title": "Bank job",
-   "details": "9 to 5, Sunday to Thursday",
+   "title": "Bank",
    "user_said": true,
-   "evidence": "I have three jobs. The bank is 9 to 5, Sunday to Thursday."
+   "evidence": "The bank is 9 to 5, Sunday to Thursday."
   },
   {
    "kind": "responsibility",
@@ -34,18 +33,18 @@
    "change": "add",
    "title": "Guitar teaching",
    "user_said": true,
-   "evidence": "and I teach guitar."
+   "evidence": "I teach guitar."
   }
  ],
  "week": [
   {
    "title": "Bank",
    "days": [
-    7,
     1,
     2,
     3,
-    4
+    4,
+    7
    ],
    "start": "09:00",
    "end": "17:00",
@@ -55,27 +54,25 @@
   }
  ],
  "drafts": [],
+ "decision": null,
  "moves": [],
- "replan": "none",
- "answered": [
-  {
-   "id": "Q1",
-   "answer": "The bank is 9 to 5, Sunday to Thursday. I also run a small online shop, and I teach guitar."
-  }
- ],
+ "replan": "week",
+ "answered": [],
  "check_ins": [],
  "questions": [
   {
-   "about": "Q2",
-   "question": "What would you love to have done or changed a few months from now?",
-   "why": "So there's always a little time for it, even in busy weeks."
+   "question": "When do you usually work on your shop and teach guitar? Are those fixed hours or flexible?",
+   "why": "To fit them into your schedule without overlap."
   },
   {
-   "about": "Q3",
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "To ensure we have time for your goals."
+  },
+  {
    "question": "Is there something you do regularly that I should protect?",
-   "why": "I'll keep that time free and plan around it."
+   "why": "To keep your important routines free."
   }
  ],
  "needs_team": false,
- "reply": "Got it, that gives me a clear picture of the bank hours. When do you usually fit in the online shop and guitar teaching?"
+ "reply": "That is a full schedule. I have set your bank hours for Sunday through Thursday, 9 to 5. To help me plan the rest of your week, could you tell me a bit more about when you usually handle your shop and teaching?"
 }

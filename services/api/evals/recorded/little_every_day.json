@@ -2,15 +2,15 @@
  "tasks_create": [
   {
    "ref": "N1",
-   "title": "Prepare for anatomy exam",
-   "due": "2027-02-08T23:59",
+   "title": "Study for anatomy exam",
+   "due": "2027-02-08T00:00",
    "due_kind": "hard",
-   "importance": 4,
+   "importance": 5,
    "consequence_level": 3,
-   "miss_consequence": "Failing the anatomy exam",
    "estimate_minutes": 900,
    "estimate_is_from_user": true,
    "area": "Education",
+   "role": "Student",
    "daily_minutes": 30,
    "part_of_day": "evening"
   }
@@ -22,24 +22,25 @@
  "commitments_update": [],
  "memories": [
   {
-   "kind": "goal",
-   "content": "Sam has an anatomy exam on February 8, requiring about 15 hours of preparation.",
+   "kind": "fact",
+   "content": "The user has an anatomy exam on 2027-02-08 and needs 15 hours of study time.",
    "importance": 4,
    "confidence": 1.0
   }
  ],
  "profile_changes": [
   {
-   "kind": "goal",
+   "kind": "responsibility",
    "change": "add",
-   "title": "Pass anatomy exam",
-   "target_date": "2027-02-08",
+   "title": "Student",
    "user_said": true,
-   "evidence": "I have an anatomy exam on February 8"
+   "evidence": "I have an anatomy exam"
   }
  ],
  "week": [],
  "drafts": [],
+ "decision": null,
+ "research_question": null,
  "moves": [],
  "replan": "today",
  "answered": [],
@@ -48,16 +49,14 @@
   {
    "about": "Q1",
    "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "So that each of them gets its own hours, instead of one box for everything.",
-   "options": []
+   "why": "Each of them gets its own hours, instead of one box for everything."
   },
   {
    "about": "Q2",
    "question": "What would you love to have done or changed a few months from now?",
-   "why": "So there's always a little time for it, even in busy weeks.",
-   "options": []
+   "why": "So there's always a little time for it, even in busy weeks."
   }
  ],
  "needs_team": false,
- "reply": "I've added thirty minutes of anatomy study to your evenings leading up to the exam on February 8."
+ "reply": "I've set up your anatomy study for half an hour every evening until the exam on February 8. That gives you plenty of time to cover the 15 hours. Since we're just getting started, could you tell me a bit more about what fills your days, like your jobs or studies? I'd love to know what else is on your plate."
 }
