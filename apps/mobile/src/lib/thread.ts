@@ -1,4 +1,11 @@
-import { type AgentSlug, type ChatOut, type Message, keys, newId } from "@alita/api-client";
+import {
+  type AgentSlug,
+  type ChatOut,
+  type Message,
+  keys,
+  newId,
+  thinkingAbout,
+} from "@alita/api-client";
 import {
   type InfiniteData,
   useInfiniteQuery,
@@ -8,6 +15,7 @@ import {
 import { useCallback } from "react";
 import { threadOf } from "./ask";
 import { calls, useMe } from "./data";
+import { useOnline } from "./online";
 import { type Waiting, deliver, outbox, put } from "./outbox";
 import { createStored } from "./stored";
 import { speaker } from "./voice";
@@ -59,6 +67,7 @@ export function useDelivery() {
 
 export function useThread(agent: AgentSlug | null) {
   const { go, land } = useDelivery();
+  const online = useOnline();
   const thread = threadOf(agent);
   const list = useQuery({
     queryKey: [...keys.conversations, thread],
@@ -78,7 +87,8 @@ export function useThread(agent: AgentSlug | null) {
   });
   const messages = [...(history.data?.pages ?? [])].reverse().flatMap((p) => p.items);
   const known = new Set(messages.map((m) => m.client_message_id));
-  const waiting = outbox.useValue().filter((w) => w.thread === thread && !known.has(w.id));
+  const box = outbox.useValue().filter((w) => w.thread === thread);
+  const waiting = box.filter((w) => !known.has(w.id));
 
   const choose = useCallback(
     (id: string | null) => chosen.write({ ...chosen.read(), [thread]: id ?? `${FRESH}${newId()}` }),
@@ -120,8 +130,7 @@ export function useThread(agent: AgentSlug | null) {
       (list.isPending && list.fetchStatus !== "paused") ||
       (Boolean(conversation) && history.isPending && history.fetchStatus !== "paused"),
     trouble: conversation ? (stuck(history) ? history : null) : stuck(list) ? list : null,
-    thinking:
-      waiting.some((w) => w.state === "sending") || messages.at(-1)?.status === "processing",
+    thinking: online ? thinkingAbout(box, messages.at(-1)) : null,
     send,
     again,
     go,

@@ -26,7 +26,10 @@ Purpose = Literal["chat", "brief", "summary", "research", "weekly", "hard_decisi
 SMART: frozenset[Purpose] = frozenset({"weekly", "hard_decision"})
 INTERACTIVE: frozenset[Purpose] = frozenset({"chat", "hard_decision", "transcribe"})
 TIMEOUT = 25.0
-SMART_TIMEOUT = 60.0
+# Someone is watching the first one. The weekly review runs while nobody waits.
+SMART_TIMEOUT: dict[str, float] = {"hard_decision": 30.0, "weekly": 60.0}
+# A failure this slow isn't a hiccup, and asking the same model again would be just as slow.
+QUICK = 5.0
 PATIENCE = 8.0
 DIMENSIONS = 768
 
@@ -121,17 +124,19 @@ class GeminiProvider:
     def generate(
         self, model: str, prompt: str, schema: dict[str, Any], smart: bool, purpose: str
     ) -> Reply:
-        level = types.ThinkingLevel.HIGH if smart else types.ThinkingLevel.MINIMAL
-        if smart and model != get_settings().gemini_model_smart:
+        level, limit = types.ThinkingLevel.MINIMAL, TIMEOUT
+        if smart:
             level = types.ThinkingLevel.MEDIUM
+            if model == get_settings().gemini_model_smart:
+                limit = SMART_TIMEOUT[purpose]
+                if purpose == "weekly":
+                    level = types.ThinkingLevel.HIGH
         config = types.GenerateContentConfig(
             temperature=0.3,
             response_mime_type="application/json",
             response_json_schema=schema,
             thinking_config=types.ThinkingConfig(thinking_level=level),
-            http_options=types.HttpOptions(
-                timeout=int((SMART_TIMEOUT if smart else TIMEOUT) * 1000)
-            ),
+            http_options=types.HttpOptions(timeout=int(limit * 1000)),
         )
         return self._call(model, prompt, config)
 
@@ -235,6 +240,7 @@ def _attempt(purpose: Purpose, call: Any) -> Reply:
                         time.sleep(gate.wait_seconds)
                         continue
                 break
+            asked = time.monotonic()
             try:
                 reply: Reply = call(model)
             except QuotaError as exc:
@@ -249,7 +255,7 @@ def _attempt(purpose: Purpose, call: Any) -> Reply:
             except TemporaryError:
                 out_of_quota = False
                 hiccups += 1
-                if hiccups < 2:
+                if hiccups < 2 and time.monotonic() - asked < QUICK:
                     continue
                 break
             except errors.APIError:

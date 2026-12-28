@@ -19,7 +19,7 @@ Ten agents that each call a model would burn the free quota in minutes and be sl
 
 Budget: 1 LLM call, at most 2, plus 1 embedding. Target p50 under 4 s, p95 under 9 s.
 
-Clients show a staged indicator (Listening, Thinking it through, Checking your schedule). No token streaming in V1: the plan and the words arrive together.
+Clients show a thinking row where the answer will appear, with the seconds so far, and say so when it takes longer than usual. They never name a step they can't see. No token streaming in V1: the plan and the words arrive together.
 
 ### Card types
 `task_created`, `task_updated`, `event_created`, `event_updated`, `commitment`, `plan_proposal`, `conflict`, `approval`, `draft`, `memory_saved`, `decision`, `research_queued`, `notice`. Each has `type`, `entity_id`, `title`, `detail`, `actions[]` and `undo_activity_id?`.
@@ -56,9 +56,9 @@ The only module that imports `google.genai`. Interface: `generate(purpose, promp
 - **Ledger:** upsert `llm_usage` on each attempt. Limits default to MAIN 500, BACKUP 500, SMART 20, at 10 per minute; override by env, and lower them when a 429 reports a smaller `quotaValue`.
 - **Reservation:** background work may use at most 20% of the daily quota. Interactive chat always comes first.
 - **429:** per-minute limit: wait as instructed if 8 s or less, else next model. Daily limit: mark the model exhausted until the Pacific midnight reset. Don't retry in a loop.
-- **5xx or timeout (25 s):** one retry, then next model.
+- **5xx, dropped connection or timeout:** one retry if it failed within 5 s, then the next model. A slow failure goes straight to the next model. Limits: 25 s, and on SMART 30 s for "think harder" and 60 s for the weekly review, so someone waiting gets an answer or a fallback well before the host's 120 s.
 - **Structured output:** pass the Pydantic JSON schema. The google-genai call shape has changed between versions (`response_schema` / `response_format`): check current docs. **In Phase 2, probe the real API with the full `TurnResult` schema.** If it is rejected as too complex: remove `description`, `pattern` and length limits from the *sent* schema (keep validating locally), then resolve `$ref`s, then as a last step split rarely used lists (`decision`, `profile_changes`, `drafts`) behind a keyword check.
-- **Thinking level:** lowest for chat, higher for SMART. Check the option name for the current model.
+- **Thinking level:** lowest for chat, medium for "think harder", high for the weekly review on SMART. Check the option name for the current model.
 - **Startup check:** `GET /health/deep` confirms each configured model exists. Google retires models often: 3.1 Flash-Lite is announced to end no earlier than May 2027.
 - **`FakeLLM`:** returns recorded fixtures by scenario. Used by tests, and by the app when `GEMINI_API_KEY` is empty, with a visible "demo brain" banner.
 

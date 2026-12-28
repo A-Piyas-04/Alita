@@ -15,6 +15,8 @@ export interface Waiting {
   harder: boolean;
   agent: AgentSlug | null;
   at: string;
+  /** When it last went out. */
+  since?: string;
   state: "sending" | "waiting" | "refused";
   problem?: string;
 }
@@ -86,7 +88,11 @@ export function createOutbox(box: Kept<Waiting[]>, send: Calls["send"]) {
   let line: Promise<unknown> = Promise.resolve();
   /** One at a time, in order. Null when it has to stay in the box for now. */
   function deliver(message: Waiting): Promise<ChatOut | null> {
-    patch(message.id, { state: "sending", problem: undefined });
+    patch(message.id, {
+      state: "sending",
+      problem: undefined,
+      since: new Date().toISOString(),
+    });
     const turn = line.then(() => post(message));
     line = turn;
     return turn;

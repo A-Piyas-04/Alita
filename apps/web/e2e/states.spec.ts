@@ -37,6 +37,38 @@ test("offline: what's loaded stays, and a message waits and goes once", async ({
     .toBe(1);
 });
 
+test("while she thinks, the conversation says so", async ({ page, user }) => {
+  // The demo brain has no second gear, so this one looks like the real thing.
+  const usage = await user.calls.usage();
+  await page.route(`${API}/v1/ai/usage`, (route) =>
+    route.fulfill({
+      headers: { "access-control-allow-origin": "*" },
+      json: { ...usage, status: { state: "ready" } },
+    }),
+  );
+  let answer = () => undefined as void;
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route(`${API}/v1/chat`, async (route) => {
+    if (route.request().method() === "POST") await held;
+    await route.fallback();
+  });
+  await page.goto("/chat");
+  await page.getByLabel("Message to ALITA").fill("Help me decide between two jobs\nA\nB");
+  const harder = page.getByRole("button", { name: "Think harder" });
+  await harder.click();
+  await expect(harder).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Send" }).click();
+  const thinking = page.getByRole("listitem").filter({ hasText: "Thinking hard about this one" });
+  await expect(thinking).toBeInViewport();
+  await expect(thinking).toContainText("up to a minute");
+  await expect(thinking).toContainText(/\d s/);
+  const box = await page.getByLabel("Message to ALITA").boundingBox();
+  expect(box!.height).toBeLessThan(60);
+  answer();
+  await expect(thinking).toBeHidden();
+  await expect(page.getByText("Help me decide between two jobs")).toBeVisible();
+});
+
 test("out of quota: she says when she's back, and everything else works", async ({
   page,
   user,

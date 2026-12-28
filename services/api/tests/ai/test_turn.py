@@ -233,6 +233,35 @@ def test_a_hiccup_moves_on_to_the_backup(a: Person, fake: FakeProvider) -> None:
     ]
 
 
+def test_a_slow_failure_is_not_repeated(
+    a: Person, fake: FakeProvider, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(gateway, "QUICK", 0.0)
+    fake.script(TemporaryError("ReadTimeout"), turn("The fast one, then."))
+    r = a.say("hello", think_harder=True)
+    assert r["reply"]["content"] == "The fast one, then."
+    assert [m for _, m in fake.calls] == ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+
+
+def test_someone_waiting_gets_an_answer_before_the_host_gives_up(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Vercel ends a request after 120 seconds, and each model may use up its whole limit."""
+    limits: list[float] = []
+
+    def note(**call: Any) -> None:
+        limits.append(call["config"].http_options.timeout / 1000)
+        raise TimeoutError
+
+    p = gateway.GeminiProvider("not-a-real-key")
+    monkeypatch.setattr(p.client.models, "generate_content", note)
+    for model in gateway.chain("hard_decision"):
+        with pytest.raises(TemporaryError):
+            p.generate(model, "hi", {}, True, "hard_decision")
+    assert len(limits) == 3
+    assert sum(limits) <= 90
+
+
 def test_any_failure_inside_the_sdk_is_only_a_hiccup(monkeypatch: pytest.MonkeyPatch) -> None:
     """Its HTTP library isn't ours, so its timeouts have types we don't know."""
 

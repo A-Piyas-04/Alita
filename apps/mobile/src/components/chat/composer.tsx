@@ -1,6 +1,6 @@
-import { LANGUAGES } from "@alita/api-client";
+import { LANGUAGES, withSpoken } from "@alita/api-client";
 import * as Haptics from "expo-haptics";
-import { ArrowUp, Sparkles } from "@/components/icons";
+import { ArrowUp, Check, Sparkles } from "@/components/icons";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking, StyleSheet, TextInput, View } from "react-native";
 import { composer, focusWish, voiceWish } from "@/lib/ask";
@@ -67,7 +67,7 @@ export function Composer({ thread }: { thread: Thread }) {
   const heard = useRef<(said: string) => void>(() => undefined);
   useEffect(() => {
     heard.current = (said) => {
-      const all = [composer.read()[key], said].filter(Boolean).join(" ");
+      const all = withSpoken(composer.read()[key], said);
       if (me?.voice_send_immediately) return submit(all, true);
       setText(all);
       setSpoken(true);
@@ -81,7 +81,7 @@ export function Composer({ thread }: { thread: Thread }) {
   const asleep = usage?.status.state === "out_of_quota" || usage?.status.state === "unavailable";
   const state: OrbitState = listening.active
     ? "listening"
-    : thread.thinking && online
+    : thread.thinking
       ? "thinking"
       : speaking
         ? "speaking"
@@ -130,16 +130,6 @@ export function Composer({ thread }: { thread: Thread }) {
           onBlur={() => setHere(false)}
           style={[styles.input, { color: c.text }]}
         />
-        {canThinkHarder && Boolean(text.trim()) && (
-          <IconButton
-            icon={Sparkles}
-            size={18}
-            label={harder ? "Thinking harder for this one" : "Think harder about this one"}
-            on={harder}
-            tone={harder ? "text" : "muted"}
-            onPress={() => setHarder(!harder)}
-          />
-        )}
         <IconButton
           icon={ArrowUp}
           label="Send"
@@ -149,10 +139,30 @@ export function Composer({ thread }: { thread: Thread }) {
           onPress={() => submit(text, spoken)}
         />
       </View>
-      {left < 400 && (
-        <T size="caption" tone="muted" num style={{ textAlign: "right", paddingTop: 4 }}>
-          {left} characters left
-        </T>
+      {Boolean(text.trim()) && (canThinkHarder || left < 400) && (
+        <Wrap style={{ alignItems: "center", paddingTop: 6 }}>
+          {canThinkHarder && (
+            <Button
+              small
+              look={harder ? "quiet" : "bare"}
+              icon={harder ? Check : Sparkles}
+              on={harder}
+              onPress={() => setHarder(!harder)}
+            >
+              Think harder
+            </Button>
+          )}
+          {harder && (
+            <T size="caption" tone="muted">
+              Slower, up to a minute
+            </T>
+          )}
+          {left < 400 && (
+            <T size="caption" tone="muted" num style={{ marginLeft: "auto" }}>
+              {left} characters left
+            </T>
+          )}
+        </Wrap>
       )}
       {listening.active && <ListeningSheet listening={listening} lang={lang} />}
     </View>

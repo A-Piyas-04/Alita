@@ -103,7 +103,7 @@ ALITA suggests
 ```
 Before 04:00 it still belongs to yesterday. Evening: the brief becomes the review. Empty: "Nothing planned. Tell me what's on your plate."
 
-**Chat.** Conversation with result cards under ALITA's message, on the engraved table. While listening, a sheet shows the live transcript in large type. On stop, the text lands in the composer to edit; a setting enables "send straight away". Cards: one line of what, one line of detail, at most two actions, Undo. Long-press a message: copy, read aloud, "remember this".
+**Chat.** Conversation with result cards under ALITA's message, on the engraved table. While listening, a sheet shows the live transcript in large type. On stop, the text lands in the composer to edit; a setting enables "send straight away". While she works, a thinking row stands where the answer will be, with a moving Orbit and the seconds so far. "Think harder" is a labelled button under the box that says it is slower. Cards: one line of what, one line of detail, at most two actions, Undo. Long-press a message: copy, read aloud, "remember this".
 
 **Planner.** Tabs: Calendar, Tasks, Promises. One **Plan for me** button asks which days. Phone: day timeline with a week strip. Web: week grid with a task rail on the left; drag tasks onto the grid; drag blocks to move them. Capacity shows as "3 h free of 5 h", not a gauge. A replan is shown as a before/after list with **Apply**.
 

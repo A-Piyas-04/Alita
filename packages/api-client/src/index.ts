@@ -7,6 +7,7 @@ export * from "./open";
 export * from "./settings";
 export * from "./outbox";
 export * from "./links";
+export * from "./thinking";
 export * from "./time";
 export * from "./types";
 export * from "./voice";

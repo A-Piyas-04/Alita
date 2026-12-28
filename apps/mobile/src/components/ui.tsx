@@ -103,6 +103,8 @@ interface ButtonProps {
   label?: string;
   /** Only the icon shows. The words are still read out. */
   short?: boolean;
+  /** For buttons that stay pressed. */
+  on?: boolean;
   style?: ViewStyle;
 }
 
@@ -125,6 +127,7 @@ export function Button({
   icon: Icon,
   label,
   short,
+  on,
   style,
 }: ButtonProps) {
   const c = useColors();
@@ -132,7 +135,7 @@ export function Button({
   const ink = INK[look];
   const said = {
     accessibilityLabel: label ?? children,
-    accessibilityState: { disabled: off, busy: Boolean(busy) },
+    accessibilityState: { disabled: off, busy: Boolean(busy), selected: on },
     disabled: off,
     onPress,
   };
@@ -182,7 +185,6 @@ export function IconButton({
   size = 20,
   tone = "muted",
   filled,
-  on,
   disabled,
   small,
 }: {
@@ -192,8 +194,6 @@ export function IconButton({
   size?: number;
   tone?: Tone;
   filled?: boolean;
-  /** For buttons that stay pressed. */
-  on?: boolean;
   disabled?: boolean;
   /** Smaller to look at, just as easy to hit. */
   small?: boolean;
@@ -204,7 +204,7 @@ export function IconButton({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: Boolean(disabled), selected: on }}
+      accessibilityState={{ disabled: Boolean(disabled) }}
       disabled={disabled}
       onPress={onPress}
       hitSlop={small ? { top: 8, bottom: 8, left: 2, right: 2 } : undefined}
@@ -212,7 +212,7 @@ export function IconButton({
         styles.icon,
         small && { width: 40, minHeight: 32, height: 32 },
         filled && { backgroundColor: c.text },
-        !filled && (pressed || on) && depth.well,
+        !filled && pressed && depth.well,
         disabled && { opacity: 0.4 },
         { transform: [{ scale: pressed ? 0.92 : 1 }] },
       ]}

@@ -16,10 +16,13 @@ export function Orbit({
   level = 0,
   size = 64,
   follow,
+  flat,
 }: {
   state: OrbitState;
   level?: number;
   size?: number;
+  /** Only the drawing. For small ones that come and go. */
+  flat?: boolean;
   /** Leans towards the pointer. For the large one only. */
   follow?: boolean;
 }) {
@@ -67,7 +70,7 @@ export function Orbit({
         </g>
         <circle className="orbit-point" cx="32" cy="32" r="7" />
       </svg>
-      <canvas ref={canvas} />
+      {!flat && <canvas ref={canvas} />}
     </span>
   );
 }

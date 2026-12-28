@@ -9,6 +9,7 @@ import { Trouble } from "../show";
 import { Button, Loading } from "../ui";
 import { Composer } from "./composer";
 import { MessageRow, WaitingRow } from "./message";
+import { ThinkingRow } from "./thinking";
 import { type Thread, useThread } from "./thread";
 
 const STARTERS = ["Here's what's on my plate today: ", "I couldn't finish ", "Help me decide "];
@@ -24,10 +25,10 @@ export function ChatView({
   big?: boolean;
 }) {
   const thread = useThread(agent);
-  const { messages, waiting, history } = thread;
+  const { messages, waiting, history, thinking } = thread;
   const tz = useTz();
   const scroller = useRef<HTMLDivElement>(null);
-  const last = waiting.at(-1)?.id ?? messages.at(-1)?.id;
+  const last = [waiting.at(-1)?.id ?? messages.at(-1)?.id, thinking?.id].join();
   const [opened] = useState(() => Date.now());
   const settled = useRef<string | null>(null);
   useEffect(() => {
@@ -112,6 +113,7 @@ export function ChatView({
           {waiting.map((w) => (
             <WaitingRow key={w.id} message={w} go={thread.go} />
           ))}
+          {thinking && <ThinkingRow key={thinking.id} thinking={thinking} />}
         </ol>
       </div>
       <div className="px-4 pt-2 pb-4">

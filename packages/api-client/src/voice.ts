@@ -35,6 +35,10 @@ export const speakable = (text: string) =>
     .replace(/[*_#`]/g, "")
     .replace(/\bALITA\b/g, "Aleeta");
 
+/** Adds what was just said to what is already in the box. Recognisers leave stray spaces. */
+export const withSpoken = (before: string | undefined, said: string) =>
+  [before?.trimEnd(), said.replace(/\s+/g, " ").trim()].filter(Boolean).join(" ");
+
 export const LANGUAGES = [
   { code: "en-US", label: "English (US)" },
   { code: "en-IN", label: "English (India)" },

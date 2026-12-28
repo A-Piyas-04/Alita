@@ -1,7 +1,7 @@
 "use client";
 
-import { LANGUAGES, duration } from "@alita/api-client";
-import { ArrowUp, Sparkles } from "lucide-react";
+import { LANGUAGES, duration, withSpoken } from "@alita/api-client";
+import { ArrowUp, Check, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { composer, onFocusAsked, takeVoiceWish } from "@/lib/ask";
 import { useOnline } from "@/lib/browser";
@@ -28,7 +28,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
     [thread.thread],
   );
   useEffect(() => onFocusAsked(() => box.current?.focus({ preventScroll: true })), []);
-  // Grows with the words, up to a point.
+  // Grows with the words, up to a point. A transition of any length would spoil the measuring.
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -47,7 +47,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
   };
   const lang = me?.voice_lang ?? "en-US";
   const heard = (said: string) => {
-    const all = [composer.read()[thread.thread], said].filter(Boolean).join(" ");
+    const all = withSpoken(composer.read()[thread.thread], said);
     if (me?.voice_send_immediately) return submit(all, true);
     setText(all);
     setSpoken(true);
@@ -62,7 +62,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
   const asleep = usage?.status.state === "out_of_quota" || usage?.status.state === "unavailable";
   const state: OrbitState = listening.active
     ? "listening"
-    : thread.thinking && online
+    : thread.thinking
       ? "thinking"
       : speaking
         ? "speaking"
@@ -75,9 +75,6 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
 
   return (
     <div>
-      <p role="status" className="sr-only">
-        {state === "thinking" ? "ALITA is thinking" : ""}
-      </p>
       {listening.problem && (
         <p role="alert" className="mb-2 text-label text-danger">
           {listening.problem}
@@ -115,19 +112,8 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
               submit(text, spoken);
             }
           }}
-          className="max-h-[220px] min-h-12 flex-1 resize-none bg-transparent px-2 py-3 outline-none"
+          className="max-h-[220px] min-h-12 flex-1 resize-none transition-none bg-transparent px-2 py-3 outline-none"
         />
-        {canThinkHarder && text.trim() && (
-          <IconButton
-            label={harder ? "Thinking harder for this one" : "Think harder about this one"}
-            aria-pressed={harder}
-            onClick={() => setHarder(!harder)}
-            size="size-12"
-            className={cx("rounded-full", harder && "bg-raised text-ink")}
-          >
-            <Sparkles size={18} aria-hidden />
-          </IconButton>
-        )}
         <IconButton
           label="Send"
           type="submit"
@@ -138,8 +124,22 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
           <ArrowUp size={20} aria-hidden />
         </IconButton>
       </form>
-      {left < 400 && (
-        <p className="num mt-1 text-right text-caption text-muted">{left} characters left</p>
+      {text.trim() && (canThinkHarder || left < 400) && (
+        <div className="arrive mt-2 flex flex-wrap items-center gap-x-3 text-caption text-muted">
+          {canThinkHarder && (
+            <Button
+              small
+              look={harder ? "quiet" : "bare"}
+              aria-pressed={harder}
+              onClick={() => setHarder(!harder)}
+            >
+              {harder ? <Check size={16} aria-hidden /> : <Sparkles size={16} aria-hidden />}
+              Think harder
+            </Button>
+          )}
+          {harder && <span className="arrive">Slower, up to a minute</span>}
+          {left < 400 && <span className="num ml-auto">{left} characters left</span>}
+        </div>
       )}
       {listening.active && <ListeningSheet listening={listening} lang={lang} />}
     </div>

@@ -1,4 +1,10 @@
-import { type AgentSlug, type Message, offlineError, relativeDay } from "@alita/api-client";
+import {
+  type AgentSlug,
+  type Message,
+  type Thinking,
+  offlineError,
+  relativeDay,
+} from "@alita/api-client";
 import { useEffect, useState } from "react";
 import { FlatList, KeyboardAvoidingView, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -18,12 +24,14 @@ import { T } from "../text";
 import { Button, IconButton, Loading, RowButton, Wrap } from "../ui";
 import { Composer } from "./composer";
 import { MessageRow, WaitingRow } from "./message";
+import { ThinkingRow } from "./thinking";
 
 const STARTERS = ["Here's what's on my plate today: ", "I couldn't finish ", "Help me decide "];
 
 type Line =
   | { key: string; kind: "message"; message: Message; day: string | null; said?: string }
-  | { key: string; kind: "waiting"; message: Waiting };
+  | { key: string; kind: "waiting"; message: Waiting }
+  | { key: string; kind: "thinking"; thinking: Thinking };
 
 export function ChatView({
   agent,
@@ -33,7 +41,7 @@ export function ChatView({
   header: (tools: React.ReactNode) => React.ReactNode;
 }) {
   const thread = useThread(agent);
-  const { messages, waiting, history } = thread;
+  const { messages, waiting, history, thinking } = thread;
   const tz = useTz();
   const start = (text: string) => {
     composer.write({ ...composer.read(), [thread.thread]: text });
@@ -49,6 +57,7 @@ export function ChatView({
       said: messages.find((x) => x.id === m.reply_to)?.content,
     })),
     ...waiting.map((w): Line => ({ key: w.id, kind: "waiting", message: w })),
+    ...(thinking ? [{ key: `answer-${thinking.id}`, kind: "thinking", thinking } as const] : []),
   ];
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
@@ -94,7 +103,9 @@ export function ChatView({
               ) : undefined
             }
             renderItem={({ item: l }) =>
-              l.kind === "waiting" ? (
+              l.kind === "thinking" ? (
+                <ThinkingRow thinking={l.thinking} />
+              ) : l.kind === "waiting" ? (
                 <WaitingRow message={l.message} go={thread.go} />
               ) : (
                 <View style={{ gap: 12 }}>
