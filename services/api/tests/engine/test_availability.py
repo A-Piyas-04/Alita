@@ -132,3 +132,13 @@ def test_open_time_offered_nowhere_is_borrowed_sparingly():
     before_work = Interval(local(11, 8, 30), local(11, 9))
     writing = windows(MON, with_prefs(frames=WEEK[:1]), Lane(role="writing"))
     assert not any(before_work.overlaps(x) for x in writing), "nor is the way there"
+
+
+def test_who_asks_for_mornings_gets_the_time_before_work():
+    prefs = with_prefs(frames=WEEK)
+    theory = Lane(early=True)
+    usual = windows(MON, prefs, Lane())
+    morning = Interval(local(11, 7, 45), local(11, 8, 30))
+    assert windows(MON, prefs, theory) == [morning, *usual], "after getting up, before leaving"
+    assert windows(MON, prefs, Lane(role="bank", early=True))[0] == morning
+    assert windows(FRI, prefs, theory) == [], "a free day stays free"

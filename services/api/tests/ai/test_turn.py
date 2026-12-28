@@ -482,7 +482,7 @@ def test_an_empty_decision_is_no_decision(a: Person, fake: FakeProvider) -> None
 
 def test_work_reported_under_the_task_needs_no_second_call(a: Person, fake: FakeProvider) -> None:
     """She means the task, not a planned block. That's clear, so nobody has to ask again."""
-    backend = a.post("/tasks", {"title": "Backend", "estimate_minutes": 300})
+    backend = a.post("/tasks", {"title": "Backend", "estimate_minutes": 300, "importance": 5})
     slides = a.post("/tasks", {"title": "Slides"})
     fake.script(
         turn(

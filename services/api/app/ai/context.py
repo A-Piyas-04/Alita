@@ -13,7 +13,7 @@ from ..engine import patterns, signals
 from ..engine.availability import Capacity, day_capacity
 from ..engine.curiosity import Familiarity, Gap
 from ..engine.dates import END_OF_DAY, at, days_text, minutes_text, to_local, user_day
-from ..engine.effort import estimate, remaining
+from ..engine.effort import estimate, goes_on, sitting
 from ..engine.priority import Priority, rank
 from ..engine.recovery import Recovery, recover
 from ..engine.types import Task, World
@@ -302,7 +302,7 @@ class _Builder:
                 str(self.handles.name_of("task", t.id)),
                 _one_line(t.title, 120),
                 due + (" OVERDUE" if t.due_at and t.due_at <= self.now else ""),
-                f"est {estimate(t)}m",
+                "goes on, no total given" if goes_on(t) else f"est {estimate(t)}m",
                 f"imp {t.importance}",
             ]
             if t.done_minutes:
@@ -328,7 +328,7 @@ class _Builder:
             (t for t in self.world.tasks if t.is_open), key=lambda t: -self.ranks[t.id].score
         )
         due = [t for t in tasks if t.due_at and t.due_at <= close]
-        needed = sum(remaining(t, self.prefs) for t in due)
+        needed = sum(sitting(t, self.prefs) for t in due)
         left = day_capacity(user_day(self.now, self.prefs), self.world, self.now)["open"]
         if len(tasks) < 2 or needed <= left:
             return

@@ -100,3 +100,4 @@ Append-only. Newest last. Format: `D-nn | date | decision | why`.
 - D-97 | 2026-12-28 | Only a time the user named locks planned work. A time ALITA picks is checked and stays movable | Asked "what's tomorrow like?", she had pinned work to 9:00.
 - D-98 | 2026-12-28 | With open questions in the same answer, a recommendation is at most "medium" sure | The model said "high" and asked two questions.
 - D-99 | 2026-12-28 | Work reported under a task instead of its planned block is sorted out by code | It was always clear what was meant, and asking the model again cost a call and seconds.
+- D-100 | 2026-12-28 | Who asks for mornings gets the time between getting up and leaving for a job, and a daily pace without a stated total goes on every day until the user says it is enough | "Half an hour every morning" was planned at 5:30 PM for anyone with a 9-to-5 job, and only once.

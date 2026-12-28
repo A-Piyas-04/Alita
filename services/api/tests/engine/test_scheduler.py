@@ -8,6 +8,7 @@ from hypothesis import strategies as st
 
 from app.engine.availability import frame_time, habit_busy, total, waking
 from app.engine.dates import to_local, user_day
+from app.engine.priority import rank
 from app.engine.scheduler import _chunk, apply, plan, scope_days
 from app.engine.types import Commitment, Habit, Interval
 
@@ -242,7 +243,7 @@ def test_a_time_of_day_that_is_over_means_tomorrow():
 
 
 def test_a_wish_for_the_morning_gives_way_when_no_morning_is_free():
-    classes = frame("classes", "none", 9, 13, role="medicine")
+    classes = frame("classes", "none", 8, 13, role="medicine")
     study = task("study", est=300, daily_minutes=30, part="morning", role="medicine")
     w = world(tasks=[study], prefs=with_prefs(frames=(classes,)))
     p = plan(w, NOW, "week")
@@ -250,6 +251,26 @@ def test_a_wish_for_the_morning_gives_way_when_no_morning_is_free():
     assert p.add[0].starts_at == local(11, 13, 30), "after getting out of class"
     assert not plan(apply(w, p), NOW, "week").changes
     assert not plan(w, NOW, "today").add, "one full morning isn't a reason yet"
+
+
+def test_a_little_every_morning_before_the_job():
+    """Nobody said how long it takes in all, so it simply goes on."""
+    bank = frame("bank", "own", 9, 17)
+    theory = task("theory", local(20, 12), est=None, daily_minutes=30, part="morning")
+    w = world(tasks=[theory], prefs=with_prefs(frames=(bank,)))
+    p = plan(w, local(11, 7), "week")
+    assert [x.starts_at for x in p.add] == [local(d, 7, 45) for d in (11, 12, 13, 14, 17)]
+    assert all(x.interval.minutes == 30 for x in p.add) and not p.unplaced
+    assert not plan(apply(w, p), local(11, 7), "week").changes
+
+
+def test_a_pace_without_a_total_is_never_late():
+    theory = task("theory", local(13, 12), est=None, daily_minutes=30)
+    w = world(tasks=[theory])
+    assert not rank(w, NOW)["theory"].at_risk
+    p = plan(w, NOW, "week")
+    assert [x.interval.minutes for x in p.add] == [30, 30, 30], "no cramming before the day"
+    assert not p.unplaced
 
 
 def test_a_pace_that_is_too_slow_still_keeps_the_time_of_day():

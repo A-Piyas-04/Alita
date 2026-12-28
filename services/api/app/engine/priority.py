@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 
 from .availability import Capacity, nominal_day_minutes
 from .dates import minutes_text, when_text
-from .effort import remaining
+from .effort import goes_on, remaining
 from .types import Task, World
 
 WEIGHTS = {
@@ -74,6 +74,7 @@ def rank(world: World, now: datetime, capacity: Capacity | None = None) -> dict[
             urgency, have = 1.0, 0
         else:
             have = capacity.until(t.due_at, t.lane(), t.daily_minutes)
+            needed = min(needed, have) if goes_on(t) else needed
             urgency = clamp(1 - (have - needed) / two_days)
         own[t.id] = urgency * (SOFT if t.due_kind == "soft" else 1.0)
         facts[t.id] = (needed, have, t.due_kind == "hard" and have < needed)

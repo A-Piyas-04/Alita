@@ -21,6 +21,11 @@ def default_estimate(title: str) -> int:
     return 60 if CREATIVE.search(title) else 30
 
 
+def goes_on(task: Task) -> bool:
+    """A pace and no total: a little every day, until they say it's enough."""
+    return bool(task.daily_minutes and not task.estimate_minutes)
+
+
 def estimate(task: Task) -> int:
     return task.estimate_minutes or default_estimate(task.title)
 
@@ -31,7 +36,15 @@ def adjusted(task: Task, prefs: Prefs) -> int:
 
 def remaining(task: Task, prefs: Prefs) -> int:
     """Minutes of work still ahead. A task that isn't done always needs at least a little."""
+    if task.daily_minutes and goes_on(task):
+        return 7 * task.daily_minutes  # there is always another week of it
     return max(adjusted(task, prefs) - task.done_minutes, min(15, adjusted(task, prefs)))
+
+
+def sitting(task: Task, prefs: Prefs) -> int:
+    """What it needs on one day."""
+    left = remaining(task, prefs)
+    return min(left, task.daily_minutes) if task.daily_minutes else left
 
 
 def learn_multiplier(samples: Sequence[tuple[int, int]]) -> tuple[float, int]:

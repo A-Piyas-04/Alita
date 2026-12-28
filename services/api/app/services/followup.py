@@ -10,7 +10,7 @@ from .. import models as m
 from ..db import Row, Tx
 from ..engine import curiosity, reminders
 from ..engine.dates import at, clock_text, minutes_text, user_day, when_text
-from ..engine.effort import remaining
+from ..engine.effort import goes_on, remaining
 from ..engine.reminders import Reminder, sittings
 from ..engine.types import Block, Prefs, World
 from ..errors import ApiError
@@ -252,7 +252,9 @@ def _more_to_do(tx: Tx, task: Row, now: datetime) -> Next:
         (b for b in w.blocks if b.task_id == t.id and b.status == "planned" and b.starts_at >= now),
         key=lambda b: b.starts_at,
     )
-    text = f"Good, that counts. About {minutes_text(left)} to go"
+    if goes_on(t) and ahead:
+        return Next(f"Good, that counts. Next is {when_text(ahead[0].starts_at, now, w.prefs)}.")
+    text = "Good, that counts" + ("" if goes_on(t) else f". About {minutes_text(left)} to go")
     if sum(b.interval.minutes for b in ahead) >= left:
         return Next(f"{text}, and it's planned {when_text(ahead[0].starts_at, now, w.prefs)}.")
     again = _find_time(tx, task, now, "There was more to do than fitted in")

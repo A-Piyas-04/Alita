@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 
 from .dates import at, user_day
 from .types import Block, Event, Frame, Habit, Interval, Lane, Prefs, World
 
 EVENT_BUFFER = timedelta(minutes=10)
 WIND_DOWN = timedelta(minutes=60)
+GETTING_UP = timedelta(minutes=15)  # for who wants to do something before the day begins
 USABLE_SHARE = 0.8
 # Evenings nobody offered for work. Some of them may be used, most of them may not.
 BORROWED_SHARE = 0.4
@@ -115,17 +116,22 @@ def windows(day: date, prefs: Prefs, lane: Lane = WORK) -> list[Interval]:
     ]  # classes, a shift on their feet
     awake = waking(day, prefs)
     rested = clip(awake, awake.start + WIND_DOWN, awake.end - WIND_DOWN)
-    if lane.personal:
-        return subtract([rested] if rested else [], kept + jobs)
+    resting = day.isoweekday() in prefs.weekend_days and not prefs.work_on_weekends
     mine = [iv for f, iv in _frames(day, prefs, "own") if f.role == lane.role]
+    away = [Interval(iv.start - AROUND_WORK, iv.end + AROUND_WORK) for iv in jobs]
+    before = clip(awake, awake.start + GETTING_UP, at(day, time(12), prefs.tz))
+    early = [before] if lane.early and before and not resting else []
+    around_mine = [Interval(iv.start - AROUND_WORK, iv.start) for iv in mine]
+    early = subtract(early, kept + away + around_mine)
+    if lane.personal:
+        return merge(early + subtract([rested] if rested else [], kept + jobs))
     has_hours = any(f.takes == "own" and f.role == lane.role for f in prefs.frames)
-    out = subtract(merge(mine), kept)
+    out = merge(early + subtract(merge(mine), kept))
     if has_hours and not lane.stretch:
         return out
     if borrowed(prefs, lane):
-        resting = day.isoweekday() in prefs.weekend_days and not prefs.work_on_weekends
         spare = [rested] if rested and not resting else []
-        jobs = [Interval(iv.start - AROUND_WORK, iv.end + AROUND_WORK) for iv in jobs]
+        jobs = away
     else:
         spare = [iv for _, iv in _frames(day, prefs, "any")]
     return merge(out + subtract(merge(spare), kept + jobs))

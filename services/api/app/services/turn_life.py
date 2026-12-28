@@ -13,7 +13,7 @@ from ..ai.schemas import Answered, Ask, CheckIn, ProfileChange, SettingsChange, 
 from ..db import Row
 from ..engine.curiosity import Gap
 from ..engine.dates import days_text, minutes_text
-from ..engine.effort import remaining
+from ..engine.effort import goes_on, remaining
 from ..engine.policy import Facts, Op, decide
 from ..errors import ApiError
 from . import account, approvals, entities, followup, profile_changes, questions, rhythms, world
@@ -335,12 +335,12 @@ def worked(t: Turn, task_id: str, minutes: int) -> None:
     task = world.load(t.tx, t.now).task(task_id)
     if task is None:
         return
-    left = minutes_text(remaining(task, t.prefs))
+    left = "" if goes_on(task) else f", about {minutes_text(remaining(task, t.prefs))} to go"
     t.did_it("planning", f"noted {minutes_text(minutes)} on “{task.title}”")
     t.card(
         "task_updated",
         task.title,
-        f"{minutes_text(minutes)} done, about {left} to go",
+        f"{minutes_text(minutes)} done{left}",
         entity_id=task_id,
         undo_activity_id=activity,
     )

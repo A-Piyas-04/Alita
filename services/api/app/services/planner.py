@@ -15,7 +15,7 @@ from ..engine import scheduler
 from ..engine.availability import day_capacity, days_between, habit_busy
 from ..engine.conflicts import Conflict
 from ..engine.dates import at, day_text, user_day, when_text
-from ..engine.effort import remaining
+from ..engine.effort import sitting
 from ..engine.recovery import Recovery, recover
 from ..engine.types import Prefs, World
 from ..errors import ApiError, not_found
@@ -300,7 +300,7 @@ def add_block(tx: Tx, body: m.BlockIn, now: datetime) -> tuple[Row, UUID]:
     known = w.task(str(body.task_id))
     if known is None:
         raise ApiError("conflict", "That task is already closed.")
-    minutes = min(120, max(15, remaining(known, w.prefs)))
+    minutes = min(120, max(15, sitting(known, w.prefs)))
     end = body.ends_at or body.starts_at + timedelta(minutes=minutes)
     if end <= body.starts_at:
         raise ApiError("invalid", "The end has to come after the start.")

@@ -376,9 +376,9 @@ def _pin(t: Turn, task_id: str, start: datetime) -> None:
     known = w.task(task_id)
     if known is None:
         return
-    from ..engine.effort import remaining
+    from ..engine.effort import sitting
 
-    end = start + timedelta(minutes=min(180, max(25, remaining(known, w.prefs))))
+    end = start + timedelta(minutes=min(180, max(25, sitting(known, w.prefs))))
     t.tx.run(
         """delete from time_blocks where user_id = %(uid)s and task_id = %(id)s
            and status = 'planned' and ends_at > %(now)s""",

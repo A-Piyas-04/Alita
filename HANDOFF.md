@@ -78,7 +78,7 @@ Everything below ran on 28 December 2026 on this computer.
 
 | | Result |
 |---|---|
-| `pnpm check` | Green: 495 API, 31 Android, 39 shared and 14 web tests, plus lint and types |
+| `pnpm check` | Green: 498 API, 31 Android, 39 shared and 14 web tests, plus lint and types |
 | Browser tests (`pnpm e2e`) | 26 of 26, including the three signature moments, questions and check-ins, offline, out of quota, keyboard only, two screens in sync, and every kind of transition with its reduced-motion counterpart |
 | Accessibility | axe finds nothing on any view, sub-tab or settings page in both themes, at phone and desktop width; Lighthouse accessibility 100 on 8 screens |
 | Real AI (`pnpm eval`) | 20 of 20, all safety scenarios included. The model doesn't answer the same way twice, so expect one or two misses in some runs; 18 is the bar |

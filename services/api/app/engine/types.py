@@ -33,6 +33,7 @@ class Lane(NamedTuple):
     personal: bool = False
     role: str | None = None  # the job, study or side work it belongs to
     stretch: bool = False  # pressing: may leave its own hours for open time
+    early: bool = False  # asked for mornings: the time before leaving for a job counts too
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,7 +99,8 @@ class Task:
         return self.status in ("todo", "in_progress")
 
     def lane(self, stretch: bool = False) -> Lane:
-        return Lane(self.personal, None if self.personal else self.role, stretch)
+        role = None if self.personal else self.role
+        return Lane(self.personal, role, stretch, self.part == "morning")
 
 
 @dataclass(frozen=True, slots=True)

@@ -23,7 +23,7 @@ from .availability import (
 )
 from .conflicts import Conflict, find_conflicts
 from .dates import END_OF_DAY, at, minutes_text, to_local, user_day, when_text
-from .effort import adjusted, estimate, remaining
+from .effort import adjusted, estimate, goes_on, remaining
 from .priority import Priority, rank
 from .types import Block, Interval, Lane, PartOfDay, Scope, Task, World
 
@@ -436,8 +436,11 @@ def plan(
             # If no morning has room for it, another time beats no time.
             left -= _sum(_place(board, task, left, earliest, latest, False))
         # What is due next month has other days. It doesn't need this week's evenings.
-        pressing = task.id == urgent or (
-            _matters(world, task) and (close or (latest is not None and ranks[task.id].at_risk))
+        pressing = not goes_on(task) and (
+            task.id == urgent
+            or (
+                _matters(world, task) and (close or (latest is not None and ranks[task.id].at_risk))
+            )
         )
         if left > 0 and pressing:
             left -= _sum(_place(board, task, left, earliest, latest, True))
@@ -456,7 +459,7 @@ def plan(
                     if other not in pending:
                         pending.append(other)
                         revisits += 1
-        if left > 0:
+        if left > 0 and not goes_on(task):
             unplaced[task.id] = _explain_unplaced(board, task, left, needed, latest)
         else:
             unplaced.pop(task.id, None)
