@@ -1,24 +1,30 @@
 {
  "tasks_create": [],
- "tasks_update": [
-  {
-   "id": "T1",
-   "reason": "Scheduling the side project for this week as requested by the user, assuming a 30-minute slot during working hours to ensure progress without disrupting other commitments."
-  }
- ],
+ "tasks_update": [],
  "events_create": [],
  "events_update": [],
  "commitments_create": [],
  "commitments_update": [],
  "memories": [],
  "profile_changes": [],
+ "week": [],
  "drafts": [],
+ "moves": [],
  "replan": "week",
- "agents": [
+ "answered": [],
+ "check_ins": [],
+ "questions": [
   {
-   "agent": "planning",
-   "did": "scheduled the side project for this week"
+   "about": "Q1",
+   "question": "What fills your days? Tell me about every job, study, or side work you have.",
+   "why": "So that each of them gets its own hours, instead of one box for everything."
+  },
+  {
+   "about": "Q2",
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "So there's always a little time for it, even in busy weeks."
   }
  ],
- "reply": "I'll get your side project scheduled for this week. I'll find a 30-minute slot during your working hours to make sure it gets done."
+ "needs_team": false,
+ "reply": "I'll make sure to fit your side project into this week's plan. To help me get a better sense of your rhythm, could you tell me a bit about what fills your days—any jobs or studies? And what's one thing you'd love to have changed or accomplished a few months from now?"
 }

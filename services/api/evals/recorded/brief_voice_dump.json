@@ -2,7 +2,7 @@
  "tasks_create": [
   {
    "ref": "N1",
-   "title": "Finish the backend integration",
+   "title": "Finish backend integration",
    "due": null,
    "due_kind": "none",
    "importance": 3,
@@ -11,42 +11,51 @@
    "estimate_minutes": 180,
    "estimate_is_from_user": false,
    "area": "Professional",
+   "role": null,
    "project": null,
    "depends_on": [],
    "not_before": null,
-   "work_at": null
+   "work_at": null,
+   "daily_minutes": null,
+   "part_of_day": null
   },
   {
    "ref": "N2",
+   "title": "Send CV",
+   "due": "2027-01-13T23:59",
+   "due_kind": "hard",
+   "importance": 4,
+   "consequence_level": 2,
+   "miss_consequence": "Missed opportunity",
+   "estimate_minutes": 60,
+   "estimate_is_from_user": false,
+   "area": "Professional",
+   "role": null,
+   "project": null,
+   "depends_on": [],
+   "not_before": null,
+   "work_at": null,
+   "daily_minutes": null,
+   "part_of_day": null
+  },
+  {
+   "ref": "N3",
    "title": "Call friend",
-   "due": "2027-01-12T21:00",
-   "due_kind": "soft",
+   "due": null,
+   "due_kind": "none",
    "importance": 2,
-   "consequence_level": 0,
+   "consequence_level": 1,
    "miss_consequence": null,
    "estimate_minutes": 30,
    "estimate_is_from_user": false,
    "area": "Social",
+   "role": null,
    "project": null,
    "depends_on": [],
    "not_before": null,
-   "work_at": null
-  },
-  {
-   "ref": "N3",
-   "title": "Send CV",
-   "due": "2027-01-13T23:59",
-   "due_kind": "hard",
-   "importance": 3,
-   "consequence_level": 2,
-   "miss_consequence": null,
-   "estimate_minutes": 60,
-   "estimate_is_from_user": false,
-   "area": "Professional",
-   "project": null,
-   "depends_on": [],
-   "not_before": null,
-   "work_at": null
+   "work_at": null,
+   "daily_minutes": null,
+   "part_of_day": "evening"
   }
  ],
  "tasks_update": [],
@@ -58,24 +67,49 @@
    "end": null,
    "all_day": false,
    "flexibility": "fixed",
-   "area": "Professional",
+   "area": null,
    "people": []
   }
  ],
  "events_update": [],
- "commitments_create": [],
+ "commitments_create": [
+  {
+   "title": "Send CV",
+   "to_person": null,
+   "direction": "i_owe",
+   "promised_due": "2027-01-13T23:59",
+   "task": "N2"
+  }
+ ],
  "commitments_update": [],
  "memories": [],
  "profile_changes": [],
+ "week": [],
+ "settings": {},
  "drafts": [],
+ "decision": {
+  "title": "Handling workload and meeting",
+  "options": [
+   "Focus on backend integration first - high impact - delays CV - low risk",
+   "Send CV first - hits deadline - delays backend - medium risk"
+  ],
+  "recommendation": "Send the CV first since it has a hard deadline before Thursday, then tackle the backend integration.",
+  "confidence": "medium",
+  "what_would_change_it": "If the backend integration deadline is moved."
+ },
  "research_question": null,
- "replan": "week",
- "agents": [
+ "moves": [],
+ "replan": "today",
+ "answered": [],
+ "check_ins": [],
+ "questions": [
   {
-   "agent": "planning",
-   "did": "Scheduled meeting and tasks for tomorrow and the week"
+   "about": "Q1",
+   "question": "What fills your days? Tell me about every job, study or side work you have.",
+   "why": "So that each of them gets its own hours instead of one box for everything.",
+   "options": []
   }
  ],
- "question": null,
- "reply": "I've added your meeting tomorrow at 11, and set up tasks for the backend integration, calling your friend, and sending your CV. You have enough time this week, but I'll prioritize the CV and backend work first."
+ "needs_team": false,
+ "reply": "I have scheduled your meeting for tomorrow at 11 and added the backend integration, calling your friend, and sending your CV. There is enough time to get everything done if we prioritize the CV before Thursday."
 }

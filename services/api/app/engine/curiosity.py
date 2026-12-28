@@ -67,6 +67,11 @@ class Gap:
     entity_id: str | None = None
 
 
+def _order(gap: Gap) -> tuple[int, str]:
+    """By kind, not by id: two jobs stay in the order they were told."""
+    return (-gap.weight, gap.topic.split(":")[0])
+
+
 def gaps(k: Known, now: datetime) -> list[Gap]:
     """Broad questions first: who someone is decides which details matter."""
     if not k.roles:
@@ -92,7 +97,7 @@ def gaps(k: Known, now: datetime) -> list[Gap]:
                 30,
             )
         )
-    return sorted(out, key=lambda g: (-g.weight, g.topic))
+    return sorted(out, key=_order)
 
 
 def _names(titles: Sequence[str]) -> str:
@@ -104,23 +109,32 @@ def _names(titles: Sequence[str]) -> str:
 def _week(k: Known) -> list[Gap]:
     prefs = k.world.prefs
     out: list[Gap] = []
-    timed = {f.role for f in prefs.frames if f.takes == "own"}
+    timed = {f.role for f in prefs.frames if f.takes == "own" or (f.takes == "none" and f.role)}
     working = [r for r in k.roles if r.is_work]
     usual = days_text(d for d in range(1, 8) if d not in prefs.weekend_days)
-    for r in working:
-        if r.id not in timed:
-            out.append(
-                Gap(
-                    f"hours:{r.id}",
-                    f"When do you usually work on {r.title}?",
-                    "So your other work stays out of those hours, and this stays out of the rest.",
-                    (f"{usual}, 9 to 5", "In the evenings", "At weekends", "It changes every week"),
-                    95,
-                    "planning",
-                    "responsibility",
-                    r.id,
-                )
+    untimed = [r for r in working if r.id not in timed]
+    for i, r in enumerate(untimed):
+        together = i == 0 and len(untimed) > 1  # asked in one go, and what's left is asked later
+        out.append(
+            Gap(
+                f"hours:{r.id}",
+                "What are your usual hours for "
+                f"{_names([x.title for x in untimed[:4]]) if together else r.title}?",
+                "So your other work stays out of those hours, and this stays out of the rest.",
+                ()
+                if together
+                else (
+                    f"{usual}, 9 to 5",
+                    "In the evenings",
+                    "At weekends",
+                    "It changes every week",
+                ),
+                95,
+                "planning",
+                "responsibility",
+                r.id,
             )
+        )
     if len(working) == 1:
         out.append(
             Gap(
@@ -148,8 +162,9 @@ def _week(k: Known) -> list[Gap]:
                 "personal_life",
             )
         )
-    takes = {f.takes for f in prefs.frames}
-    if "own" in takes and "any" not in takes:
+    takes = {f.takes for f in prefs.frames if f.takes != "none" or not f.role}  # not classes
+    # Two jobs with hours of their own already say when they work on what.
+    if len(timed) == 1 and "any" not in takes:
         out.append(
             Gap(
                 "open_time",
@@ -240,7 +255,7 @@ def _tasks(k: Known, now: datetime) -> list[Gap]:
         gap = _about(t, k, slipped.get(t.id), now)
         if gap is not None:
             out.append(gap)
-    return sorted(out, key=lambda g: (-g.weight, g.topic))[:4]
+    return sorted(out, key=_order)[:4]
 
 
 def _about(t: Task, k: Known, slipped: Slipped | None, now: datetime) -> Gap | None:

@@ -7,30 +7,24 @@
  "commitments_update": [],
  "memories": [],
  "profile_changes": [],
+ "week": [],
  "drafts": [],
- "decision": {
-  "title": "Redesign old blog",
-  "options": [
-   "Keep pushing it - minor improvements over time - slow progress - risk of endless procrastination",
-   "Scope it down - build a minimal landing page first - quick win - lower effort",
-   "Drop it entirely - free up focus for professional and education goals - zero progress on blog - risk of regret"
-  ],
-  "recommendation": "I'd scope it down to a simple landing page because ten hours is too heavy right now, or let it go if it no longer matters.",
-  "confidence": "medium",
-  "what_would_change_it": "If the blog becomes a core professional priority."
- },
- "research_question": null,
+ "moves": [],
  "replan": "none",
- "agents": [
+ "answered": [],
+ "check_ins": [],
+ "questions": [
   {
-   "agent": "decision",
-   "did": "Weighed options for the slipping blog redesign"
-  },
-  {
-   "agent": "monitoring",
-   "did": "Addressed repeatedly postponed task"
+   "about": "T1",
+   "question": "Is this blog redesign still something you care about, or should we let it go for now?",
+   "why": "It has been pushed back five times, which usually means it's either too big or no longer a priority.",
+   "options": [
+    "Let's drop it",
+    "Make it much smaller",
+    "Keep it, I just need a different time"
+   ]
   }
  ],
- "question": "Shall we drop the blog redesign for now, or make a much smaller version?",
- "reply": "You've postponed the blog redesign five times. I'd either make a much smaller version or let it go so it stops taking up mental space. Shall we drop it?"
+ "needs_team": false,
+ "reply": "I've noticed you've put off the blog redesign five times now. When something sits there that long, it's usually either too big or just not the right time. Shall we drop it, or break it down into something tiny?"
 }

@@ -30,6 +30,11 @@ export const MEMORY_KINDS: readonly { value: Memory["kind"]; label: string; one:
   { value: "episode", label: "What happened", one: "Something that happened" },
 ];
 
+export const PARTS_OF_DAY = [
+  { id: "morning", name: "In the morning" },
+  { id: "afternoon", name: "In the afternoon" },
+  { id: "evening", name: "In the evening" },
+] as const;
 export const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480] as const;
 export const REPEAT_DAYS = [
   { value: 1, label: "Mon" },

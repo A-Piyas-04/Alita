@@ -20,6 +20,7 @@ const LOOK: Record<Purpose, string> = {
   own: "block-event",
   any: "block-work",
   none: "protected",
+  busy: "block-event opacity-60",
   sleep: "bg-line opacity-60",
 };
 const HOURS = [0, 6, 12, 18] as const;

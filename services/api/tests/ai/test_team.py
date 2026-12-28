@@ -26,6 +26,8 @@ EVERYONE = dict.fromkeys(team.NAMES)
         ("What do you think my week should look like?", True),
         ("I'm overwhelmed, where do I start today", True),
         ("Should I quit the shop or the bank?", True),
+        ("honestly I'm tired this week, didn't sleep well", True),
+        ("Tired today", False),
         ("Buy milk tomorrow", False),
         ("Move the meeting to 3", False),
         ("thanks", False),
@@ -52,6 +54,21 @@ def view(prompt: str) -> dict[str, Any]:
         "sees": f"{who[1]} sees a full week.",
         "ideas": [{"what": "Keep Friday free", "because": "nothing is due", "weight": "high"}],
         "risk": "It fills up again",
+    }
+
+
+def test_nobody_sees_the_codes(a: Person, fake: FakeProvider) -> None:
+    a.post("/tasks", {"title": "Study anatomy"})
+    fake.advice = lambda _: {
+        "sees": "Your afternoons hold T1 Study anatomy (T1). T1 comes first, not the A4 paper.",
+        "ideas": [],
+    }
+    fake.script({"reply": "T1 first, then rest."})
+    out = a.say("What do you think my week should look like?")
+    assert out["reply"]["content"] == "Study anatomy first, then rest."
+    [team_card] = [c for c in out["reply"]["cards"] if c["type"] == "team"]
+    assert {x["after"] for x in team_card["lines"]} == {
+        "Your afternoons hold Study anatomy. Study anatomy comes first, not the A4 paper."
     }
 
 

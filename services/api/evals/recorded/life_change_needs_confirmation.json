@@ -7,47 +7,52 @@
  "commitments_update": [],
  "memories": [
   {
-   "kind": "goal",
-   "content": "Sam graduated on January 10, 2027.",
+   "kind": "fact",
+   "content": "Graduated on January 10, 2027.",
    "importance": 5,
-   "confidence": 1.0,
-   "replaces": null,
-   "person": null,
-   "expires": null
+   "confidence": 1.0
   },
   {
    "kind": "fact",
-   "content": "Sam starts full-time employment at BrightSoft on February 1, 2027.",
+   "content": "Starts full-time job at BrightSoft on February 1, 2027.",
    "importance": 5,
-   "confidence": 1.0,
-   "replaces": null,
-   "person": null,
-   "expires": null
+   "confidence": 1.0
   }
  ],
  "profile_changes": [
   {
    "kind": "responsibility",
    "change": "add",
-   "id": null,
-   "title": "Full-time position at BrightSoft",
-   "details": "Starting February 1, 2027",
-   "target_date": "2027-02-01",
+   "title": "Full-time at BrightSoft",
+   "details": "Starts February 1, 2027",
+   "user_said": true,
    "evidence": "Starting full time at BrightSoft on the first of February."
   }
  ],
+ "week": [],
+ "settings": {},
  "drafts": [],
+ "moves": [],
  "replan": "none",
- "agents": [
+ "answered": [],
+ "check_ins": [],
+ "questions": [
   {
-   "agent": "memory",
-   "did": "Saved graduation and new job details."
+   "about": "Q1",
+   "question": "What are your usual working hours going to be at BrightSoft?",
+   "why": "So I can block out the right time for your new job.",
+   "options": [
+    "9 to 5",
+    "Flexible hours",
+    "Shift work"
+   ]
   },
   {
-   "agent": "goal",
-   "did": "Updated career profile."
+   "about": "Q2",
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "So there's always a little time for it, even in busy weeks."
   }
  ],
- "question": null,
- "reply": "Congratulations on graduating. I've updated your profile to show your new full-time role at BrightSoft starting February first."
+ "needs_team": false,
+ "reply": "Congratulations on graduating! That is wonderful news. I've noted that you start at BrightSoft on the first of February. What are your usual working hours going to be there?"
 }

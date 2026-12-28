@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 import re
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextvars import copy_context
 from dataclasses import dataclass
@@ -55,6 +55,7 @@ BROAD = re.compile(
     r"|sort (?:it|this|out)|figure out|overwhelm\w*|too much|so much|stuck|burn\w* ?out"
     r"|priorit\w+|should i|what do you think|what would you|how (?:do|can|should|would) i"
     r"|advi[cs]e|suggest\w*|rearrang\w*|re-?plan|juggl\w*|balance|catch up|fall\w* behind"
+    r"|tired|exhaust\w*|worn out|no energy|can'?t (?:cope|keep up|do this)|(?:not|n't) sle\w+"
     r"|where do i (?:start|begin)|analy[sz]e|look at (?:everything|my)|help me)\b",
     re.IGNORECASE,
 )
@@ -99,6 +100,7 @@ def consult(
     *,
     display_name: str,
     extra: Mapping[str, str | None],
+    plain: Callable[[str], str],
     trigger: runs.Trigger = "chat",
     message_id: UUID | str | None = None,
 ) -> list[View]:
@@ -129,8 +131,9 @@ def consult(
             if advice is None:
                 runs.finish(tx, ids[agent], "failed", "Didn't get back in time")
                 continue
-            runs.finish(tx, ids[agent], "done", advice.sees.strip() or "Looked, nothing to add")
-            if advice.sees.strip() or advice.ideas:
+            advice.sees = plain(advice.sees or next((i.what for i in advice.ideas), ""))
+            runs.finish(tx, ids[agent], "done", advice.sees or "Looked, nothing to add")
+            if advice.sees:
                 views.append(View(agent, advice))
     return views
 
@@ -148,7 +151,7 @@ def words(views: Sequence[View]) -> str:
     """What ALITA reads."""
     out = []
     for v in views:
-        lines = [f"## {NAMES[v.agent]}", v.advice.sees.strip()]
+        lines = [f"## {NAMES[v.agent]}", v.advice.sees]
         lines += [f"- ({i.weight}) {i.what} Because: {i.because}" for i in v.advice.ideas]
         if v.advice.risk:
             lines.append(f"Risk: {v.advice.risk}")
@@ -164,8 +167,5 @@ def card(views: Sequence[View]) -> m.Card:
         type="team",
         title="How I got there",
         detail=f"{len(views)} of my specialists looked at this at the same time.",
-        lines=[
-            m.CardLine(label=NAMES[v.agent], after=v.advice.sees.strip() or v.advice.ideas[0].what)
-            for v in views
-        ],
+        lines=[m.CardLine(label=NAMES[v.agent], after=v.advice.sees) for v in views],
     )

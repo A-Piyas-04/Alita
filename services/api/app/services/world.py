@@ -134,6 +134,9 @@ def task_of(r: Row) -> Task:
         estimate_minutes=r["estimate_minutes"],
         estimate_is_real=r["estimate_source"] == "user",
         done_minutes=int(r.get("done_minutes") or 0),
+        done_today=int(r.get("done_today") or 0),
+        daily_minutes=r["daily_minutes"],
+        part=r["part_of_day"],
         due_at=r["due_at"],
         due_kind=r["due_kind"],
         not_before=r["not_before"],
@@ -189,7 +192,10 @@ select t.*, a.kind as area_kind, a.name as area_name, {ROLE_OF_TASK} as role_id,
   coalesce((select array_agg(d.depends_on order by d.depends_on) from task_dependencies d
             where d.task_id = t.id), '{{}}') as depends_on,
   coalesce((select sum(extract(epoch from b.ends_at - b.starts_at) / 60)::int
-            from time_blocks b where b.task_id = t.id and b.status = 'done'), 0) as done_minutes
+            from time_blocks b where b.task_id = t.id and b.status = 'done'), 0) as done_minutes,
+  coalesce((select sum(extract(epoch from b.ends_at - b.starts_at) / 60)::int
+            from time_blocks b where b.task_id = t.id and b.status = 'done'
+              and b.starts_at >= %(day)s), 0) as done_today
 from tasks t left join life_areas a on a.id = t.area_id
 where t.user_id = %(uid)s and t.status in ('todo','in_progress')
 order by t.id"""
@@ -215,9 +221,12 @@ def load(tx: Tx, now: datetime, days_ahead: int = 15) -> World:
         span,
     )
     habits = tx.all("select * from habits where user_id = %(uid)s and active order by id")
+    prefs = load_prefs(tx)
+    # A few hours before they usually get up, for the odd early start.
+    day = at(user_day(now, prefs), prefs.sleep_end, prefs.tz) - timedelta(hours=3)
     return World(
-        prefs=load_prefs(tx),
-        tasks=tuple(task_of(r) for r in tx.all(TASKS_SQL)),
+        prefs=prefs,
+        tasks=tuple(task_of(r) for r in tx.all(TASKS_SQL, {"day": day})),
         events=tuple(event_of(r) for r in events),
         blocks=tuple(block_of(r) for r in blocks),
         habits=tuple(

@@ -5,37 +5,36 @@
  "events_update": [],
  "commitments_create": [],
  "commitments_update": [],
- "memories": [
-  {
-   "kind": "decision",
-   "content": "Sam is considering two job offers: Offer A (higher pay, 60 hours/week) and Offer B (lower pay, allows time for personal research).",
-   "importance": 5,
-   "confidence": 1.0
-  }
- ],
+ "memories": [],
  "profile_changes": [],
+ "week": [],
  "drafts": [],
  "decision": {
-  "title": "Choosing between Job Offer A and Job Offer B",
+  "title": "Choosing between Job A and Job B",
   "options": [
-   "Offer A - higher income - high risk of burnout and no time for research - high",
-   "Offer B - time for research - lower income - low"
+   "Job A (High Pay) - More financial security - High risk of burnout, no time for research - High",
+   "Job B (Research Focus) - Protects research time, sustainable - Lower immediate income - Low"
   ],
-  "recommendation": "I recommend Offer B. Your research is a long-term priority and 60 hours a week leaves no room for the rest of your life, which will likely lead to burnout.",
+  "recommendation": "I recommend Job B. Your research is a long-term asset, and a 60-hour week in Job A will likely leave you too drained to pursue it, effectively trading your future growth for immediate cash.",
   "confidence": "medium",
-  "what_would_change_it": "If your immediate financial situation requires the higher salary of Offer A to cover essential needs."
+  "what_would_change_it": "If you have urgent financial obligations that require the higher salary of Job A, that would change the priority.",
+  "user_asked_to_choose": true
  },
+ "research_question": null,
+ "moves": [],
  "replan": "none",
- "agents": [
+ "answered": [],
+ "check_ins": [],
+ "questions": [
   {
-   "agent": "decision",
-   "did": "analyzed job offers and provided a recommendation based on your research goals"
+   "question": "What is the specific research project you want to protect, and how many hours per week does it realistically require?",
+   "why": "To see if Job B's flexibility actually fits your needs."
   },
   {
-   "agent": "memory",
-   "did": "recorded the two job offers as a significant decision"
+   "question": "Are there specific financial goals or deadlines that make the higher pay of Job A necessary right now?",
+   "why": "To understand if the extra money is a 'nice to have' or a 'must have'."
   }
  ],
- "question": "Does your current financial situation make the higher salary of Offer A a necessity, or is the research time in Offer B more valuable to you right now?",
- "reply": "This is a big choice. I recommend Offer B because 60 hours a week will likely crowd out your research and personal life entirely. Does your current financial situation make the higher salary of Offer A a necessity, or is the research time in Offer B more valuable to you right now?"
+ "needs_team": false,
+ "reply": "This is a classic trade-off between immediate cash and your long-term growth. I'd lean toward Job B: protecting your research time is usually the better investment for your future, whereas a 60-hour week often leads to burnout before you can enjoy the extra pay. Let's look at the reality of the work before you decide."
 }

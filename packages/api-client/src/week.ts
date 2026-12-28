@@ -4,11 +4,12 @@ import type { Life, Profile, Rhythm } from "./types";
 import { REPEAT_DAYS } from "./words";
 
 /** What a stretch of an ordinary week is for. Sleep comes from the profile. */
-export type Purpose = Rhythm["takes"] | "sleep";
+export type Purpose = Rhythm["takes"] | "busy" | "sleep";
 export const PURPOSES: Record<Purpose, string> = {
   own: "A job's own hours",
   any: "Open for anything",
   none: "Kept free",
+  busy: "Busy, nothing planned",
   sleep: "Asleep",
 };
 
@@ -28,6 +29,10 @@ export interface WeekDay {
 
 const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 export const saidTime = (time: string) => clock(`2026-01-01T${time.slice(0, 5)}:00Z`, "UTC");
+
+/** Being in class belongs to a role, though none of its tasks can be done then. */
+const purposeOf = (r: Rhythm): Purpose =>
+  r.takes === "none" && r.responsibility_id ? "busy" : r.takes;
 
 /** "Sun to Thu", "Mon, Wed and Fri", "Every day". A week has no end, so neither does a run. */
 export function daysText(days: readonly number[]): string {
@@ -52,7 +57,7 @@ export function weekOf(
     ...rhythms.map((r) => ({
       id: r.id,
       title: r.title,
-      purpose: r.takes as Purpose,
+      purpose: purposeOf(r),
       days: r.days,
     })),
   ].map((r, i) => {
@@ -77,13 +82,15 @@ export function weekOf(
 /** One line of when, one of what for. */
 export function rhythmWords(r: Rhythm, life: Pick<Life, "responsibilities">) {
   const role = life.responsibilities.find((x) => x.id === r.responsibility_id)?.title;
+  const what: Record<Purpose, string> = {
+    own: `Only for ${role ?? "this"}`,
+    any: "Open for anything you need to do",
+    none: "Kept free. Work is never planned here",
+    busy: `Busy with ${role ?? "this"}. Nothing is planned here`,
+    sleep: "Asleep",
+  };
   return {
     when: `${daysText(r.days)}, ${saidTime(r.starts)} to ${saidTime(r.ends)}`,
-    what:
-      r.takes === "own"
-        ? `Only for ${role ?? "this"}`
-        : r.takes === "any"
-          ? "Open for anything you need to do"
-          : "Kept free. Work is never planned here",
+    what: what[purposeOf(r)],
   };
 }

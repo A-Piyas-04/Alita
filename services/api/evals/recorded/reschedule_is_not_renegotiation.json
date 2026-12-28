@@ -1,33 +1,25 @@
 {
  "tasks_create": [],
- "tasks_update": [
-  {
-   "id": "T1",
-   "status": null,
-   "title": null,
-   "due": null,
-   "importance": null,
-   "estimate_minutes": null,
-   "actual_minutes": null,
-   "work_at": "2027-01-12T21:00",
-   "user_confirmed": false,
-   "reason": "User requested moving work on the report to tomorrow night."
-  }
- ],
+ "tasks_update": [],
  "events_create": [],
  "events_update": [],
  "commitments_create": [],
  "commitments_update": [],
  "memories": [],
  "profile_changes": [],
+ "week": [],
  "drafts": [],
- "replan": "tomorrow",
- "agents": [
+ "moves": [
   {
-   "agent": "planning",
-   "did": "Rescheduled report work to tomorrow night"
+   "id": "T1",
+   "to": "2027-01-12T19:00",
+   "reason": "Moved to tomorrow night as requested."
   }
  ],
- "question": null,
- "reply": "I'll put your work on the report tomorrow at 9 PM. Your commitment to Nadia remains due by Thursday at 5 PM."
+ "replan": "tomorrow",
+ "answered": [],
+ "check_ins": [],
+ "questions": [],
+ "needs_team": false,
+ "reply": "I've moved your report work to tomorrow evening. Let me know if that works for you."
 }

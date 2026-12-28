@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import time
 from typing import TYPE_CHECKING, Any
 
@@ -11,17 +12,21 @@ from .. import models as m
 from ..ai.schemas import Answered, Ask, CheckIn, ProfileChange, SettingsChange, WeekChange
 from ..db import Row
 from ..engine.curiosity import Gap
-from ..engine.dates import days_text
+from ..engine.dates import days_text, minutes_text
+from ..engine.effort import remaining
 from ..engine.policy import Facts, Op, decide
 from ..errors import ApiError
-from . import account, approvals, entities, followup, profile_changes, questions, rhythms
+from . import account, approvals, entities, followup, profile_changes, questions, rhythms, world
 from .approvals import line
 
 if TYPE_CHECKING:
     from .apply_turn import Turn
 
 MOST = {"new": 3, "learning": 2, "known": 1}
+ECHO = 0.4  # two questions in one breath that share this much are the same question
+DECIDES = 90  # who they are and when they work: without it every plan is a guess
 TAKES = {"own": "only this work", "any": "open for anything", "none": "kept free"}
+BUSY = "busy there, so nothing is planned"
 LABELS = {
     "follow_up": "Checking in",
     "sleep_start": "Asleep from",
@@ -103,6 +108,11 @@ def week(t: Turn, items: Sequence[WeekChange]) -> None:
         _week_item(t, item)
 
 
+def _used(values: dict[str, Any]) -> str:
+    busy = values["takes"] == "none" and values["responsibility_id"]
+    return BUSY if busy else TAKES[values["takes"]]
+
+
 def _times(values: dict[str, Any]) -> str:
     return f"{days_text(values['days'])} {values['starts']:%H:%M}–{values['ends']:%H:%M}"
 
@@ -121,7 +131,7 @@ def _week_item(t: Turn, item: WeekChange) -> None:
         return
     title = str(values["title"])
     before = _times(current) if current else None
-    lines = [line(title, before, f"{_times(values)}, {TAKES[values['takes']]}")]
+    lines = [line(title, before, f"{_times(values)}, {_used(values)}")]
 
     def run() -> None:
         by = t.by("planning", "You told me about your week")
@@ -141,7 +151,7 @@ def _week_item(t: Turn, item: WeekChange) -> None:
         t.card(
             "week",
             title,
-            f"{_times(values)}, {TAKES[values['takes']]}",
+            f"{_times(values)}, {_used(values)}",
             actions=[m.CardAction(kind="open_week", label="See my week")],
             undo_activity_id=activity,
         )
@@ -153,20 +163,23 @@ def _values(t: Turn, item: WeekChange, current: Row | None) -> dict[str, Any] | 
     base: Row = current or {}
     starts = time.fromisoformat(item.start) if item.start else base.get("starts")
     ends = time.fromisoformat(item.end) if item.end else base.get("ends")
+    if ends == time(23, 59):
+        ends = time(0)  # "until midnight", the way a model writes it
     days = sorted(set(item.days)) or base.get("days")
     title = item.title.strip()[:120] or base.get("title")
     if not (starts and ends and days and title):
         return None  # half a time is a question, and the model is told to ask it
-    role = role_id(t, item.role) or (base.get("responsibility_id") if item.takes == "own" else None)
-    if item.takes == "own" and role is None:
+    theirs = item.takes in ("own", "busy")
+    role = role_id(t, item.role) or (base.get("responsibility_id") if theirs else None)
+    if theirs and role is None:
         role = role_id(t, title) or _new_role(t, item.role or title, item.user_said)
     values = {
         "title": title,
         "days": days,
         "starts": starts,
         "ends": ends,
-        "takes": item.takes if item.takes != "own" or role else "any",
-        "responsibility_id": role if item.takes == "own" else None,
+        "takes": "none" if item.takes == "busy" else "any" if theirs and not role else item.takes,
+        "responsibility_id": role if theirs else None,
     }
     if current is None and _is_there(t, values):
         return None
@@ -294,6 +307,11 @@ def check_ins(t: Turn, items: Sequence[CheckIn]) -> None:
         block_id = t.ctx.handles.find(item.id, "block")
         if block_id is None:
             continue
+        if item.how == "progress" and item.minutes:
+            row = entities.get(t.tx, "block", block_id)
+            if row["status"] == "planned" and row["task_id"]:
+                worked(t, str(row["task_id"]), item.minutes)
+                continue
         try:
             task = followup.settle(
                 t.tx, block_id, item.how, t.now, t.by("planning", "You told me how it went")
@@ -307,21 +325,66 @@ def check_ins(t: Turn, items: Sequence[CheckIn]) -> None:
         t.plan_week = t.plan_week or item.how != "finished"
 
 
+def worked(t: Turn, task_id: str, minutes: int) -> None:
+    """An hour here, half an hour there. Said once, so it counts once."""
+    if task_id in t.worked_on:
+        return
+    t.worked_on.add(task_id)
+    by = t.by("planning", "You told me how it went")
+    activity = followup.worked(t.tx, task_id, minutes, t.now, by)
+    task = world.load(t.tx, t.now).task(task_id)
+    if task is None:
+        return
+    left = minutes_text(remaining(task, t.prefs))
+    t.did_it("planning", f"noted {minutes_text(minutes)} on “{task.title}”")
+    t.card(
+        "task_updated",
+        task.title,
+        f"{minutes_text(minutes)} done, about {left} to go",
+        entity_id=task_id,
+        undo_activity_id=activity,
+    )
+    t.plan_week = True
+
+
 def wonder(t: Turn, items: Sequence[Ask], weighing: bool) -> list[str]:
     """Writes her questions down and shows them as cards. Returns what she asks."""
     most = max(MOST[t.ctx.familiarity], 2 if weighing else 1)
     asked: list[str] = []
-    for item in items:
-        text = " ".join(item.question.split())
-        if len(asked) >= most or len(text) < 3 or any(questions.alike(text, a) for a in asked):
+    for gap in _next(t, items):
+        if len(asked) >= most or any(questions.alike(gap.question, a) for a in asked):
             continue
-        gap = _gap(t, item, text)
-        if gap is None or questions.just_asked(t.tx, gap.topic, text, t.now):
+        if questions.just_asked(t.tx, gap.topic, gap.question, t.now):
             continue
         row = questions.ask(t.tx, gap, t.now, t.reply_id)
         t.cards.append(questions.card(row).model_dump(mode="json"))
-        asked.append(text)
+        asked.append(gap.question)
     return asked
+
+
+def _next(t: Turn, items: Sequence[Ask]) -> list[Gap]:
+    """Her own questions, judged by what is known now that the message has been acted on.
+
+    She wrote them before that. What it answered is no longer asked, and what it opened up, like a
+    new job without hours, comes before anything that mattered less.
+    """
+    left, _ = questions.worth_asking(t.tx, world.load(t.tx, t.now), t.now)
+    unknown = {g.topic for g in left}
+    mine = []
+    for item in items:
+        text = " ".join(item.question.split())
+        gap = _gap(t, item, text) if len(text) > 2 else None
+        if gap and (gap.topic in unknown or gap.topic not in t.ctx.gaps):
+            mine.append(gap)
+    new = next((g for g in left if g.topic not in t.ctx.gaps and g.weight >= DECIDES), None)
+    if new is None:
+        return mine
+    for i, g in enumerate(mine):
+        if g.weight == 0 and g.entity_id is None:
+            # In her own words, about this conversation: then it is this question, better put.
+            mine[i] = replace(new, question=g.question, why=g.why or new.why, options=g.options)
+            return mine
+    return [new, *(g for g in mine if g.weight >= new.weight)]
 
 
 def _gap(t: Turn, item: Ask, text: str) -> Gap | None:
@@ -369,6 +432,6 @@ def without(reply: str, asked: Sequence[str]) -> str:
     kept = [
         s
         for s in SENTENCE.findall(reply) or [reply]
-        if not (s.strip().endswith("?") and any(questions.alike(s, a) for a in asked))
+        if not (s.strip().endswith("?") and any(questions.alike(s, a, ECHO) for a in asked))
     ]
     return "".join(kept).strip() or reply

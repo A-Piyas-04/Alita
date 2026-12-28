@@ -198,6 +198,81 @@ def test_chunks_leave_no_crumbs(left, room, size):
     assert _chunk(left, room) == size
 
 
+def test_deep_work_is_not_cut_into_scraps():
+    gaps = [
+        event("a", local(11, 9, 30), local(11, 11)),
+        event("b", local(11, 11, 40), local(11, 13)),
+        event("c", local(11, 15), local(11, 22)),
+    ]
+    p = plan(world(tasks=[task("logo", est=300)], events=gaps), NOW, "today")
+    assert [x.starts_at for x in p.add] == [local(11, 13)], (
+        "half an hour here and there is no start"
+    )
+    p = plan(world(tasks=[task("mail", est=30)], events=gaps), NOW, "today")
+    assert p.add[0].starts_at == local(11, 9), "a small thing fits a small gap"
+    promised = task("logo", local(11, 15), est=300)
+    p = plan(world(tasks=[promised], events=gaps), NOW, "today")
+    assert p.add[0].starts_at == local(11, 9), "unless someone is waiting and every bit counts"
+
+
+def test_work_with_a_pace_is_spread_over_the_days():
+    anatomy = task("anatomy", local(1, 9, month=2), est=600, daily_minutes=30, part="morning")
+    p = plan(world(tasks=[anatomy], prefs=with_prefs(work_on_weekends=True)), NOW, "week")
+    assert [x.interval.minutes for x in p.add] == [30] * 7
+    assert len({x.starts_at.date() for x in p.add}) == 7
+    assert all(to_local(x.starts_at, PREFS.tz).hour < 12 for x in p.add)
+    assert not p.unplaced, "three weeks are enough, so there's nothing to warn about"
+
+
+def test_what_was_done_today_counts_towards_the_pace():
+    anatomy = task("anatomy", est=600, daily_minutes=60, done_today=60, done_minutes=60)
+    p = plan(world(tasks=[anatomy]), NOW, "week")
+    assert p.add[0].starts_at >= local(12, 0), "enough for today"
+    p = plan(world(tasks=[replace(anatomy, done_today=30)]), NOW, "today")
+    assert [x.interval.minutes for x in p.add] == [30]
+
+
+def test_a_time_of_day_that_is_over_means_tomorrow():
+    run = task("run", est=60, part="morning")
+    p = plan(world(tasks=[run]), local(11, 14), "week")
+    assert p.add[0].starts_at == local(12, 9)
+    due = replace(run, due_at=local(11, 20), due_kind="hard")
+    p = plan(world(tasks=[due]), local(11, 14), "week")
+    assert p.add[0].starts_at == local(11, 14), "unless it has to be today"
+
+
+def test_a_wish_for_the_morning_gives_way_when_no_morning_is_free():
+    classes = frame("classes", "none", 9, 13, role="medicine")
+    study = task("study", est=300, daily_minutes=30, part="morning", role="medicine")
+    w = world(tasks=[study], prefs=with_prefs(frames=(classes,)))
+    p = plan(w, NOW, "week")
+    assert len(p.add) == 5 and all(to_local(x.starts_at, PREFS.tz).hour >= 13 for x in p.add)
+    assert p.add[0].starts_at == local(11, 13, 30), "after getting out of class"
+    assert not plan(apply(w, p), NOW, "week").changes
+    assert not plan(w, NOW, "today").add, "one full morning isn't a reason yet"
+
+
+def test_a_pace_that_is_too_slow_still_keeps_the_time_of_day():
+    exam = task("exam", local(1, 9, month=2), est=900, daily_minutes=30, part="afternoon")
+    p = plan(world(tasks=[exam]), NOW, "week")
+    assert len(p.add) == 5
+    assert all(12 <= to_local(x.starts_at, PREFS.tz).hour < 17 for x in p.add)
+
+
+def test_a_near_deadline_beats_the_pace():
+    late = task("late", local(12, 17), est=240, daily_minutes=30)
+    p = plan(world(tasks=[late]), NOW, "week")
+    assert total([x.interval for x in p.add]) == 240
+
+
+def test_a_far_deadline_does_not_eat_the_reserve():
+    book = task("book", local(30, 17), est=1500)
+    many = [replace(book, id=f"b{i}") for i in range(3)]
+    p = plan(world(tasks=many), NOW, "today")
+    # Twelve hours of the day may be planned, less a fifth.
+    assert 240 < total([x.interval for x in p.add]) <= 576
+
+
 def test_scope_days():
     assert [len(scope_days(s, NOW, world())) for s in ("today", "tomorrow", "week")] == [1, 2, 7]
 
@@ -231,7 +306,7 @@ def test_without_open_time_it_borrows_only_a_little_of_the_evening():
     p = plan(world(prefs=with_prefs(frames=office), tasks=many), NOW, "today")
     # Eight hours are waiting and the evening has six. Less than half of it may go.
     assert 60 <= total([x.interval for x in p.add]) <= 144
-    assert all(x.starts_at >= local(11, 17) for x in p.add)
+    assert all(x.starts_at >= local(11, 17, 30) for x in p.add), "first they come home"
     assert not plan(world(prefs=with_prefs(frames=office), tasks=many), local(15, 9), "today").add
 
 
@@ -291,6 +366,9 @@ def worlds(draw):
                 not_before=draw(st.none() | minutes),
                 depends_on=tuple(f"t{d}" for d in deps),
                 done_minutes=draw(st.sampled_from([0, 0, 30])),
+                done_today=draw(st.sampled_from([0, 0, 20])),
+                daily_minutes=draw(st.sampled_from([None, None, 20, 45, 90])),
+                part=draw(st.sampled_from([None, None, "morning", "evening"])),
             )
         )
     events = []
@@ -332,6 +410,10 @@ def worlds(draw):
     )
 
 
+def _date(iv):
+    return to_local(iv.start, PREFS.tz).date()
+
+
 @settings(
     max_examples=1000, deadline=None, suppress_health_check=[HealthCheck.too_slow], derandomize=True
 )
@@ -367,6 +449,9 @@ def test_scheduler_guarantees(w, scope):
             assert iv.end <= t.due_at, "never after a hard deadline"
         if t.not_before:
             assert iv.start >= t.not_before
+        if t.daily_minutes and not t.due_at:
+            that_day = [x for i, x in placed if i == tid and _date(x) == _date(iv)]
+            assert total(that_day) <= t.daily_minutes, "never more of it than a day may take"
         after = apply(w, p)
         for dep in t.depends_on:
             for b in after.blocks:

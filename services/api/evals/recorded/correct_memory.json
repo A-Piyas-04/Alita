@@ -8,7 +8,7 @@
  "memories": [
   {
    "kind": "fact",
-   "content": "Works at BrightSoft",
+   "content": "No longer works at Nexa Labs and moved to BrightSoft.",
    "importance": 5,
    "confidence": 1.0,
    "replaces": "M1"
@@ -16,25 +16,40 @@
  ],
  "profile_changes": [
   {
-   "kind": "project",
-   "change": "update",
-   "title": "Work at BrightSoft",
-   "details": "Changed employer from Nexa Labs to BrightSoft",
+   "kind": "responsibility",
+   "change": "add",
+   "title": "BrightSoft",
+   "user_said": true,
    "evidence": "I don't work at Nexa any more, I moved to BrightSoft."
   }
  ],
+ "week": [],
+ "settings": {},
  "drafts": [],
+ "decision": {
+  "title": "dummy",
+  "options": [],
+  "recommendation": "dummy",
+  "confidence": "low",
+  "what_would_change_it": "dummy"
+ },
+ "research_question": null,
+ "moves": [],
  "replan": "none",
- "agents": [
+ "answered": [],
+ "check_ins": [],
+ "questions": [
   {
-   "agent": "memory",
-   "did": "Updated employment memory"
-  },
-  {
-   "agent": "goal",
-   "did": "Noted career change"
+   "about": "Q1",
+   "question": "What are your working hours like at BrightSoft?",
+   "why": "So I can set up your ordinary week properly.",
+   "options": [
+    "Standard 9 to 5",
+    "Flexible hours",
+    "Late nights"
+   ]
   }
  ],
- "question": null,
- "reply": "I've updated your employment details to BrightSoft."
+ "needs_team": false,
+ "reply": "Got it, I've updated your job to BrightSoft. What are your working hours like there?"
 }

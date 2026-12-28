@@ -35,7 +35,7 @@ A task inherits the highest urgency of what depends on it. `explain(task)` retur
 
 1. Keep fixed events, locked blocks, and blocks starting within 60 minutes.
 2. Order open tasks topologically by dependency, then by hard deadline at risk, then by score.
-3. Place each in the earliest suitable slot before its deadline. Split into chunks of 25 to 120 minutes, 10 minutes apart, and at most 4 hours of one task a day. Prefer the time of day in preference memory when it doesn't threaten a deadline.
+3. Place each in the earliest suitable slot before its deadline. Split into chunks of 25 to 120 minutes (at least 45 for work of two hours or more, unless it's pressing), 10 minutes apart, and at most 4 hours of one task a day. Prefer the time of day in preference memory when it doesn't threaten a deadline.
 4. **Change as little as possible:** an existing block that still works stays where it is.
 5. Whatever doesn't fit goes to `unplaced` with minutes needed, minutes available and options: shorten, move something named, renegotiate, drop.
 6. Return `{keep, add, move, remove, unplaced, conflicts, reasons}`. Nothing is written here.

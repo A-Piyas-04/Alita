@@ -18,14 +18,13 @@
  "commitments_update": [],
  "memories": [],
  "profile_changes": [],
+ "week": [],
  "drafts": [],
+ "moves": [],
  "replan": "tomorrow",
- "agents": [
-  {
-   "agent": "planning",
-   "did": "added client call event"
-  }
- ],
- "question": null,
- "reply": "I'll put the client call tomorrow at 10 AM for an hour and replan your day."
+ "answered": [],
+ "check_ins": [],
+ "questions": [],
+ "needs_team": false,
+ "reply": "Kal shokale client-er sathe call-ta add kore dichhi, 10ta theke 11ta porjonto."
 }

@@ -442,6 +442,7 @@ def answer(
                 team.pick(row["content"], enabled, first),
                 display_name=name,
                 extra=enabled,
+                plain=ctx.plain,
                 message_id=row["id"],
             )
         )

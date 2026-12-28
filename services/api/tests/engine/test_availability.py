@@ -127,4 +127,8 @@ def test_open_time_offered_nowhere_is_borrowed_sparingly():
     w = world(prefs=with_prefs(frames=WEEK[:1]))
     cap = Capacity(w, NOW)
     assert cap.until(local(12, 0), Lane(role="bank")) == 384
-    assert cap.until(local(12, 0), Lane(role="writing")) == int(360 * 0.4)
+    # From 17:30 to 23:00: getting home from the bank isn't time for something else.
+    assert cap.until(local(12, 0), Lane(role="writing")) == int(330 * 0.4)
+    before_work = Interval(local(11, 8, 30), local(11, 9))
+    writing = windows(MON, with_prefs(frames=WEEK[:1]), Lane(role="writing"))
+    assert not any(before_work.overlaps(x) for x in writing), "nor is the way there"

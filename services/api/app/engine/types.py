@@ -82,6 +82,9 @@ class Task:
     estimate_minutes: int | None = None
     estimate_is_real: bool = False  # said by the user, so learned padding applies on top
     done_minutes: int = 0
+    done_today: int = 0
+    daily_minutes: int | None = None  # done bit by bit: at most this much a day
+    part: PartOfDay | None = None  # and only then, unless a deadline is close
     due_at: datetime | None = None
     due_kind: DueKind = "none"
     not_before: datetime | None = None

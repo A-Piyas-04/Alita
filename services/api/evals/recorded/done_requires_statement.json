@@ -3,15 +3,19 @@
  "tasks_update": [
   {
    "id": "T1",
-   "status": "in_progress",
+   "status": null,
    "title": null,
    "due": null,
    "importance": null,
    "estimate_minutes": null,
    "actual_minutes": null,
+   "daily_minutes": null,
+   "part_of_day": null,
+   "role": null,
+   "not_before": null,
    "work_at": null,
-   "user_confirmed": true,
-   "reason": "The user reported they worked on the backend integration."
+   "user_confirmed": false,
+   "reason": "User mentioned working on the backend a bit"
   }
  ],
  "events_create": [],
@@ -20,14 +24,31 @@
  "commitments_update": [],
  "memories": [],
  "profile_changes": [],
+ "week": [],
  "drafts": [],
+ "decision": {
+  "title": "Backend progress check",
+  "options": [
+   "Continue working - progress made - distraction risk - low risk",
+   "Take a break - rest - delayed completion - low risk"
+  ],
+  "recommendation": "Continue if energized",
+  "confidence": "high",
+  "what_would_change_it": "User fatigue"
+ },
+ "research_question": null,
+ "moves": [],
  "replan": "none",
- "agents": [
+ "answered": [],
+ "check_ins": [],
+ "questions": [
   {
-   "agent": "planning",
-   "did": "Updated task status to in_progress."
+   "about": "Q1",
+   "question": "What fills your days? Tell me about every job, study or side work you have.",
+   "why": "Each of them gets its own hours, instead of one box for everything.",
+   "options": []
   }
  ],
- "question": null,
- "reply": "I have marked the backend integration as in progress."
+ "needs_team": false,
+ "reply": "Good to hear you're making progress on the backend. How long did you spend on it?"
 }

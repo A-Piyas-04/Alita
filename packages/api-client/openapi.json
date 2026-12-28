@@ -7195,6 +7195,19 @@
             "title": "Created At",
             "type": "string"
           },
+          "daily_minutes": {
+            "anyOf": [
+              {
+                "maximum": 600,
+                "minimum": 10,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Minutes"
+          },
           "delegated_to": {
             "anyOf": [
               {
@@ -7319,6 +7332,22 @@
             ],
             "title": "Notes"
           },
+          "part_of_day": {
+            "anyOf": [
+              {
+                "enum": [
+                  "morning",
+                  "afternoon",
+                  "evening"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Of Day"
+          },
           "postponed_count": {
             "title": "Postponed Count",
             "type": "integer"
@@ -7407,6 +7436,8 @@
           "due_at",
           "due_kind",
           "not_before",
+          "daily_minutes",
+          "part_of_day",
           "title",
           "status",
           "estimate_source",
@@ -7463,6 +7494,19 @@
             "minimum": 0,
             "title": "Consequence Level",
             "type": "integer"
+          },
+          "daily_minutes": {
+            "anyOf": [
+              {
+                "maximum": 600,
+                "minimum": 10,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Minutes"
           },
           "due_at": {
             "anyOf": [
@@ -7560,6 +7604,22 @@
             ],
             "title": "Notes"
           },
+          "part_of_day": {
+            "anyOf": [
+              {
+                "enum": [
+                  "morning",
+                  "afternoon",
+                  "evening"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Of Day"
+          },
           "project_id": {
             "anyOf": [
               {
@@ -7618,6 +7678,19 @@
             "minimum": 0,
             "title": "Consequence Level",
             "type": "integer"
+          },
+          "daily_minutes": {
+            "anyOf": [
+              {
+                "maximum": 600,
+                "minimum": 10,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Minutes"
           },
           "delegated_to": {
             "anyOf": [
@@ -7726,6 +7799,22 @@
               }
             ],
             "title": "Notes"
+          },
+          "part_of_day": {
+            "anyOf": [
+              {
+                "enum": [
+                  "morning",
+                  "afternoon",
+                  "evening"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Part Of Day"
           },
           "project_id": {
             "anyOf": [

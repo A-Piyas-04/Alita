@@ -28,7 +28,8 @@ def test_recorded_answers_do_the_right_thing(
     before = _counts(a)
     out = scenarios.ask(a, scenario, NOW, TZ)
     result = TurnResult.model_validate(answer)
-    assert scenarios.judge(scenario, result, out["reply"]["content"]) == []
+    told = out["reply"]
+    assert scenarios.judge(scenario, result, told["content"], told["cards"]) == []
     assert len(fake.prompts) == 1  # every handle existed, so nothing needed a repair
     if scenario.id in ("small_talk", "secret_not_stored"):
         assert _counts(a) == before

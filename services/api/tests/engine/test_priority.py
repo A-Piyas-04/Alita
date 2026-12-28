@@ -138,3 +138,16 @@ def test_events_make_deadlines_tighter():
     calm = rank(world(tasks=[task("a", due)]), NOW)["a"]
     tight = rank(world(tasks=[task("a", due)], events=busy), NOW)["a"]
     assert tight.available == 48 and tight.at_risk and tight.score > calm.score
+
+
+def test_a_pace_that_is_too_slow_is_a_risk():
+    exam = task("exam", local(20, 18), est=600)
+    assert not rank(world(tasks=[exam]), NOW)["exam"].at_risk
+    slow = rank(world(tasks=[replace(exam, daily_minutes=30)]), NOW)["exam"]
+    assert slow.at_risk and slow.available == 240, "eight working days of half an hour"
+    assert not rank(world(tasks=[replace(exam, daily_minutes=80)]), NOW)["exam"].at_risk
+    far = replace(exam, due_at=local(7, 18, month=2), daily_minutes=30)
+    have = rank(world(tasks=[far]), NOW)["exam"].available
+    assert have is not None and 570 <= have <= 630, (
+        "four weeks of five days, though it looks at two"
+    )

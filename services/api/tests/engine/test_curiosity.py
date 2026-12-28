@@ -35,6 +35,9 @@ def test_the_first_question_is_the_broadest():
 def test_every_job_is_asked_for_its_own_hours():
     found = topics(known(roles=(BANK, SHOP)))
     assert found[:2] == ["hours:bank", "hours:shop"]
+    first, second = gaps(known(roles=(BANK, SHOP)), NOW)[:2]
+    assert first.question == "What are your usual hours for Bank and Shop?", "asked in one go"
+    assert second.question == "What are your usual hours for Shop?"
     assert "more_roles" not in found
 
 
@@ -58,10 +61,18 @@ def test_a_job_before_getting_up_raises_the_question_of_sleep():
 
 
 def test_known_hours_lead_to_the_time_around_them():
-    k = known(prefs=with_prefs(frames=WEEK[:2]), roles=(BANK, SHOP))
-    found = gaps(k, NOW)
-    assert found[0].topic == "open_time" and "Outside Bank and Shop" in found[0].question
+    k = known(prefs=with_prefs(frames=WEEK[:1]), roles=(BANK,))
+    found = [g for g in gaps(k, NOW) if g.topic != "more_roles"]
+    assert found[0].topic == "open_time" and "Outside Bank" in found[0].question
     assert [g.topic for g in found[:3]] == ["open_time", "free_time", "energy"]
+
+
+def test_several_jobs_with_hours_say_enough_about_open_time():
+    k = known(prefs=with_prefs(frames=WEEK[:2]), roles=(BANK, SHOP))
+    assert topics(k)[0] == "free_time", "they said when they work on what, so rest comes first"
+    assert "open_time" not in topics(k)
+    k = known(prefs=with_prefs(frames=WEEK[:1]), roles=(BANK,))
+    assert "open_time" in topics(k)[:2]
 
 
 def test_a_known_life_leaves_no_basic_questions():

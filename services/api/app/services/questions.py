@@ -32,7 +32,7 @@ def known(tx: Tx, w: World) -> Known:
     roles = tx.all(
         """select r.id, r.title, a.kind from responsibilities r
            left join life_areas a on a.id = r.area_id
-           where r.user_id = %(uid)s and r.status = 'active' order by r.created_at, r.id"""
+           where r.user_id = %(uid)s and r.status = 'active' order by r.created_at, r.title, r.id"""
     )
     counts = tx.one(
         """select
@@ -73,6 +73,13 @@ def worth_asking(tx: Tx, w: World, now: datetime) -> tuple[list[Gap], curiosity.
     """The unknowns that weren't settled lately, and how well she knows this person."""
     found = curiosity.gaps(known(tx, w), now)
     left = curiosity.fresh(found, settled(tx), now)
+    # Hours that wait for their OK are a question already.
+    proposed = tx.all(
+        """select payload->'values'->>'responsibility_id' as role from approvals
+           where user_id = %(uid)s and status = 'pending' and action_type = 'week.change'"""
+    )
+    waiting = {f"hours:{r['role']}" for r in proposed}
+    left = [g for g in left if g.topic not in waiting]
     return left, curiosity.familiarity(left)
 
 
@@ -81,9 +88,9 @@ def _words(text: str) -> set[str]:
     return set(re.findall(r"\w{3,}", text.lower()))
 
 
-def alike(a: str, b: str) -> bool:
+def alike(a: str, b: str, share: float = SAME) -> bool:
     x, y = _words(a), _words(b)
-    return bool(x and y) and len(x & y) / min(len(x), len(y)) >= SAME
+    return bool(x and y) and len(x & y) / min(len(x), len(y)) >= share
 
 
 def open_rows(tx: Tx) -> list[Row]:

@@ -1,0 +1,81 @@
+{
+ "tasks_create": [],
+ "tasks_update": [],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [
+  {
+   "kind": "fact",
+   "content": "Sam has three jobs: a bank job from 9 to 5, Sunday to Thursday, an online shop, and teaching guitar.",
+   "importance": 5,
+   "confidence": 1.0
+  }
+ ],
+ "profile_changes": [
+  {
+   "kind": "responsibility",
+   "change": "add",
+   "title": "Bank job",
+   "details": "9 to 5, Sunday to Thursday",
+   "user_said": true,
+   "evidence": "I have three jobs. The bank is 9 to 5, Sunday to Thursday."
+  },
+  {
+   "kind": "responsibility",
+   "change": "add",
+   "title": "Online shop",
+   "user_said": true,
+   "evidence": "I also run a small online shop"
+  },
+  {
+   "kind": "responsibility",
+   "change": "add",
+   "title": "Guitar teaching",
+   "user_said": true,
+   "evidence": "and I teach guitar."
+  }
+ ],
+ "week": [
+  {
+   "title": "Bank",
+   "days": [
+    7,
+    1,
+    2,
+    3,
+    4
+   ],
+   "start": "09:00",
+   "end": "17:00",
+   "takes": "own",
+   "role": "Bank",
+   "user_said": true
+  }
+ ],
+ "drafts": [],
+ "moves": [],
+ "replan": "none",
+ "answered": [
+  {
+   "id": "Q1",
+   "answer": "The bank is 9 to 5, Sunday to Thursday. I also run a small online shop, and I teach guitar."
+  }
+ ],
+ "check_ins": [],
+ "questions": [
+  {
+   "about": "Q2",
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "So there's always a little time for it, even in busy weeks."
+  },
+  {
+   "about": "Q3",
+   "question": "Is there something you do regularly that I should protect?",
+   "why": "I'll keep that time free and plan around it."
+  }
+ ],
+ "needs_team": false,
+ "reply": "Got it, that gives me a clear picture of the bank hours. When do you usually fit in the online shop and guitar teaching?"
+}

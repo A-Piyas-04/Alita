@@ -7,14 +7,19 @@
  "commitments_update": [],
  "memories": [],
  "profile_changes": [],
+ "week": [],
  "drafts": [],
+ "moves": [],
  "replan": "none",
- "agents": [
+ "answered": [],
+ "check_ins": [],
+ "questions": [
   {
-   "agent": "planning",
-   "did": "Checked schedule for the day"
+   "about": "Q1",
+   "question": "What fills your days? Tell me about your work, studies, or any ongoing projects.",
+   "why": "Each of them gets its own hours, instead of one box for everything.",
+   "options": []
   }
  ],
- "question": null,
- "reply": "Good morning. You have a clear start to the day with plenty of time ahead. What would you like to tackle first?"
+ "reply": "Good morning! I'm glad to be here to help you run things. To get us started on the right foot, tell me a bit about what fills your days."
 }

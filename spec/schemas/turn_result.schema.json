@@ -85,6 +85,21 @@
           ],
           "title": "How",
           "type": "string"
+        },
+        "minutes": {
+          "anyOf": [
+            {
+              "maximum": 600,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "If they said how long",
+          "title": "Minutes"
         }
       },
       "required": [
@@ -887,6 +902,39 @@
           "default": null,
           "description": "Only if the user named a time to WORK on it",
           "title": "Work At"
+        },
+        "daily_minutes": {
+          "anyOf": [
+            {
+              "maximum": 600,
+              "minimum": 10,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Done bit by bit, at most this much a day: 30 for 'half an hour every morning'. estimate_minutes stays the whole of it",
+          "title": "Daily Minutes"
+        },
+        "part_of_day": {
+          "anyOf": [
+            {
+              "enum": [
+                "morning",
+                "afternoon",
+                "evening"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Only if it should always be then",
+          "title": "Part Of Day"
         }
       },
       "required": [
@@ -985,7 +1033,40 @@
             }
           ],
           "default": null,
+          "description": "With status done: how long it took. Otherwise: how long they just worked on it",
           "title": "Actual Minutes"
+        },
+        "daily_minutes": {
+          "anyOf": [
+            {
+              "maximum": 600,
+              "minimum": 10,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Done bit by bit, at most this much a day: 30 for 'half an hour every morning'. estimate_minutes stays the whole of it",
+          "title": "Daily Minutes"
+        },
+        "part_of_day": {
+          "anyOf": [
+            {
+              "enum": [
+                "morning",
+                "afternoon",
+                "evening"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Part Of Day"
         },
         "role": {
           "anyOf": [
@@ -1113,11 +1194,12 @@
         },
         "takes": {
           "default": "any",
-          "description": "own: only that job's work. any: open for whatever fits. none: kept free",
+          "description": "own: only that job's work. any: open for whatever fits. none: kept free. busy: they are there but can't do tasks, like classes or a shift on their feet",
           "enum": [
             "own",
             "any",
-            "none"
+            "none",
+            "busy"
           ],
           "title": "Takes",
           "type": "string"
@@ -1132,7 +1214,7 @@
             }
           ],
           "default": null,
-          "description": "For own: R-handle or the job's title",
+          "description": "For own and busy: R-handle or the job's title",
           "title": "Role"
         },
         "user_said": {

@@ -1,6 +1,11 @@
 {
  "tasks_create": [],
- "tasks_update": [],
+ "tasks_update": [
+  {
+   "id": "T1",
+   "reason": "User stated they couldn't finish it yet"
+  }
+ ],
  "events_create": [],
  "events_update": [],
  "commitments_create": [],
@@ -9,36 +14,50 @@
    "id": "C1",
    "status": "renegotiating",
    "proposed_due": "2027-01-11T10:00",
-   "reason": "User could not finish the authentication feature yesterday and needs to renegotiate the deadline."
+   "reason": "Missed yesterday's deadline, proposing new time"
   }
  ],
  "memories": [],
  "profile_changes": [],
+ "week": [],
  "drafts": [
   {
    "recipient": "Client",
    "channel": "email",
    "subject": "Authentication feature update",
-   "body": "Hi, I am writing to let you know the authentication feature is taking a little longer than expected. I'll have it ready for you today by 10 AM. Apologies for the delay.",
+   "body": "Hi, I'm sorry for the delay on the authentication feature. I'll have it ready for you by 10 AM today. Does that work?",
    "commitment": "C1",
-   "why": "Inform the client about the delay in delivering the authentication feature and propose a new time."
+   "why": "To inform the client about the delay and propose a new time"
   }
  ],
+ "decision": {
+  "title": "Authentication feature delivery",
+  "options": [
+   "Deliver at 10 AM today - quick finish - minor further delay - trust impact"
+  ],
+  "recommendation": "Propose delivery at 10 AM today",
+  "confidence": "high",
+  "what_would_change_it": "Client rejecting the new time"
+ },
+ "research_question": null,
+ "moves": [],
  "replan": "today",
- "agents": [
+ "answered": [],
+ "check_ins": [],
+ "questions": [
   {
-   "agent": "monitoring",
-   "did": "Tracked overdue commitment C1"
+   "about": "Q1",
+   "question": "What fills your days? Tell me about every job, study or side work you have.",
+   "why": "Each of them gets its own hours, instead of one box for everything.",
+   "options": []
   },
   {
-   "agent": "communication",
-   "did": "Prepared draft to renegotiate C1"
-  },
-  {
-   "agent": "planning",
-   "did": "Triggered replan for today"
+   "about": "Q2",
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "So there's always a little time for it, even in busy weeks.",
+   "options": []
   }
  ],
- "question": null,
- "reply": "I'll update the deadline for the client to today at 10 AM and prepare a message to let them know."
+ "needs_team": false,
+ "reply": "No trouble at all. I've drafted a note to your client proposing 10 AM today, and I'll put the authentication feature right at the top of your morning so you can finish it."
 }

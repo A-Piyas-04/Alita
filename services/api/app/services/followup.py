@@ -123,6 +123,28 @@ def settle(tx: Tx, block_id: UUID | str, how: m.HowItWent, now: datetime, by: By
     return entities.get(tx, "task", row["task_id"])
 
 
+def worked(tx: Tx, task_id: UUID | str, minutes: int, now: datetime, by: By = USER) -> UUID | None:
+    """They worked on it, whenever that was planned. It uses up the time that was meant for it."""
+    task = entities.get(tx, "task", task_id)
+    span = {"starts_at": now - timedelta(minutes=minutes), "ends_at": now}
+    told = {**span, "status": "done", "told": True}
+    begun = tx.all(
+        """select * from time_blocks where user_id = %(uid)s and task_id = %(task)s
+             and status = 'planned' and starts_at <= %(now)s and starts_at > %(since)s
+           order by starts_at desc, id""",
+        {"task": task["id"], "now": now, "since": now - timedelta(hours=12)},
+    )
+    summary = f"{minutes_text(minutes)} of “{task['title']}” done"
+    if task["status"] == "todo":
+        entities.write(tx, "task", task["id"], {"status": "in_progress"})
+    if not begun:
+        values = {**told, "task_id": task["id"], "title": task["title"], "created_by": "planning"}
+        return entities.create(tx, "block", values, by, summary)[1]
+    for extra in begun[1:]:
+        entities.delete(tx, "block", extra["id"], by)
+    return entities.update(tx, "block", begun[0]["id"], told, by, summary)[1]
+
+
 def _off_course(tx: Tx, now: datetime) -> None:
     """One thing that didn't happen is normal. Several on one day mean the plan was wrong."""
     prefs = world.load_prefs(tx)

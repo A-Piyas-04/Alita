@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import re
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
@@ -22,6 +23,11 @@ MAX_CHARS = 24_000
 HELD_UP = timedelta(minutes=30)
 HISTORY = 12
 WEEKDAY = "%a %d %b"
+
+
+HANDLE = re.compile(
+    r"(?P<open>\()?\b(?P<handle>[A-Z]\d{1,2})\b(?(open)\)|(?P<named>:? +(?=[A-Z\"“'‘(]))?)"
+)
 
 
 @dataclass
@@ -48,6 +54,18 @@ class Handles:
         kind, row_id = self.rows.get((handle or "").strip().strip("[]()"), ("", ""))
         return row_id if kind in kinds else None
 
+    def plain(self, text: str, titles: Mapping[str, str]) -> str:
+        """For people: "T1 Study anatomy" is "Study anatomy", and a bare "T1" gets its name."""
+
+        def name(found: re.Match[str]) -> str:
+            if found["handle"] not in self.rows:
+                return found[0]
+            if found["open"] or found["named"]:
+                return ""
+            return titles.get(self.rows[found["handle"]][1], "that")
+
+        return re.sub(r" +(?=[ .,;:!?])", "", HANDLE.sub(name, text)).strip()
+
 
 @dataclass
 class Context:
@@ -63,6 +81,12 @@ class Context:
     @property
     def text(self) -> str:
         return f"{self.data}\n{self.message}"
+
+    def plain(self, text: str) -> str:
+        titles = {x.id: x.title for x in self.world.tasks}
+        titles |= {x.id: x.title for x in self.world.events}
+        titles |= {x.id: x.title for x in self.world.blocks}
+        return self.handles.plain(text, titles)
 
     def heard(self, advice: str) -> str:
         """The same, with what the specialists said in between."""
@@ -131,13 +155,14 @@ class _Builder:
             )
             return
         means = {"own": "only for", "any": "open for any work", "none": "kept free, never planned"}
+        busy = "busy there, no tasks fit in:"
         lines = []
         for f in p.frames:
             role = self.handles.give("R", "responsibility", f.role) if f.role else ""
             lines.append(
                 f"{self.handles.give('K', 'rhythm', f.id)} | {days_text(f.days)} "
                 f"{f.start:%H:%M}-{f.end:%H:%M} | {_one_line(f.title, 60)} | "
-                f"{means[f.takes]} {role}".rstrip()
+                f"{busy if role and f.takes == 'none' else means[f.takes]} {role}".rstrip()
             )
         self.sections.append(("Their ordinary week", lines))
 
@@ -280,6 +305,12 @@ class _Builder:
                 f"est {estimate(t)}m",
                 f"imp {t.importance}",
             ]
+            if t.done_minutes:
+                bits.append(f"{t.done_minutes}m of it done")
+            if t.daily_minutes:
+                bits.append(f"at most {t.daily_minutes}m a day")
+            if t.part:
+                bits.append(f"in the {t.part}")
             if t.postponed_count:
                 bits.append(f"postponed {t.postponed_count}x")
             blockers = [

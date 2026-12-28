@@ -55,6 +55,13 @@ LocalTime = Annotated[str, Field(pattern=LOCAL_DT), BeforeValidator(_to_minutes)
 Deadline = Annotated[str, Field(pattern=LOCAL_DT), BeforeValidator(_to_deadline)]
 
 
+PartOfDay = Literal["morning", "afternoon", "evening"]
+PACE = (
+    "Done bit by bit, at most this much a day: 30 for 'half an hour every morning'. "
+    "estimate_minutes stays the whole of it"
+)
+
+
 class M(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -85,6 +92,8 @@ class TaskCreate(M):
     work_at: LocalTime | None = Field(
         None, description="Only if the user named a time to WORK on it"
     )
+    daily_minutes: int | None = Field(None, ge=10, le=600, description=PACE)
+    part_of_day: PartOfDay | None = Field(None, description="Only if it should always be then")
 
 
 class TaskUpdate(M):
@@ -94,7 +103,13 @@ class TaskUpdate(M):
     due: Deadline | None = None
     importance: int | None = Field(None, ge=1, le=5)
     estimate_minutes: int | None = Field(None, ge=5, le=6000)
-    actual_minutes: int | None = Field(None, ge=0)
+    actual_minutes: int | None = Field(
+        None,
+        ge=0,
+        description="With status done: how long it took. Otherwise: how long they just worked on it",
+    )
+    daily_minutes: int | None = Field(None, ge=10, le=600, description=PACE)
+    part_of_day: PartOfDay | None = None
     role: str | None = Field(None, description="R-handle or title, once you know whose work it is")
     not_before: LocalTime | None = Field(
         None, description="When it should wait: the planner won't use any time before this"
@@ -201,11 +216,12 @@ class WeekChange(M):
     )
     start: ClockTime | None = Field(None, description="HH:MM")
     end: ClockTime | None = Field(None, description="HH:MM. May be past midnight")
-    takes: Literal["own", "any", "none"] = Field(
+    takes: Literal["own", "any", "none", "busy"] = Field(
         "any",
-        description="own: only that job's work. any: open for whatever fits. none: kept free",
+        description="own: only that job's work. any: open for whatever fits. none: kept free. "
+        "busy: they are there but can't do tasks, like classes or a shift on their feet",
     )
-    role: str | None = Field(None, description="For own: R-handle or the job's title")
+    role: str | None = Field(None, description="For own and busy: R-handle or the job's title")
     user_said: bool = Field(
         False, description="True only if they stated these hours in this message"
     )
@@ -237,6 +253,7 @@ class CheckIn(M):
     how: Literal["finished", "progress", "missed"] = Field(
         description="finished: the task is done. progress: worked on it, more to do. missed: not done"
     )
+    minutes: int | None = Field(None, ge=1, le=600, description="If they said how long")
 
 
 class SettingsChange(M):

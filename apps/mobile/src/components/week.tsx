@@ -159,11 +159,13 @@ function Material({
   children?: React.ReactNode;
 }) {
   const c = useColors();
+  const own: ViewStyle = {
+    backgroundColor: mix(c.surfaceRaised, c.steelMid, 0.33),
+    boxShadow: `inset 0 1px 0 ${c.edge}, 0 1px 3px ${c.shadow}`,
+  };
   const look: Record<Purpose, ViewStyle> = {
-    own: {
-      backgroundColor: mix(c.surfaceRaised, c.steelMid, 0.33),
-      boxShadow: `inset 0 1px 0 ${c.edge}, 0 1px 3px ${c.shadow}`,
-    },
+    own,
+    busy: { ...own, opacity: 0.6 },
     any: { backgroundColor: c.surface, borderWidth: 1.5, borderColor: c.steelMid },
     none: {},
     sleep: { backgroundColor: c.border, opacity: 0.6 },

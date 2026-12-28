@@ -28,6 +28,7 @@ from .priority import Priority, rank
 from .types import Block, Interval, Lane, PartOfDay, Scope, Task, World
 
 MIN_CHUNK = 25
+DEEP_WORK, DEEP_CHUNK = 120, 45  # work this long needs at least this much at a time
 MAX_CHUNK = 120
 MAX_PER_DAY = 240
 GAP = timedelta(minutes=10)
@@ -98,6 +99,7 @@ class _Board:
     now: datetime
     days: list[date]
     movable: dict[str, Block]
+    until: datetime
     placed: list[Placement] = field(default_factory=list)
     base: dict[tuple[date, Lane], list[Interval]] = field(default_factory=dict)
     usable: dict[tuple[date, Lane], list[Interval]] = field(default_factory=dict)
@@ -141,6 +143,17 @@ class _Board:
             p.interval for p in self.placed if p.task_id == task_id
         ]
         return sum(iv.minutes for iv in spans if to_local(iv.start, tz).date() == day)
+
+    def due_within(self, task: Task) -> bool:
+        latest = _latest(task, self.now)
+        return latest is not None and latest < self.until
+
+    def room_for(self, task: Task, day: date, hurry: bool) -> int:
+        """How much more of `task` fits `day`. Its own pace counts, until a deadline is close."""
+        paced = task.daily_minutes and not (hurry and self.due_within(task))
+        most = task.daily_minutes if paced and task.daily_minutes else MAX_PER_DAY
+        done = task.done_today if day == user_day(self.now, self.world.prefs) else 0
+        return most - done - self.minutes_on(task.id, day)
 
     def ends_for(self, task_id: str) -> list[datetime]:
         ends = [b.ends_at for b in self.fixed if b.task_id == task_id]
@@ -213,21 +226,21 @@ def order(tasks: Sequence[Task], ranks: dict[str, Priority]) -> list[Task]:
     return out
 
 
-def _chunk(left: int, room: int) -> int:
+def _chunk(left: int, room: int, least: int = MIN_CHUNK) -> int:
     """How much of `left` minutes to put into `room` without leaving a useless crumb."""
     if left <= room and left <= MAX_CHUNK:
         return left
     size = min(left, room, MAX_CHUNK)
-    if 0 < left - size < MIN_CHUNK:
-        size = left - MIN_CHUNK
+    if 0 < left - size < least:
+        size = left - least
     size -= size % GRID
-    return size if size >= MIN_CHUNK else 0
+    return size if size >= least else 0
 
 
 def _cut(
-    slots: Iterable[Interval], world: World, day: date, part: PartOfDay | None
+    slots: Iterable[Interval], world: World, day: date, part: PartOfDay | None, only: bool = False
 ) -> list[Interval]:
-    """Split a day's slots so the preferred part of the day comes first."""
+    """Split a day's slots so the preferred part of the day comes first, or is all there is."""
     if part is None:
         return list(slots)
     lo, hi = (at(day, c, world.prefs.tz) for c in PARTS[part])
@@ -241,7 +254,7 @@ def _cut(
         ):
             if piece.end > piece.start:
                 (liked if piece.start >= lo and piece.end <= hi else rest).append(piece)
-    return liked + rest
+    return liked if only else liked + rest
 
 
 def _place(
@@ -251,32 +264,37 @@ def _place(
     earliest: datetime,
     latest: datetime | None,
     use_reserve: bool,
-    relaxed: bool,
+    part: PartOfDay | None = None,
+    only: bool = False,
 ) -> list[Placement]:
     """Put up to `minutes` of `task` on the board, earliest first. Returns what was placed.
 
-    Only pressing work uses the reserve, and only that may leave its own hours.
+    Only pressing work uses the reserve, and only that may leave its own hours. `part` of the day
+    comes first, or is `only` where it may go.
     """
     lane = task.lane(stretch=use_reserve)
+    deep = remaining(task, board.world.prefs) >= DEEP_WORK and not use_reserve
+    pace = task.daily_minutes
+    least = min(MIN_CHUNK, pace) if pace else DEEP_CHUNK if deep else MIN_CHUNK
     done: list[Placement] = []
     left = minutes
     for day in board.days:
         if left <= 0:
             break
-        room_today = MAX_PER_DAY - board.minutes_on(task.id, day)
+        room_today = board.room_for(task, day, use_reserve)
         if not use_reserve:
             room_today = min(room_today, board.budget_left(day, lane))
-        while left > 0 and room_today >= min(MIN_CHUNK, left):
+        while left > 0 and room_today >= min(least, left):
             work = board.taken() + [b.interval for b in board.fixed if b.task_id]
             busy = [Interval(iv.start - GAP, iv.end + GAP) for iv in work]
             slots = subtract(board.open_slots(day, lane), busy)
-            if relaxed:
-                slots = _cut(slots, board.world, day, board.world.prefs.part_for(lane.role))
+            slots = _cut(slots, board.world, day, part, only)
             spot = None
             for s in slots:
                 start = _ceil(max(s.start, earliest))
                 end = min(s.end, latest) if latest else s.end
-                size = _chunk(left, min(int((end - start).total_seconds() // 60), room_today))
+                room = min(int((end - start).total_seconds() // 60), room_today)
+                size = _chunk(left, room, least)
                 if size > 0:
                     spot = Placement(
                         task.id,
@@ -304,6 +322,12 @@ def _still_works(board: _Board, block: Block, task: Task, earliest: datetime) ->
     if any(block.interval.overlaps(iv) for iv in board.taken()):
         return False
     day = user_day(block.starts_at, board.world.prefs)
+    if task.daily_minutes and block.interval.minutes > board.room_for(task, day, hurry=True):
+        return False
+    if task.part and not board.due_within(task):
+        mine = _cut([block.interval], board.world, day, task.part, only=True)
+        if mine != [block.interval]:
+            return False
     lanes = [task.lane(), task.lane(stretch=True)]
     if not board.world.prefs.frames:
         # Work that landed in the evening is fine; work inside an event or sleep isn't.
@@ -343,7 +367,7 @@ def plan(
         else:
             candidates.append(b)
 
-    board = _Board(world, now, days, movable={}, fixed=frozen)
+    board = _Board(world, now, days, movable={}, until=window_end, fixed=frozen)
     queue = order(list(open_tasks.values()), ranks)
     if urgent in open_tasks:
         needs = _ancestors(open_tasks, urgent)
@@ -401,12 +425,26 @@ def plan(
             continue
         latest = _latest(task, now)
         relaxed = not ranks[task.id].at_risk and task.id != urgent
-        left -= _sum(_place(board, task, left, earliest, latest, False, relaxed))
-        pressing = task.id == urgent or (latest is not None and _matters(world, task))
+        close = board.due_within(task)
+        wish = task.part if relaxed or not close else None  # theirs, for this very task
+        likes = world.prefs.part_for(task.lane().role) if relaxed else None  # suits the job
+        left -= _sum(
+            _place(board, task, left, earliest, latest, False, wish or likes, wish is not None)
+        )
+        never = scope == "week" and board.scheduled(task.id) == 0
+        if left > 0 and wish and (close or never):
+            # If no morning has room for it, another time beats no time.
+            left -= _sum(_place(board, task, left, earliest, latest, False))
+        # What is due next month has other days. It doesn't need this week's evenings.
+        pressing = task.id == urgent or (
+            _matters(world, task) and (close or (latest is not None and ranks[task.id].at_risk))
+        )
         if left > 0 and pressing:
-            left -= _sum(_place(board, task, left, earliest, latest, True, False))
+            left -= _sum(_place(board, task, left, earliest, latest, True))
         if left > 0 and latest is not None and task.due_kind == "soft":
-            left -= _sum(_place(board, task, left, max(earliest, latest), None, False, True))
+            left -= _sum(
+                _place(board, task, left, max(earliest, latest), None, False, wish or likes)
+            )
         if left > 0 and pressing and revisits < 200:
             pushed = _displace(board, task, left, earliest, latest, open_tasks, position)
             if pushed is not None:
@@ -481,7 +519,7 @@ def _displace(
         for v in out:
             board.movable.pop(v.id, None)
         board.placed = list(others)
-        got = _place(board, task, want, earliest, latest, True, False)
+        got = _place(board, task, want, earliest, latest, True)
         if _sum(got) > (best[0] if best else _sum(own)):
             best = (_sum(got), out, got)
         if _sum(got) >= want:

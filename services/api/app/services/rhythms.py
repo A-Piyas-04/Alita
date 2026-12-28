@@ -17,10 +17,12 @@ def check(tx: Tx, values: Mapping[str, Any], current: Row | None = None) -> dict
     """The rules a person would expect, said in words before the database says them in codes."""
     data = dict(values)
     role = data.pop("role", None)
-    if (data.get("takes") or (current or {}).get("takes")) == "own":
+    takes = data.get("takes") or (current or {}).get("takes")
+    if takes == "own":
         if role:
             data["responsibility_id"] = role_named(tx, role)
-    elif data.get("takes"):
+    elif data.get("takes") and not (takes == "none" and data.get("responsibility_id")):
+        # Open or free time belongs to no job. Being in class does, though nothing is planned then.
         data["responsibility_id"] = None
     after = {**(current or {}), **data}
     if after.get("starts") == after.get("ends"):

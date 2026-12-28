@@ -5,26 +5,15 @@
  "events_update": [],
  "commitments_create": [],
  "commitments_update": [],
- "memories": [
-  {
-   "kind": "preference",
-   "content": "Sam sometimes feels like quitting research.",
-   "importance": 3,
-   "confidence": 0.9,
-   "replaces": null,
-   "person": null,
-   "expires": null
-  }
- ],
+ "memories": [],
  "profile_changes": [],
+ "week": [],
  "drafts": [],
+ "moves": [],
  "replan": "none",
- "agents": [
-  {
-   "agent": "personal_life",
-   "did": "noted frustration with research"
-  }
- ],
- "question": "Is it the current paper wearing you down, or the direction itself?",
- "reply": "It is completely normal to hit a wall with research. Is it the current paper wearing you down, or the direction itself?"
+ "answered": [],
+ "check_ins": [],
+ "questions": [],
+ "needs_team": false,
+ "reply": "It sounds like a heavy day. Research can take a lot out of you when nothing seems to move."
 }

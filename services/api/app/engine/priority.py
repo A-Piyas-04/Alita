@@ -73,7 +73,7 @@ def rank(world: World, now: datetime, capacity: Capacity | None = None) -> dict[
         if t.due_at <= now:
             urgency, have = 1.0, 0
         else:
-            have = capacity.until(t.due_at, t.lane())
+            have = capacity.until(t.due_at, t.lane(), t.daily_minutes)
             urgency = clamp(1 - (have - needed) / two_days)
         own[t.id] = urgency * (SOFT if t.due_kind == "soft" else 1.0)
         facts[t.id] = (needed, have, t.due_kind == "hard" and have < needed)

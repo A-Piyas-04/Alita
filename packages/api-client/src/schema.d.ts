@@ -4185,6 +4185,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Daily Minutes */
+            daily_minutes: number | null;
             /** Delegated To */
             delegated_to: string | null;
             /**
@@ -4224,6 +4226,8 @@ export interface components {
             not_before: string | null;
             /** Notes */
             notes: string | null;
+            /** Part Of Day */
+            part_of_day: ("morning" | "afternoon" | "evening") | null;
             /** Postponed Count */
             postponed_count: number;
             /** Project Id */
@@ -4261,6 +4265,8 @@ export interface components {
              * @default 1
              */
             consequence_level?: number;
+            /** Daily Minutes */
+            daily_minutes?: number | null;
             /** Due At */
             due_at?: string | null;
             /** Due Kind */
@@ -4280,6 +4286,8 @@ export interface components {
             not_before?: string | null;
             /** Notes */
             notes?: string | null;
+            /** Part Of Day */
+            part_of_day?: ("morning" | "afternoon" | "evening") | null;
             /** Project Id */
             project_id?: string | null;
             /** Responsibility Id */
@@ -4296,6 +4304,8 @@ export interface components {
              * @default 1
              */
             consequence_level?: number;
+            /** Daily Minutes */
+            daily_minutes?: number | null;
             /** Delegated To */
             delegated_to?: string | null;
             /** Due At */
@@ -4317,6 +4327,8 @@ export interface components {
             not_before?: string | null;
             /** Notes */
             notes?: string | null;
+            /** Part Of Day */
+            part_of_day?: ("morning" | "afternoon" | "evening") | null;
             /** Project Id */
             project_id?: string | null;
             /** Responsibility Id */

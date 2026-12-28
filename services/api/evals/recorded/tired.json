@@ -1,0 +1,69 @@
+{
+ "tasks_create": [],
+ "tasks_update": [
+  {
+   "id": "T2",
+   "status": null,
+   "title": null,
+   "due": null,
+   "importance": null,
+   "estimate_minutes": null,
+   "actual_minutes": null,
+   "daily_minutes": null,
+   "part_of_day": null,
+   "role": null,
+   "not_before": "2027-01-13T09:00",
+   "work_at": null,
+   "user_confirmed": false,
+   "reason": "Pushing until Wednesday because of exhaustion."
+  },
+  {
+   "id": "T3",
+   "status": null,
+   "title": null,
+   "due": null,
+   "importance": null,
+   "estimate_minutes": null,
+   "actual_minutes": null,
+   "daily_minutes": null,
+   "part_of_day": null,
+   "role": null,
+   "not_before": "2027-01-13T09:00",
+   "work_at": null,
+   "user_confirmed": false,
+   "reason": "Pushing until Wednesday because of exhaustion."
+  }
+ ],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [
+  {
+   "kind": "preference",
+   "content": "The user is exhausted and hardly slept at the start of the week on 2027-01-11.",
+   "importance": 4,
+   "confidence": 0.9,
+   "replaces": null,
+   "person": null,
+   "expires": null
+  }
+ ],
+ "profile_changes": [],
+ "week": [],
+ "drafts": [],
+ "moves": [],
+ "replan": "today",
+ "answered": [],
+ "check_ins": [],
+ "questions": [
+  {
+   "about": "Q1",
+   "question": "What fills your days? Tell me about every job, study or side work you have.",
+   "why": "Each of them gets its own hours, instead of one box for everything.",
+   "options": []
+  }
+ ],
+ "needs_team": false,
+ "reply": "I hear you, and running on little sleep changes everything for today. Let's get the quarterly report finished this morning while you have some focus left, and leave the website and photos for later in the week when you've caught up on rest."
+}

@@ -46,5 +46,9 @@ it("says what a time is for", () => {
     when: "Sun to Thu, 9 AM to 6 PM",
     what: "Only for City Bank",
   });
-  expect(rhythmWords(rhythm({ takes: "none" }), life).what).toMatch(/Kept free/);
+  const free = rhythm({ takes: "none", responsibility_id: null });
+  expect(rhythmWords(free, life).what).toMatch(/Kept free/);
+  const classes = rhythm({ takes: "none" });
+  expect(rhythmWords(classes, life).what).toBe("Busy with City Bank. Nothing is planned here");
+  expect(weekOf([classes], me)[0]!.stretches[1]!.purpose).toBe("busy");
 });

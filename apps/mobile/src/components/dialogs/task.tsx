@@ -1,6 +1,7 @@
 import {
   CONSEQUENCE,
   IMPORTANCE,
+  PARTS_OF_DAY,
   type Task,
   type TaskIn,
   addDays,
@@ -35,6 +36,8 @@ const FIELDS = [
   "project_id",
   "goal_id",
   "not_before",
+  "daily_minutes",
+  "part_of_day",
   "depends_on",
 ] as const;
 
@@ -185,10 +188,28 @@ function TaskForm({ start, task, onClose }: { start: Form; task?: Task; onClose:
       />
       <More
         open={
-          Boolean(start.notes ?? start.not_before ?? start.miss_consequence) ||
-          start.depends_on.length > 0
+          Boolean(
+            start.notes ??
+            start.not_before ??
+            start.miss_consequence ??
+            start.daily_minutes ??
+            start.part_of_day,
+          ) || start.depends_on.length > 0
         }
       >
+        <DurationSelect
+          label="How much of it a day?"
+          value={form.daily_minutes}
+          empty="As much as fits"
+          onChange={(v) => set("daily_minutes", v)}
+        />
+        <PickOne
+          label="When is it best?"
+          none="Any time"
+          value={form.part_of_day}
+          onChange={(v) => set("part_of_day", v as Form["part_of_day"])}
+          options={PARTS_OF_DAY}
+        />
         <Select
           label="Is the deadline firm?"
           disabled={!form.due_at}

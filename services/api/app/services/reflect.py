@@ -65,6 +65,7 @@ def think(user_id: UUID, now: datetime, why: str = "") -> Thought | None:
         [a for a in WHO if a in enabled],
         display_name=name,
         extra=enabled,
+        plain=ctx.plain,
         trigger="schedule",
     )
     if not views:
@@ -107,10 +108,12 @@ def only_what_is_allowed(r: TurnResult) -> TurnResult:
                 not_before=u.not_before,
                 estimate_minutes=u.estimate_minutes,
                 role=u.role,
+                daily_minutes=u.daily_minutes,
+                part_of_day=u.part_of_day,
                 reason=u.reason,
             )
             for u in r.tasks_update[:4]
-            if u.not_before or u.estimate_minutes or u.role
+            if u.not_before or u.estimate_minutes or u.role or u.daily_minutes or u.part_of_day
         ],
         memories=[x for x in r.memories if x.kind == "behavior"][:2],
         questions=r.questions[:1],

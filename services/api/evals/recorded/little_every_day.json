@@ -1,0 +1,63 @@
+{
+ "tasks_create": [
+  {
+   "ref": "N1",
+   "title": "Prepare for anatomy exam",
+   "due": "2027-02-08T23:59",
+   "due_kind": "hard",
+   "importance": 4,
+   "consequence_level": 3,
+   "miss_consequence": "Failing the anatomy exam",
+   "estimate_minutes": 900,
+   "estimate_is_from_user": true,
+   "area": "Education",
+   "daily_minutes": 30,
+   "part_of_day": "evening"
+  }
+ ],
+ "tasks_update": [],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [
+  {
+   "kind": "goal",
+   "content": "Sam has an anatomy exam on February 8, requiring about 15 hours of preparation.",
+   "importance": 4,
+   "confidence": 1.0
+  }
+ ],
+ "profile_changes": [
+  {
+   "kind": "goal",
+   "change": "add",
+   "title": "Pass anatomy exam",
+   "target_date": "2027-02-08",
+   "user_said": true,
+   "evidence": "I have an anatomy exam on February 8"
+  }
+ ],
+ "week": [],
+ "drafts": [],
+ "moves": [],
+ "replan": "today",
+ "answered": [],
+ "check_ins": [],
+ "questions": [
+  {
+   "about": "Q1",
+   "question": "What fills your days? Tell me about every job, study or side work you have.",
+   "why": "So that each of them gets its own hours, instead of one box for everything.",
+   "options": []
+  },
+  {
+   "about": "Q2",
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "So there's always a little time for it, even in busy weeks.",
+   "options": []
+  }
+ ],
+ "needs_team": false,
+ "reply": "I've added thirty minutes of anatomy study to your evenings leading up to the exam on February 8."
+}

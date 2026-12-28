@@ -299,6 +299,8 @@ class TaskFields(BaseModel):
     due_at: Moment | None = None
     due_kind: Literal["hard", "soft", "none"] | None = None
     not_before: Moment | None = None
+    daily_minutes: Annotated[int, Field(ge=10, le=600)] | None = None
+    part_of_day: Literal["morning", "afternoon", "evening"] | None = None
 
 
 class TaskIn(TaskFields, In):

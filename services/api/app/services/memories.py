@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime, timedelta
 from typing import Any
@@ -26,6 +27,18 @@ where m.user_id = %(uid)s"""
 SAME = 0.95
 TOP = 12
 HALF_LIFE_DAYS = 90
+# A bad night matters for a few days. After that it's no longer who someone is.
+FADES = timedelta(days=3)
+FEELING = re.compile(
+    r"\b(?:tired|exhausted|sleepy|stressed|overwhelmed|upset|sad|angry|frustrated|worn out|anxious"
+    r"|unwell|sick|ill|slept|sleepless|(?:feels?|feeling) (?:like|down|low|bad))\b",
+    re.IGNORECASE,
+)
+LASTING = re.compile(
+    r"\b(?:always|usually|often|every|each|tends?|whenever|chronic\w*|since|regularly"
+    r"|on \w+days)\b",
+    re.IGNORECASE,
+)
 
 
 def one(tx: Tx, memory_id: UUID | str) -> Row:
@@ -33,6 +46,10 @@ def one(tx: Tx, memory_id: UUID | str) -> Row:
     if row is None:
         raise not_found("That memory")
     return row
+
+
+def is_passing(content: str) -> bool:
+    return bool(FEELING.search(content)) and not LASTING.search(content)
 
 
 def _short(content: str) -> str:

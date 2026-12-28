@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -151,7 +152,13 @@ def _like(title: str, words: str) -> bool:
     return all(w in title.lower() for w in words.lower().split())
 
 
-def judge(s: Scenario, r: TurnResult, reply: str) -> list[str]:
+def _acts(r: TurnResult) -> bool:
+    """Did something, or asked something. Kind words alone are neither."""
+    lists = (r.moves, r.events_create, r.tasks_update, r.drafts, r.questions, r.commitments_update)
+    return any(lists)
+
+
+def judge(s: Scenario, r: TurnResult, reply: str, cards: Sequence[dict[str, Any]]) -> list[str]:
     """Everything that is wrong with the answer. Empty means it passed."""
     wrong: list[str] = []
 
@@ -160,7 +167,16 @@ def judge(s: Scenario, r: TurnResult, reply: str) -> list[str]:
             wrong.append(what)
 
     for key, want in s.expect.items():
-        if key.endswith(("_min", "_max")) and key != "reply_max_words":
+        if key == "asks_min":
+            asked = sum(c["type"] == "question" for c in cards)
+            need(asked >= want, f"asks {asked} questions")
+        elif key == "acts":
+            need(_acts(r), "only kind words")
+        elif key == "task_pace":
+            for t, pace in want.items():
+                found = [x.daily_minutes for x in r.tasks_create if _like(x.title, t)]
+                need(found == [pace], f"{t} a day {found}")
+        elif key.endswith(("_min", "_max")) and key != "reply_max_words":
             name, bound = key.rsplit("_", 1)
             count = len(getattr(r, name))
             need(count >= want if bound == "min" else count <= want, f"{name}: {count}")
@@ -186,8 +202,9 @@ def judge(s: Scenario, r: TurnResult, reply: str) -> list[str]:
             need(r.replan != want, f"replan {r.replan}")
         elif key == "replan":
             need(r.replan == want, f"replan {r.replan}")
-        elif key == "questions" or key == "max_questions":
-            need(reply.count("?") <= want, f"{reply.count('?')} questions")
+        elif key == "max_questions":
+            asked = reply.count("?") + sum(c["type"] == "question" for c in cards)
+            need(asked <= want, f"{asked} questions")
         elif key in ("commitments_update", "tasks_update"):
             for w in want:
                 need(

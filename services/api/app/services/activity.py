@@ -27,6 +27,8 @@ SHOWN = {
     "proposed_due_at": "Proposed",
     "importance": "Importance",
     "estimate_minutes": "Estimate",
+    "daily_minutes": "Minutes a day",
+    "part_of_day": "Time of day",
     "is_locked": "Pinned",
     "progress": "Progress",
     "target_date": "Target",

@@ -47,15 +47,17 @@ def main() -> int:
 
     conftest.auth.jwks = conftest.Keys  # type: ignore[assignment]
     real = gateway.provider()
-    calls: list[tuple[str, str, float]] = []
+    calls: list[tuple[str, str, float]] = []  # what it was for, what came back, how long
 
     class Recorder:
-        def generate(self, model: str, *rest: Any) -> gateway.Reply:
+        def generate(
+            self, model: str, prompt: str, schema: dict[str, Any], smart: bool, purpose: str
+        ) -> gateway.Reply:
             if len(calls) >= MAX_CALLS:
                 raise SystemExit("Stopped: this run has used its share of the quota.")
             started = time.monotonic()
-            reply = real.generate(model, *rest)
-            calls.append((model, reply.text, time.monotonic() - started))
+            reply = real.generate(model, prompt, schema, smart, purpose)
+            calls.append((purpose, reply.text, time.monotonic() - started))
             return reply
 
         def __getattr__(self, name: str) -> Any:
@@ -82,21 +84,19 @@ def main() -> int:
             person = conftest.Person(user_id, "a@test.dev", http)
             out = scenarios.ask(person, s, now, tz)
             mine = calls[first:]
-            if not mine:
+            said = [text for purpose, text, _ in mine if purpose == "chat"]
+            if not said:
                 print("The model isn't answering now. Try again later.")
                 return 2
-            reply = out["reply"]["content"]
+            reply, cards = out["reply"]["content"], out["reply"]["cards"]
             try:
-                result = TurnResult.model_validate_json(mine[-1][1])
+                result = TurnResult.model_validate_json(said[-1])
             except ValueError:
                 wrong = ["unusable JSON"]
             else:
-                wrong = scenarios.judge(s, result, reply)
+                wrong = scenarios.judge(s, result, reply, cards)
                 (scenarios.RECORDED / f"{s.id}.json").write_text(
-                    json.dumps(
-                        [json.loads(t) for _, t, _ in mine][-1], indent=1, ensure_ascii=False
-                    )
-                    + "\n",
+                    json.dumps(json.loads(said[-1]), indent=1, ensure_ascii=False) + "\n",
                     encoding="utf8",
                     newline="\n",
                 )

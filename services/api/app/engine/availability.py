@@ -13,6 +13,8 @@ WIND_DOWN = timedelta(minutes=60)
 USABLE_SHARE = 0.8
 # Evenings nobody offered for work. Some of them may be used, most of them may not.
 BORROWED_SHARE = 0.4
+# Getting to a job and coming home from it. Only an offer of their own makes that time usable.
+AROUND_WORK = timedelta(minutes=30)
 WORK, PERSONAL = Lane(), Lane(personal=True)
 
 
@@ -108,6 +110,9 @@ def windows(day: date, prefs: Prefs, lane: Lane = WORK) -> list[Interval]:
         return [usual] if usual else []
     kept = [iv for _, iv in _frames(day, prefs, "none")]
     jobs = [iv for f, iv in _frames(day, prefs, "own") if f.role != lane.role]
+    jobs += [
+        iv for f, iv in _frames(day, prefs, "none") if f.role
+    ]  # classes, a shift on their feet
     awake = waking(day, prefs)
     rested = clip(awake, awake.start + WIND_DOWN, awake.end - WIND_DOWN)
     if lane.personal:
@@ -120,6 +125,7 @@ def windows(day: date, prefs: Prefs, lane: Lane = WORK) -> list[Interval]:
     if borrowed(prefs, lane):
         resting = day.isoweekday() in prefs.weekend_days and not prefs.work_on_weekends
         spare = [rested] if rested and not resting else []
+        jobs = [Interval(iv.start - AROUND_WORK, iv.end + AROUND_WORK) for iv in jobs]
     else:
         spare = [iv for _, iv in _frames(day, prefs, "any")]
     return merge(out + subtract(merge(spare), kept + jobs))
@@ -238,13 +244,22 @@ class Capacity:
             ]
         return self._slots[lane]
 
-    def until(self, moment: datetime, lane: Lane = WORK) -> int:
-        raw = 0
+    def until(self, moment: datetime, lane: Lane = WORK, a_day: int | None = None) -> int:
+        """`a_day`: at most this much of it on any one day."""
+        days: dict[date, int] = {}
         for slot in self._open(lane):
             if slot.start >= moment:
                 break
-            raw += Interval(slot.start, min(slot.end, moment)).minutes
-        return int(raw * share(self.world.prefs, lane))
+            day = user_day(slot.start, self.world.prefs)
+            room = Interval(slot.start, min(slot.end, moment)).minutes
+            days[day] = days.get(day, 0) + room
+        part = share(self.world.prefs, lane)
+        if a_day is None:
+            return int(sum(days.values()) * part)
+        ahead = (user_day(moment, self.world.prefs) - self._days[0]).days + 1
+        seen = sum(min(a_day, int(room * part)) for room in days.values())
+        # Beyond the days looked at, the ones after them are taken to be much the same.
+        return int(seen * max(1.0, ahead / len(self._days)))
 
 
 def nominal_day_minutes(prefs: Prefs) -> int:

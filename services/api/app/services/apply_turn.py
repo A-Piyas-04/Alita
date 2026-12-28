@@ -74,6 +74,11 @@ CLAIMS = re.compile(
 )
 HEDGE = re.compile(r"\b(?:if|once|when|until|after|whether|unless)\b", re.IGNORECASE)
 SENTENCE = re.compile(r"[^.!?\n]+[.!?]*\s*")
+CHOICE = re.compile(
+    r"\?|\b(?:should|shall|choos\w*|choice|decid\w*|decision|which|either|whether|torn|or|versus|vs"
+    r"|options?|offers?|naki|konta|kon)\b",
+    re.IGNORECASE,
+)
 NOTHING_SENT = "Nothing has gone out: I can only prepare it, and you send it."
 
 
@@ -100,10 +105,10 @@ class Turn:
     did: dict[str, list[str]] = field(default_factory=dict)
     run_ids: dict[str, UUID] = field(default_factory=dict)
     new_events: list[str] = field(default_factory=list)
-    needs_plan: bool = False
     plan_week: bool = False
     asked: int = 0
     repeats: int = 0  # asked for again while already there
+    worked_on: set[str] = field(default_factory=set)  # tasks whose reported time was written down
     bulk: list[dict[str, Any]] | None = None  # collects changes when there are too many at once
     renegotiated: dict[str, datetime | None] = field(default_factory=dict)
 
@@ -125,7 +130,7 @@ class Turn:
                 message_id=self.message_id,
             )
         usual = "You asked in chat" if self.message_id else "I went over your week"
-        return By(agent, reason or usual, self.run_ids[agent])
+        return By(agent, self.ctx.plain(reason or usual), self.run_ids[agent])
 
     def did_it(self, agent: str, what: str) -> None:
         self.did.setdefault(agent, []).append(what)
@@ -297,17 +302,18 @@ def _create_tasks(t: Turn, items: list[TaskCreate]) -> None:
             "project_id": t.ctx.handles.find(item.project, "project"),
             "goal_id": t.ctx.handles.find(item.project, "goal"),
             "not_before": t.moment(item.not_before, title) if item.not_before else None,
+            "daily_minutes": item.daily_minutes,
+            "part_of_day": item.part_of_day,
             "source_message_id": t.message_id,
         }
         row, _ = _insert_task(t, values, estimate, item.estimate_is_from_user)
         t.refs[item.ref] = str(row["id"])
+        t.plan_week = t.plan_week or bool(item.daily_minutes)  # it only means something in a plan
         open_titles[title.lower()] = str(row["id"])
         if work_at:
             _pin(t, str(row["id"]), work_at)
     for item in items:
         _depend(t, item)
-    if items:
-        t.needs_plan = True
 
 
 def _insert_task(
@@ -326,6 +332,10 @@ def _insert_task(
         bits.append(f"Due {t.when(row['due_at'])}")
     if estimate:
         bits.append(f"about {minutes_text(estimate)}")
+    if row["daily_minutes"]:
+        bits.append(f"{minutes_text(row['daily_minutes'])} a day")
+    if row["part_of_day"]:
+        bits.append(f"in the {row['part_of_day']}")
     t.card(
         "task_created",
         row["title"],
@@ -437,7 +447,6 @@ def _create_events(t: Turn, items: list[Any]) -> None:
             undo_activity_id=activity,
         )
         _offer_to_calendar(t, row)
-        t.needs_plan = True
 
 
 def _offer_to_calendar(t: Turn, row: Row) -> None:
@@ -516,6 +525,12 @@ def _update_task(t: Turn, item: TaskUpdate, facts: Facts) -> None:
         values["estimate_minutes"] = item.estimate_minutes
     if item.not_before and item.status not in ("done", "cancelled"):
         values["not_before"] = t.moment(item.not_before, title)
+    if item.daily_minutes:
+        values["daily_minutes"] = item.daily_minutes
+    if item.part_of_day:
+        values["part_of_day"] = item.part_of_day
+    if item.actual_minutes and item.status in (None, "in_progress"):
+        turn_life.worked(t, task_id, min(item.actual_minutes, 600))
     role = turn_life.role_id(t, item.role)
     if role and role != str(row["responsibility_id"]):
         values["responsibility_id"] = role
@@ -527,7 +542,6 @@ def _update_task(t: Turn, item: TaskUpdate, facts: Facts) -> None:
         start = t.moment(item.work_at, title)
         if start:
             _pin(t, task_id, start)
-            t.needs_plan = True
     values = {k: v for k, v in values.items() if row.get(k) != v}
     if not values:
         return
@@ -548,6 +562,7 @@ def _update_task(t: Turn, item: TaskUpdate, facts: Facts) -> None:
         )
         done = {"done": "Done", "cancelled": "Dropped", "delegated": "Handed over"}
         status = values.get("status", "")
+        t.plan_week = t.plan_week or "daily_minutes" in values or "part_of_day" in values
         t.did_it("planning", f"{done.get(status, 'updated').lower()} “{title}”")
         detail = done.get(status) or _describe(lines)
         t.card(
@@ -557,7 +572,6 @@ def _update_task(t: Turn, item: TaskUpdate, facts: Facts) -> None:
             entity_id=task_id,
             undo_activity_id=activity,
         )
-        t.needs_plan = True
         if status == "done":
             _offer_delivery(t, task_id)
 
@@ -608,6 +622,12 @@ def _task_lines(t: Turn, row: Row, values: Mapping[str, Any]) -> list[dict[str, 
         )
     if values.get("not_before"):
         out.append(line("Not before", None, t.when(values["not_before"])))
+    if "daily_minutes" in values:
+        old = row["daily_minutes"]
+        now = minutes_text(values["daily_minutes"])
+        out.append(line("A day", minutes_text(old) if old else None, now))
+    if "part_of_day" in values:
+        out.append(line("In the", row["part_of_day"], values["part_of_day"]))
     if "responsibility_id" in values:
         role = entities.get(t.tx, "responsibility", values["responsibility_id"])
         out.append(line("For", None, role["title"]))
@@ -675,7 +695,6 @@ def _update_event(t: Turn, item: EventUpdate, facts: Facts) -> None:
                 entity_id=event_id,
                 undo_activity_id=activity,
             )
-            t.needs_plan = True
 
         t.change(
             decide(Op.EVENT_CANCEL, t.autonomy, facts),
@@ -723,7 +742,6 @@ def _update_event(t: Turn, item: EventUpdate, facts: Facts) -> None:
             entity_id=event_id,
             undo_activity_id=activity,
         )
-        t.needs_plan = True
 
     t.change(
         decide(Op.EVENT_MOVE, t.autonomy, facts),
@@ -915,6 +933,8 @@ def _memories(t: Turn, items: list[MemoryWrite]) -> None:
         if item.expires:
             moment = t.moment(item.expires, "a memory")
             values["expires_at"] = moment.isoformat() if moment else None
+        elif memories.is_passing(values["content"]):
+            values["expires_at"] = (t.now + memories.FADES).isoformat()
         if not values["content"] or "[hidden]" in values["content"]:
             continue
         old_id = t.ctx.handles.find(item.replaces, "memory")
@@ -945,15 +965,26 @@ def _memories(t: Turn, items: list[MemoryWrite]) -> None:
         t.card(
             "memory_saved",
             row["content"],
-            "I'll remember this" if not old_id else "Corrected what I knew",
+            "Corrected what I knew"
+            if old_id
+            else "I'll keep it in mind for a few days"
+            if values["expires_at"] and not item.expires
+            else "I'll remember this",
             entity_id=row["id"],
             actions=[m.CardAction(kind="open_memory", label="Edit", target=str(row["id"]))],
             undo_activity_id=activity,
         )
 
 
+def _choosing(message: str) -> bool:
+    """Weighing options is an answer to a question. "I'm tired" isn't one."""
+    return not message.isascii() or bool(CHOICE.search(message))
+
+
 def _decision(t: Turn, d: Any) -> None:
-    if d is None or not d.user_asked_to_choose or not t.is_on("decision"):
+    if d is None or not d.user_asked_to_choose or not _choosing(t.message):
+        return
+    if not t.is_on("decision"):
         return
     options = []
     for text in d.options[:4]:
@@ -1034,12 +1065,27 @@ def _conflicts(t: Turn) -> bool:
     return bool(mine)
 
 
+def _said(t: Turn, sentence: str) -> bool:
+    """Once is a warning, twice is nagging."""
+    return bool(
+        t.tx.one(
+            """select 1 from (
+                 select content from messages where user_id = %(uid)s and role = 'alita'
+                 order by created_at desc limit 6) lately
+               where strpos(content, %(said)s) > 0""",
+            {"said": sentence},
+        )
+    )
+
+
 def _replan(t: Turn, scope: str) -> None:
     p = planner.propose(t.tx, scope, t.now)  # type: ignore[arg-type]
     changes = replan.changes(p)
-    for u in p.unplaced[:1]:
-        t.note(f"{u.title} doesn't fully fit. {u.reason}")
-    if not changes and not p.unplaced:
+    warnings = [f"{u.title} doesn't fully fit. {u.reason}" for u in p.unplaced[:1]]
+    warnings = [w for w in warnings if not _said(t, w)]
+    for w in warnings:
+        t.note(w)
+    if not changes and not warnings:
         return
     if changes and replan.needs_ok(p, t.autonomy):
         t.by("planning")
@@ -1066,7 +1112,7 @@ def _corrected(reply: str) -> str:
 
 
 def _finish(t: Turn, result: TurnResult) -> Result:
-    reply = _corrected(result.reply)
+    reply = t.ctx.plain(_corrected(result.reply))
     asked = turn_life.wonder(t, result.questions, weighing=result.decision is not None)
     if asked:
         reply = turn_life.without(reply, asked)
@@ -1133,9 +1179,8 @@ def apply(t: Turn, result: TurnResult) -> Result:
         _replan(t, "week")
     elif result.replan != "none" or clash:
         _replan(t, result.replan if result.replan != "none" else "week")
-    done = _finish(t, result)
     questions.close_known(t.tx, t.now)
-    return done
+    return _finish(t, result)
 
 
 def save_cards(tx: Tx, message_id: UUID, content: str, cards: list[dict[str, Any]]) -> None:
