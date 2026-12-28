@@ -1140,6 +1140,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/rhythms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Rhythms */
+        get: operations["list_rhythms"];
+        put?: never;
+        /** Create Rhythm */
+        post: operations["create_rhythm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/rhythms/{rhythm_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Rhythm */
+        delete: operations["delete_rhythm"];
+        options?: never;
+        head?: never;
+        /** Update Rhythm */
+        patch: operations["update_rhythm"];
+        trace?: never;
+    };
     "/v1/tasks": {
         parameters: {
             query?: never;
@@ -2709,6 +2745,8 @@ export interface components {
             proposals: components["schemas"]["Approval"][];
             /** Responsibilities */
             responsibilities: components["schemas"]["Responsibility"][];
+            /** Rhythms */
+            rhythms: components["schemas"]["Rhythm"][];
         };
         /** Memory */
         Memory: {
@@ -3466,6 +3504,8 @@ export interface components {
             id: string;
             /** Notes */
             notes: string | null;
+            /** Responsibility Id */
+            responsibility_id: string | null;
             /**
              * Status
              * @default active
@@ -3490,6 +3530,8 @@ export interface components {
             goal_id?: string | null;
             /** Notes */
             notes?: string | null;
+            /** Responsibility Id */
+            responsibility_id?: string | null;
             /**
              * Status
              * @default active
@@ -3509,6 +3551,8 @@ export interface components {
             goal_id?: string | null;
             /** Notes */
             notes?: string | null;
+            /** Responsibility Id */
+            responsibility_id?: string | null;
             /**
              * Status
              * @default active
@@ -3793,6 +3837,139 @@ export interface components {
             /** Suggestion */
             suggestion: string | null;
         };
+        /** Rhythm */
+        Rhythm: {
+            /** Active */
+            active: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Days
+             * @default [
+             *       1,
+             *       2,
+             *       3,
+             *       4,
+             *       5
+             *     ]
+             */
+            days: number[];
+            /**
+             * Ends
+             * Format: time
+             * @default 17:00:00
+             */
+            ends: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Responsibility Id */
+            responsibility_id: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "user" | "chat" | "learned";
+            /**
+             * Starts
+             * Format: time
+             * @default 09:00:00
+             */
+            starts: string;
+            /**
+             * Takes
+             * @default any
+             * @enum {string}
+             */
+            takes: "own" | "any" | "none";
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** RhythmIn */
+        RhythmIn: {
+            /**
+             * Days
+             * @default [
+             *       1,
+             *       2,
+             *       3,
+             *       4,
+             *       5
+             *     ]
+             */
+            days?: number[];
+            /**
+             * Ends
+             * Format: time
+             * @default 17:00:00
+             */
+            ends?: string;
+            /** Responsibility Id */
+            responsibility_id?: string | null;
+            /**
+             * Starts
+             * Format: time
+             * @default 09:00:00
+             */
+            starts?: string;
+            /**
+             * Takes
+             * @default any
+             * @enum {string}
+             */
+            takes?: "own" | "any" | "none";
+            /** Title */
+            title: string;
+        };
+        /** RhythmPatch */
+        RhythmPatch: {
+            /**
+             * Days
+             * @default [
+             *       1,
+             *       2,
+             *       3,
+             *       4,
+             *       5
+             *     ]
+             */
+            days?: number[];
+            /**
+             * Ends
+             * Format: time
+             * @default 17:00:00
+             */
+            ends?: string;
+            /** Responsibility Id */
+            responsibility_id?: string | null;
+            /**
+             * Starts
+             * Format: time
+             * @default 09:00:00
+             */
+            starts?: string;
+            /**
+             * Takes
+             * @default any
+             * @enum {string}
+             */
+            takes?: "own" | "any" | "none";
+            /**
+             * Title
+             * @default
+             */
+            title?: string;
+        };
         /** SnoozeIn */
         SnoozeIn: {
             /** Until */
@@ -3873,6 +4050,8 @@ export interface components {
             postponed_count: number;
             /** Project Id */
             project_id: string | null;
+            /** Responsibility Id */
+            responsibility_id: string | null;
             /** Source Message Id */
             source_message_id: string | null;
             /**
@@ -3925,6 +4104,8 @@ export interface components {
             notes?: string | null;
             /** Project Id */
             project_id?: string | null;
+            /** Responsibility Id */
+            responsibility_id?: string | null;
             /** Title */
             title: string;
         };
@@ -3960,6 +4141,8 @@ export interface components {
             notes?: string | null;
             /** Project Id */
             project_id?: string | null;
+            /** Responsibility Id */
+            responsibility_id?: string | null;
             /**
              * Status
              * @default todo
@@ -7115,6 +7298,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Review"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_rhythms: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rhythm"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_rhythm: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RhythmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rhythm"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_rhythm: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                rhythm_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_rhythm: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                rhythm_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RhythmPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Rhythm"];
                 };
             };
             /** @description Validation Error */

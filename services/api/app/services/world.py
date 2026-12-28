@@ -9,7 +9,7 @@ from typing import Any
 from ..db import Row, Tx
 from ..engine import signals
 from ..engine.dates import at, user_day
-from ..engine.types import Block, Commitment, Event, Habit, PartOfDay, Prefs, Task, World
+from ..engine.types import Block, Commitment, Event, Frame, Habit, PartOfDay, Prefs, Task, World
 
 PERSONAL_AREAS = ("social", "family", "recreation")
 PARTS: tuple[tuple[re.Pattern[str], PartOfDay], ...] = (
@@ -41,7 +41,29 @@ def _preferred_part(tx: Tx) -> PartOfDay | None:
     return None
 
 
-def prefs_of(p: Row, preferred: PartOfDay | None = None) -> Prefs:
+FRAMES_SQL = """
+select r.* from rhythms r left join responsibilities s on s.id = r.responsibility_id
+where r.user_id = %(uid)s and r.active and (s.id is null or s.status = 'active')
+order by r.starts, r.title, r.id"""
+
+
+def frames(tx: Tx) -> tuple[Frame, ...]:
+    """The user's ordinary week. A job they have left or paused no longer takes its hours."""
+    return tuple(
+        Frame(
+            id=str(r["id"]),
+            title=r["title"],
+            days=frozenset(r["days"]),
+            start=r["starts"],
+            end=r["ends"],
+            takes=r["takes"],
+            role=str(r["responsibility_id"]) if r["responsibility_id"] else None,
+        )
+        for r in tx.all(FRAMES_SQL)
+    )
+
+
+def prefs_of(p: Row, preferred: PartOfDay | None = None, week: tuple[Frame, ...] = ()) -> Prefs:
     return Prefs(
         tz=p["timezone"],
         work_start=p["work_start"],
@@ -52,11 +74,12 @@ def prefs_of(p: Row, preferred: PartOfDay | None = None) -> Prefs:
         work_on_weekends=p["work_on_weekends"],
         estimate_multiplier=float(p["estimate_multiplier"]),
         preferred_part=preferred,
+        frames=week,
     )
 
 
 def load_prefs(tx: Tx) -> Prefs:
-    return prefs_of(profile(tx), _preferred_part(tx))
+    return prefs_of(profile(tx), _preferred_part(tx), frames(tx))
 
 
 def task_of(r: Row) -> Task:
@@ -75,6 +98,7 @@ def task_of(r: Row) -> Task:
         not_before=r["not_before"],
         postponed_count=r["postponed_count"],
         personal=r.get("area_kind") in PERSONAL_AREAS,
+        role=str(r["role_id"]) if r.get("role_id") else None,
         depends_on=tuple(str(d) for d in r.get("depends_on") or ()),
     )
 
@@ -119,10 +143,18 @@ def commitment_of(r: Row) -> Commitment:
     )
 
 
-TASKS_SQL = """
-select t.*, a.kind as area_kind, a.name as area_name,
+# Said for the task, or for its project, or there is only one role it could be for.
+ROLE_OF_TASK = """coalesce(t.responsibility_id,
+    (select p.responsibility_id from projects p where p.id = t.project_id),
+    (select (array_agg(r.id))[1] from responsibilities r
+     where r.user_id = t.user_id and r.status = 'active'
+       and (r.area_id = t.area_id or r.area_id is null or t.area_id is null)
+     having count(*) = 1))"""
+
+TASKS_SQL = f"""
+select t.*, a.kind as area_kind, a.name as area_name, {ROLE_OF_TASK} as role_id,
   coalesce((select array_agg(d.depends_on order by d.depends_on) from task_dependencies d
-            where d.task_id = t.id), '{}') as depends_on,
+            where d.task_id = t.id), '{{}}') as depends_on,
   coalesce((select sum(extract(epoch from b.ends_at - b.starts_at) / 60)::int
             from time_blocks b where b.task_id = t.id and b.status = 'done'), 0) as done_minutes
 from tasks t left join life_areas a on a.id = t.area_id

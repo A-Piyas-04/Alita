@@ -14,6 +14,21 @@ def test_dhaka_is_six_hours_ahead():
     )
 
 
+@pytest.mark.parametrize(
+    ("days", "words"),
+    [
+        ({1, 2, 3, 4, 7}, "Sun to Thu"),
+        ({5, 6}, "Fri, Sat"),
+        ({1, 3, 5}, "Mon, Wed, Fri"),
+        ({6, 7, 1}, "Sat to Mon"),
+        (set(range(1, 8)), "every day"),
+        ({2}, "Tue"),
+    ],
+)
+def test_weekdays_in_words(days, words):
+    assert dates.days_text(days) == words
+
+
 def test_skipped_hour_moves_forward():
     got = dates.parse_local("2027-03-14T02:30", "America/New_York")
     assert dates.to_local(got, "America/New_York").strftime("%H:%M") == "03:30"

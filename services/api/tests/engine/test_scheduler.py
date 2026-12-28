@@ -6,12 +6,12 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from app.engine.availability import habit_busy, total, waking
+from app.engine.availability import frame_time, habit_busy, total, waking
 from app.engine.dates import to_local, user_day
 from app.engine.scheduler import _chunk, apply, plan, scope_days
 from app.engine.types import Commitment, Habit, Interval
 
-from .helpers import NOW, PREFS, block, event, local, task, with_prefs, world
+from .helpers import NOW, PREFS, WEEK, block, event, frame, local, task, with_prefs, world
 
 
 def test_places_work_before_its_deadline_around_events():
@@ -42,6 +42,20 @@ def test_dependencies_come_first():
     p = plan(w, NOW, "week")
     ends = max(x.ends_at for x in p.add if x.task_id == "b")
     assert min(x.starts_at for x in p.add if x.task_id == "a") >= ends
+
+
+def test_what_an_important_thing_waits_for_goes_in_with_it():
+    w = world(
+        tasks=[
+            task("report", local(11, 12), est=60, importance=5, depends_on=("numbers",)),
+            task("numbers", est=60, importance=1),
+            task("tidy", est=120, importance=3),
+        ]
+    )
+    p = plan(w, NOW, "today")
+    first = {x.task_id: x.starts_at for x in reversed(p.add)}
+    assert first["numbers"] < first["report"] < first["tidy"]
+    assert not plan(apply(w, p), NOW, "today").changes
 
 
 def test_blocked_by_something_that_does_not_fit():
@@ -188,6 +202,70 @@ def test_scope_days():
     assert [len(scope_days(s, NOW, world())) for s in ("today", "tomorrow", "week")] == [1, 2, 7]
 
 
+# ---------------------------------------------------------------- a life with several jobs
+def hours(p, id):
+    return [(x.starts_at, x.ends_at) for x in p.add if x.task_id == id]
+
+
+def test_each_job_stays_in_its_own_hours():
+    w = world(
+        prefs=with_prefs(frames=WEEK),
+        tasks=[task("ledger", est=90, role="bank"), task("stock", est=60, role="shop")],
+    )
+    p = plan(w, NOW, "week")
+    assert hours(p, "ledger") == [(local(11, 9), local(11, 10, 30))]
+    assert hours(p, "stock") == [(local(11, 18), local(11, 19))]
+
+
+def test_work_nobody_gave_hours_waits_for_open_time():
+    w = world(prefs=with_prefs(frames=WEEK), tasks=[task("novel", role="writing"), task("taxes")])
+    p = plan(w, NOW, "week")
+    for x in p.add:
+        assert x.starts_at >= local(12, 20) and x.ends_at <= local(13, 23)
+    assert {x.task_id for x in p.add} == {"novel", "taxes"}
+
+
+def test_without_open_time_it_borrows_only_a_little_of_the_evening():
+    office = (frame("bank", "own", 9, 17),)
+    many = [task(f"t{i}", est=60, role="side") for i in range(8)]
+    p = plan(world(prefs=with_prefs(frames=office), tasks=many), NOW, "today")
+    # Eight hours are waiting and the evening has six. Less than half of it may go.
+    assert 60 <= total([x.interval for x in p.add]) <= 144
+    assert all(x.starts_at >= local(11, 17) for x in p.add)
+    assert not plan(world(prefs=with_prefs(frames=office), tasks=many), local(15, 9), "today").add
+
+
+def test_pressing_work_may_use_open_time_but_never_another_job_or_the_family():
+    report = task("report", local(16, 9), est=2400, role="shop", importance=5)
+    p = plan(world(prefs=with_prefs(frames=WEEK), tasks=[report]), NOW, "week")
+    assert any(to_local(x.starts_at, PREFS.tz).hour >= 20 for x in p.add), "open time helps"
+    for x in p.add:
+        when = to_local(x.starts_at, PREFS.tz)
+        assert when.isoweekday() != 5 and not (9 <= when.hour < 17)
+    assert p.unplaced, "and what doesn't fit is said, not squeezed in"
+
+
+def test_a_changed_week_moves_work_out_of_the_new_job():
+    w = world(
+        prefs=with_prefs(frames=WEEK),
+        tasks=[task("stock", role="shop")],
+        blocks=[block("b1", "stock", local(11, 14), local(11, 15))],
+    )
+    p = plan(w, NOW, "week")
+    assert [(x.block_id, x.to_start) for x in p.move] == [("b1", local(11, 18))]
+
+
+def test_personal_things_stay_out_of_every_job():
+    p = plan(world(prefs=with_prefs(frames=WEEK), tasks=[task("call", personal=True)]), NOW, "week")
+    assert hours(p, "call") == [(local(11, 17), local(11, 18))]
+
+
+def test_each_job_has_its_own_best_time_of_day():
+    prefs = with_prefs(frames=WEEK, best_parts=(("bank", "afternoon"),))
+    p = plan(world(prefs=prefs, tasks=[task("ledger", role="bank")]), NOW, "today")
+    assert p.add[0].starts_at == local(11, 12)
+
+
 # ---------------------------------------------------------------- properties
 minutes = st.integers(0, 6 * 24 * 12).map(lambda i: NOW + timedelta(minutes=5 * i))
 lengths = st.integers(1, 48).map(lambda i: timedelta(minutes=5 * i))
@@ -209,6 +287,7 @@ def worlds(draw):
                 importance=draw(st.integers(1, 5)),
                 consequence_level=draw(st.integers(0, 3)),
                 personal=draw(st.booleans()),
+                role=draw(st.sampled_from([None, "bank", "shop", "writing"])),
                 not_before=draw(st.none() | minutes),
                 depends_on=tuple(f"t{d}" for d in deps),
                 done_minutes=draw(st.sampled_from([0, 0, 30])),
@@ -241,6 +320,7 @@ def worlds(draw):
         work_on_weekends=draw(st.booleans()),
         estimate_multiplier=draw(st.sampled_from([1.0, 1.3, 2.0])),
         preferred_part=draw(st.sampled_from([None, "morning", "evening"])),
+        frames=draw(st.sampled_from([(), (), WEEK, WEEK[:2], WEEK[:1]])),
     )
     return world(
         prefs=prefs,
@@ -273,6 +353,12 @@ def test_scheduler_guarantees(w, scope):
         t = tasks[tid]
         day = user_day(iv.start, w.prefs)
         assert waking(day, w.prefs).contains(iv), "never in sleep"
+        for f in w.prefs.frames:
+            taken = frame_time(f, day, w.prefs)
+            if taken and iv.overlaps(taken):
+                assert f.takes != "none", "never in time that is kept free"
+                if f.takes == "own":
+                    assert not t.personal and t.role == f.role, "never in another job's hours"
         for e in w.events:
             assert not iv.overlaps(e.interval), "never on an event"
         for h in habit_busy(w.habits, day, w.prefs):

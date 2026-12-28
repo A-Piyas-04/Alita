@@ -10,12 +10,15 @@ from uuid import UUID
 from .. import models as m
 from ..db import Row, Tx
 from ..engine.dates import user_day
+from ..errors import ApiError
 from . import approvals, audit, entities, world
 from .apply_turn import remind_decision
 
+MAX_RHYTHMS = 40
 ORDER = {
     "area": "sort_order, created_at",
     "responsibility": "status, created_at",
+    "rhythm": "active desc, starts, title",
     "goal": "status, target_date nulls last, created_at",
     "project": "status, target_date nulls last, created_at",
     "person": "name",
@@ -49,6 +52,7 @@ def overview(tx: Tx, now: datetime) -> m.Life:
     return m.Life(
         areas=[m.Area(**r) for r in rows(tx, "area")],
         responsibilities=[m.Responsibility(**r) for r in rows(tx, "responsibility")],
+        rhythms=[m.Rhythm(**r) for r in rows(tx, "rhythm") if r["active"]],
         goals=[m.Goal(**r) for r in rows(tx, "goal")],
         projects=[m.Project(**r) for r in rows(tx, "project")],
         people=[m.Person(**r) for r in rows(tx, "person")],
@@ -56,6 +60,25 @@ def overview(tx: Tx, now: datetime) -> m.Life:
         decisions=[m.Decision(**r) for r in rows(tx, "decision")],
         proposals=[approvals.model(tx, r) for r in proposals],
     )
+
+
+def check_rhythm(tx: Tx, values: Mapping[str, Any], current: Row | None = None) -> dict[str, Any]:
+    """The rules a person would expect, said in words before the database says them in codes."""
+    data = dict(values)
+    after = {**(current or {}), **data}
+    if after.get("starts") == after.get("ends"):
+        raise ApiError("invalid", "The end has to be a different time from the start.")
+    if after.get("takes") == "own" and not after.get("responsibility_id"):
+        raise ApiError("invalid", "Say which job or role these hours belong to.")
+    if data.get("days"):
+        data["days"] = sorted(set(data["days"]))
+    if (
+        current is None
+        and tx.value("select count(*) from rhythms where user_id = %(uid)s and active")
+        >= MAX_RHYTHMS
+    ):
+        raise ApiError("invalid", "That's a very full week. Change one of these times instead.")
+    return data
 
 
 def log_habit(tx: Tx, habit_id: UUID, body: m.HabitLogIn, now: datetime) -> UUID | None:

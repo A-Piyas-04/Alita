@@ -48,6 +48,8 @@ EXPORTED = (
     "profiles",
     "life_areas",
     "responsibilities",
+    "rhythms",
+    "questions",
     "people",
     "goals",
     "projects",

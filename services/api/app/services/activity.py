@@ -9,7 +9,7 @@ from uuid import UUID
 
 from .. import models as m
 from ..db import Row, Tx
-from ..engine.dates import when_text
+from ..engine.dates import days_text, when_text
 from ..engine.types import Prefs
 from . import audit, calendar, clock, queue, world
 
@@ -34,6 +34,10 @@ SHOWN = {
     "choice": "Choice",
     "sensitivity": "Privacy",
     "location": "Place",
+    "days": "Days",
+    "starts": "From",
+    "ends": "Until",
+    "takes": "Used for",
 }
 MOMENTS = {"due_at", "not_before", "starts_at", "ends_at", "promised_due_at", "proposed_due_at"}
 WORDS = {
@@ -41,6 +45,9 @@ WORDS = {
     "in_progress": "in progress",
     "they_owe": "owed to you",
     "i_owe": "you owe",
+    "own": "only this work",
+    "any": "anything",
+    "none": "kept free",
 }
 
 
@@ -51,6 +58,10 @@ def _say(column: str, value: Any, now: datetime, prefs: Prefs) -> str | None:
         return when_text(datetime.fromisoformat(str(value)), now, prefs)
     if column == "archived_at":
         return "yes"
+    if column == "days" and isinstance(value, list):
+        return days_text(value)
+    if column in ("starts", "ends"):
+        return str(value)[:5]
     if column == "estimate_minutes":
         return f"{value} min"
     if isinstance(value, bool):

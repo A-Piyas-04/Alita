@@ -17,7 +17,9 @@ ADMIN = os.environ.get("TEST_DATABASE_URL") or (
 )
 if not re.search(r"@(localhost|127\.0\.0\.1)[:/]", ADMIN):
     raise SystemExit("TEST_DATABASE_URL has to be a local server: the tests drop databases.")
-DATABASE = ADMIN.rsplit("/", 1)[0] + "/alita_test"
+# One database per process, so parts of the suite can run side by side.
+NAME = f"alita_test_{os.environ.get('PYTEST_XDIST_WORKER', 'main')}"
+DATABASE = ADMIN.rsplit("/", 1)[0] + f"/{NAME}"
 WORKER_SECRET = "w" * 40
 os.environ.update(
     ALITA_IGNORE_ENV_FILE="1",
@@ -82,7 +84,7 @@ def build_database(name: str) -> str:
 @pytest.fixture(scope="session")
 def database() -> Iterator[None]:
     try:
-        build_database("alita_test")
+        build_database(NAME)
     except psycopg.OperationalError:
         pytest.fail("Start the test database first: node scripts/test-db.mjs up", pytrace=False)
     yield

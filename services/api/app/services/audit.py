@@ -15,7 +15,7 @@ from ..errors import ApiError, not_found
 # Parents before children, so an undo can put rows back in this order.
 UNDO_ORDER = (
     *("life_areas", "goals", "projects", "people", "responsibilities", "habits", "habit_logs"),
-    *("tasks", "task_dependencies", "events", "time_blocks", "commitments", "decisions"),
+    *("rhythms", "tasks", "task_dependencies", "events", "time_blocks", "commitments", "decisions"),
     *("memories", "drafts"),
 )
 NOT_RESTORED = {"id", "user_id", "created_at", "updated_at", "embedding"}

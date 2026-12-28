@@ -1,6 +1,7 @@
 from datetime import date, time, timedelta
 
 from app.engine.availability import (
+    PERSONAL,
     Capacity,
     day_capacity,
     free,
@@ -9,10 +10,11 @@ from app.engine.availability import (
     total,
     waking,
     window,
+    windows,
 )
-from app.engine.types import Habit, Interval
+from app.engine.types import Habit, Interval, Lane
 
-from .helpers import NOW, PREFS, block, event, local, with_prefs, world
+from .helpers import NOW, PREFS, WEEK, block, event, frame, local, with_prefs, world
 
 MON, FRI = date(2027, 1, 11), date(2027, 1, 15)
 
@@ -83,3 +85,46 @@ def test_day_capacity_for_the_planner():
     assert day_capacity(date(2027, 1, 10), w, NOW)["usable"] == 0
     weekend = world(blocks=[block("b", "t", local(15, 10), local(15, 11))])
     assert day_capacity(FRI, weekend, NOW) == {"usable": 60, "planned": 60, "open": 0}
+
+
+def test_a_week_with_several_jobs():
+    prefs = with_prefs(frames=WEEK)
+    assert windows(MON, prefs, Lane(role="bank")) == [iv(9, 17)]
+    assert windows(MON, prefs, Lane(role="shop")) == [iv(18, 20)]
+    assert windows(MON, prefs, Lane(role="writing")) == []
+    tue = date(2027, 1, 12)
+    late = Interval(local(12, 20), local(12, 23))
+    assert windows(tue, prefs, Lane(role="writing")) == [late]
+    assert windows(tue, prefs, Lane(role="shop")) == []
+    assert windows(tue, prefs, Lane(role="shop", stretch=True)) == [late]
+    assert windows(FRI, prefs, PERSONAL) == [], "time kept free isn't planned at all"
+    assert windows(MON, prefs, PERSONAL) == [
+        Interval(local(11, 8, 30), local(11, 9)),
+        iv(17, 18),
+        iv(20, 23),
+    ]
+
+
+def test_a_night_shift_and_time_kept_free_inside_it():
+    nights = with_prefs(
+        frames=(frame("ward", "own", 20, 4, "1"), frame("meal", "none", 23, 24, "1")),
+        sleep_start=time(6),
+        sleep_end=time(14),
+    )
+    assert windows(MON, nights, Lane(role="ward")) == [
+        Interval(local(11, 20), local(11, 23)),
+        Interval(local(12, 0), local(12, 4)),
+    ]
+
+
+def test_the_day_is_judged_by_all_the_jobs_in_it():
+    w = world(prefs=with_prefs(frames=WEEK))
+    assert day_capacity(MON, w, NOW)["usable"] == 480, "eight hours and two, less a fifth"
+    assert day_capacity(FRI, w, NOW)["usable"] == 0
+
+
+def test_open_time_offered_nowhere_is_borrowed_sparingly():
+    w = world(prefs=with_prefs(frames=WEEK[:1]))
+    cap = Capacity(w, NOW)
+    assert cap.until(local(12, 0), Lane(role="bank")) == 384
+    assert cap.until(local(12, 0), Lane(role="writing")) == int(360 * 0.4)

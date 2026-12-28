@@ -12,6 +12,7 @@ from tests.conftest import Person, dhaka
 THINGS: list[tuple[str, dict[str, Any], dict[str, Any]]] = [
     ("/areas", {"name": "Chess"}, {"name": "x"}),
     ("/responsibilities", {"title": "Intern"}, {"title": "x"}),
+    ("/rhythms", {"title": "Evenings"}, {"title": "x"}),
     ("/goals", {"title": "Run 10k"}, {"title": "x"}),
     ("/projects", {"title": "Thesis"}, {"title": "x"}),
     ("/people", {"name": "Rafi"}, {"name": "x"}),

@@ -99,6 +99,41 @@ def archive_responsibility(
     return _remove(user.id, "responsibility", responsibility_id, forever)
 
 
+@router.get("/rhythms")
+def list_rhythms(user: CurrentUser) -> list[m.Rhythm]:
+    with user_tx(user.id) as tx:
+        return [m.Rhythm(**r) for r in life.rows(tx, "rhythm") if r["active"]]
+
+
+@router.post("/rhythms", status_code=201)
+def create_rhythm(
+    body: m.RhythmIn, user: CurrentUser, idempotency_key: IdempotencyKey = None
+) -> m.Rhythm:
+    with user_tx(user.id) as tx:
+        values = life.check_rhythm(tx, body.model_dump())
+        row = create_once(
+            tx,
+            idempotency_key,
+            "rhythm",
+            lambda: entities.create(tx, "rhythm", values)[0],
+            lambda i: entities.get(tx, "rhythm", i),
+        )
+        return m.Rhythm(**row)
+
+
+@router.patch("/rhythms/{rhythm_id}")
+def update_rhythm(rhythm_id: UUID, body: m.RhythmPatch, user: CurrentUser) -> m.Rhythm:
+    with user_tx(user.id) as tx:
+        values = life.check_rhythm(tx, _values(body), entities.get(tx, "rhythm", rhythm_id))
+        return m.Rhythm(**entities.update(tx, "rhythm", rhythm_id, values)[0])
+
+
+@router.delete("/rhythms/{rhythm_id}")
+def delete_rhythm(rhythm_id: UUID, user: CurrentUser) -> m.Done:
+    with user_tx(user.id) as tx:
+        return m.Done(activity_id=entities.delete(tx, "rhythm", rhythm_id))
+
+
 @router.get("/goals")
 def list_goals(user: CurrentUser) -> list[m.Goal]:
     with user_tx(user.id) as tx:

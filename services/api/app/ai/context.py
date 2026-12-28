@@ -10,7 +10,7 @@ from typing import Any
 from ..db import Row, Tx
 from ..engine import signals
 from ..engine.availability import Capacity, day_capacity
-from ..engine.dates import END_OF_DAY, at, minutes_text, to_local, user_day
+from ..engine.dates import END_OF_DAY, at, days_text, minutes_text, to_local, user_day
 from ..engine.effort import estimate, remaining
 from ..engine.priority import Priority, rank
 from ..engine.recovery import Recovery, recover
@@ -97,11 +97,35 @@ class _Builder:
             f"Now: {local.strftime('%A')} {local.strftime('%Y-%m-%dT%H:%M')} ({tz}). "
             f"Weekend: {weekend}.{late}\n"
             f"Date table: {table}\n"
-            f"Working hours {p.work_start:%H:%M}-{p.work_end:%H:%M}, "
-            f"sleep {p.sleep_start:%H:%M}-{p.sleep_end:%H:%M}.\n"
+            f"Sleep {p.sleep_start:%H:%M}-{p.sleep_end:%H:%M}.\n"
             f"Free working time left today: {minutes_text(free[0])}. "
             f"Tomorrow: {minutes_text(free[1])}."
         )
+
+    def week(self) -> None:
+        """What is what in their week, and how full each part of it is."""
+        p = self.prefs
+        if not p.frames:
+            self.sections.append(
+                (
+                    "Their ordinary week",
+                    [
+                        "Not known yet. Until you know it, all work goes into one stretch, "
+                        f"{p.work_start:%H:%M}-{p.work_end:%H:%M}. That is a guess, not their life."
+                    ],
+                )
+            )
+            return
+        means = {"own": "only for", "any": "open for any work", "none": "kept free, never planned"}
+        lines = []
+        for f in p.frames:
+            role = self.handles.give("R", "responsibility", f.role) if f.role else ""
+            lines.append(
+                f"{self.handles.give('K', 'rhythm', f.id)} | {days_text(f.days)} "
+                f"{f.start:%H:%M}-{f.end:%H:%M} | {_one_line(f.title, 60)} | "
+                f"{means[f.takes]} {role}".rstrip()
+            )
+        self.sections.append(("Their ordinary week", lines))
 
     def waited(self, written: datetime) -> str:
         """A message that was held up means the days it was written among, not today's."""
@@ -364,6 +388,7 @@ def build(
     written_at: datetime | None = None,
 ) -> Context:
     b = _Builder(tx, now)
+    b.week()
     b.schedule()
     b.tasks()
     b.today()

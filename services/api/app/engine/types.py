@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, time
-from typing import Literal
+from typing import Literal, NamedTuple
 
 DueKind = Literal["hard", "soft", "none"]
 PartOfDay = Literal["morning", "afternoon", "evening"]
@@ -27,6 +27,27 @@ class Interval:
         return self.start <= other.start and other.end <= self.end
 
 
+class Lane(NamedTuple):
+    """Which hours a piece of work may use."""
+
+    personal: bool = False
+    role: str | None = None  # the job, study or side work it belongs to
+    stretch: bool = False  # pressing: may leave its own hours for open time
+
+
+@dataclass(frozen=True, slots=True)
+class Frame:
+    """A named stretch of an ordinary week, such as a job, open time, or time that stays free."""
+
+    id: str
+    title: str
+    days: frozenset[int]
+    start: time
+    end: time
+    takes: Literal["own", "any", "none"]
+    role: str | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class Prefs:
     tz: str = "Asia/Dhaka"
@@ -38,6 +59,13 @@ class Prefs:
     work_on_weekends: bool = False
     estimate_multiplier: float = 1.0
     preferred_part: PartOfDay | None = None
+    # Once the user's week is known, it replaces `work_start`, `work_end` and the weekend.
+    frames: tuple[Frame, ...] = ()
+    # When each role's work really gets done, learned from finished and missed blocks.
+    best_parts: tuple[tuple[str | None, PartOfDay], ...] = ()
+
+    def part_for(self, role: str | None) -> PartOfDay | None:
+        return dict(self.best_parts).get(role) or self.preferred_part
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,11 +84,15 @@ class Task:
     not_before: datetime | None = None
     postponed_count: int = 0
     personal: bool = False
+    role: str | None = None
     depends_on: tuple[str, ...] = ()
 
     @property
     def is_open(self) -> bool:
         return self.status in ("todo", "in_progress")
+
+    def lane(self, stretch: bool = False) -> Lane:
+        return Lane(self.personal, None if self.personal else self.role, stretch)
 
 
 @dataclass(frozen=True, slots=True)

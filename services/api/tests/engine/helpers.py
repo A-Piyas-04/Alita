@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from app.engine.types import Block, Event, Prefs, Task, World
+from app.engine.types import Block, Event, Frame, Prefs, Task, World
 
 DHAKA = ZoneInfo("Asia/Dhaka")
 PREFS = Prefs()
@@ -34,6 +34,28 @@ def event(id: str, start: datetime, end: datetime, **kw: Any) -> Event:
 
 def block(id: str, task_id: str | None, start: datetime, end: datetime, **kw: Any) -> Block:
     return Block(id, kw.pop("title", f"Task {task_id}"), start, end, task_id, **kw)
+
+
+def frame(id: str, takes: str, start: int, end: int, days: str = "12347", **kw: Any) -> Frame:
+    """`frame("office", "own", 9, 17, role="office")`: Sunday to Thursday unless told otherwise."""
+    return Frame(
+        id,
+        kw.pop("title", id.capitalize()),
+        frozenset(map(int, days)),
+        time(start % 24),
+        time(end % 24),
+        takes,  # type: ignore[arg-type]
+        kw.pop("role", id if takes == "own" else None),
+    )
+
+
+# A bank job by day, a shop in the evening, open time on two late nights, and Friday for the family.
+WEEK = (
+    frame("bank", "own", 9, 17),
+    frame("shop", "own", 18, 20, "146"),
+    frame("open", "any", 20, 23, "23"),
+    frame("family", "none", 8, 24, "5"),
+)
 
 
 def world(**kw: Any) -> World:

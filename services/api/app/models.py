@@ -162,6 +162,30 @@ class Responsibility(ResponsibilityFields, Row):
     title: str
 
 
+class RhythmFields(BaseModel):
+    """A stretch of an ordinary week: a job's hours, open time, or time that stays free."""
+
+    responsibility_id: UUID | None = None
+    days: Annotated[list[Weekday], Field(min_length=1, max_length=7)] = [1, 2, 3, 4, 5]
+    starts: time = time(9)
+    ends: time = time(17)
+    takes: Literal["own", "any", "none"] = "any"
+
+
+class RhythmIn(RhythmFields, In):
+    title: Title
+
+
+class RhythmPatch(RhythmFields, In):
+    title: Title = ""
+
+
+class Rhythm(RhythmFields, Row):
+    title: str
+    source: Literal["user", "chat", "learned"]
+    active: bool
+
+
 class PersonFields(BaseModel):
     area_id: UUID | None = None
     aliases: list[Title] = []
@@ -209,6 +233,7 @@ class Goal(GoalFields, Row):
 
 class ProjectFields(BaseModel):
     area_id: UUID | None = None
+    responsibility_id: UUID | None = None
     goal_id: UUID | None = None
     notes: Text | None = None
     status: Literal["active", "paused", "done", "dropped"] = "active"
@@ -259,6 +284,7 @@ TaskStatus = Literal["todo", "in_progress", "done", "cancelled", "delegated"]
 
 class TaskFields(BaseModel):
     area_id: UUID | None = None
+    responsibility_id: UUID | None = None
     project_id: UUID | None = None
     goal_id: UUID | None = None
     notes: Text | None = None
@@ -882,6 +908,7 @@ class Today(Out):
 class Life(Out):
     areas: list[Area]
     responsibilities: list[Responsibility]
+    rhythms: list[Rhythm]
     goals: list[Goal]
     projects: list[Project]
     people: list[Person]

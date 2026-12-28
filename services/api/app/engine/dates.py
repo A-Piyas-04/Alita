@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from .types import Prefs
 
 LOCAL_DT = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
+DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 END_OF_DAY = time(23, 59)
 LATEST_DAY_START = time(4)
 MAX_YEARS_AHEAD = 10
@@ -114,6 +116,18 @@ def clock_text(moment: datetime, tz: str) -> str:
     hour = local.hour % 12 or 12
     suffix = "AM" if local.hour < 12 else "PM"
     return f"{hour} {suffix}" if local.minute == 0 else f"{hour}:{local.minute:02d} {suffix}"
+
+
+def days_text(days: Iterable[int]) -> str:
+    """'Sun to Thu', 'Mon, Wed' or 'every day', from ISO weekdays."""
+    known = sorted(set(days))
+    if len(known) == 7:
+        return "every day"
+    first = next((d for d in known if (d - 2) % 7 + 1 not in known), None)
+    run = [(first - 1 + i) % 7 + 1 for i in range(len(known))] if first else []
+    if len(known) >= 3 and set(run) == set(known):
+        return f"{DAYS[run[0] - 1]} to {DAYS[run[-1] - 1]}"
+    return ", ".join(DAYS[d - 1] for d in known)
 
 
 def day_text(moment: datetime, now: datetime, prefs: Prefs) -> str:

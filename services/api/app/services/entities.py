@@ -27,6 +27,7 @@ class Entity:
 
 
 AREA = {"area_id": "life_areas"}
+ROLE = {"responsibility_id": "responsibilities"}
 ENTITIES = {
     e.type: e
     for e in (
@@ -43,12 +44,19 @@ ENTITIES = {
             archive={"archived_at": "now"},
             json_columns=frozenset({"contact"}),
         ),
+        Entity(
+            "rhythm",
+            "rhythms",
+            "time",
+            refs={"responsibility_id": "responsibilities"},
+            archive={"active": False},
+        ),
         Entity("goal", "goals", "goal", refs=AREA, archive={"status": "dropped"}),
         Entity(
             "project",
             "projects",
             "project",
-            refs={**AREA, "goal_id": "goals"},
+            refs={**AREA, **ROLE, "goal_id": "goals"},
             archive={"status": "dropped"},
         ),
         Entity("habit", "habits", "habit", refs=AREA, archive={"active": False}),
@@ -58,6 +66,7 @@ ENTITIES = {
             "task",
             refs={
                 **AREA,
+                **ROLE,
                 "project_id": "projects",
                 "goal_id": "goals",
                 "delegated_to": "people",
@@ -254,6 +263,7 @@ CASCADES = {
         ("time_blocks", "task_id"),
     ),
     "habit": (("habit_logs", "habit_id"), ("time_blocks", "habit_id")),
+    "responsibility": (("rhythms", "responsibility_id"),),
 }
 
 
@@ -262,9 +272,10 @@ LINKS = {
     "task": (("commitments", "task_id"),),
     "goal": (("projects", "goal_id"), ("tasks", "goal_id")),
     "project": (("tasks", "project_id"),),
+    "responsibility": (("projects", "responsibility_id"), ("tasks", "responsibility_id")),
     "person": (("commitments", "person_id"), ("tasks", "delegated_to")),
 }
-WATCHED = {"task", "event", "commitment", "block"}
+WATCHED = {"task", "event", "commitment", "block", "rhythm"}
 
 
 def watch(tx: Tx, kind: str, by: By) -> None:

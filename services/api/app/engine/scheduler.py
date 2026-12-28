@@ -11,19 +11,21 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, time, timedelta
 
 from .availability import (
-    USABLE_SHARE,
+    PERSONAL,
     Capacity,
     days_between,
     fixed_blocks,
     free,
+    share,
     subtract,
     total,
+    windows,
 )
 from .conflicts import Conflict, find_conflicts
 from .dates import END_OF_DAY, at, minutes_text, to_local, user_day, when_text
 from .effort import adjusted, estimate, remaining
 from .priority import Priority, rank
-from .types import Block, Interval, Scope, Task, World
+from .types import Block, Interval, Lane, PartOfDay, Scope, Task, World
 
 MIN_CHUNK = 25
 MAX_CHUNK = 120
@@ -97,34 +99,39 @@ class _Board:
     days: list[date]
     movable: dict[str, Block]
     placed: list[Placement] = field(default_factory=list)
-    base: dict[tuple[date, bool], list[Interval]] = field(default_factory=dict)
-    usable: dict[tuple[date, bool], list[Interval]] = field(default_factory=dict)
+    base: dict[tuple[date, Lane], list[Interval]] = field(default_factory=dict)
+    usable: dict[tuple[date, Lane], list[Interval]] = field(default_factory=dict)
     fixed: list[Block] = field(default_factory=list)
 
-    def open_slots(self, day: date, personal: bool) -> list[Interval]:
-        key = (day, personal)
+    def open_slots(self, day: date, lane: Lane) -> list[Interval]:
+        key = (day, lane)
         if key not in self.base:
             start = _ceil(self.now)
-            self.base[key] = free(day, self.world, start, self.fixed, personal)
+            self.base[key] = free(day, self.world, start, self.fixed, lane)
         return self.base[key]
 
     def taken(self) -> list[Interval]:
         return [b.interval for b in self.movable.values()] + [p.interval for p in self.placed]
 
-    def budget_left(self, day: date, personal: bool) -> int:
+    def budget_left(self, day: date, lane: Lane) -> int:
         """Planned work may fill 80% of free time. Frozen work counts as planned, not as busy."""
-        key = (day, personal)
+        key = (day, lane)
         if key not in self.usable:
             self.usable[key] = free(
-                day, self.world, _ceil(self.now), fixed_blocks(self.fixed), personal
+                day, self.world, _ceil(self.now), fixed_blocks(self.fixed), lane
             )
         slots = self.usable[key]
         if not slots:
             return 0
         lo, hi = slots[0].start, slots[-1].end
+        mine = windows(day, self.world.prefs, lane)
         frozen = [b.interval for b in self.fixed if b.task_id and not b.locked]
-        used = sum(iv.minutes for iv in [*frozen, *self.taken()] if lo <= iv.start < hi)
-        return int(total(slots) * USABLE_SHARE) - used
+        used = sum(
+            iv.minutes
+            for iv in [*frozen, *self.taken()]
+            if lo <= iv.start < hi and any(w.start <= iv.start < w.end for w in mine)
+        )
+        return int(total(slots) * share(self.world.prefs, lane)) - used
 
     def minutes_on(self, task_id: str, day: date) -> int:
         tz = self.world.prefs.tz
@@ -170,7 +177,10 @@ def _latest(task: Task, now: datetime) -> datetime | None:
 
 
 def order(tasks: Sequence[Task], ranks: dict[str, Priority]) -> list[Task]:
-    """Dependencies first, then hard deadlines at risk, then by score. Fully deterministic."""
+    """Dependencies first, then hard deadlines at risk, then by score. Fully deterministic.
+
+    What something important is waiting for is just as important, so it goes in with it.
+    """
     by_id = {t.id: t for t in tasks}
     waits = {t.id: {d for d in t.depends_on if d in by_id} for t in tasks}
     unlocks: dict[str, list[str]] = {}
@@ -178,10 +188,17 @@ def order(tasks: Sequence[Task], ranks: dict[str, Priority]) -> list[Task]:
         for d in deps:
             unlocks.setdefault(d, []).append(tid)
 
-    def key(tid: str) -> tuple[bool, float, float, str]:
+    def own(tid: str) -> tuple[bool, float, float]:
         t, r = by_id[tid], ranks[tid]
-        due = t.due_at.timestamp() if t.due_at else float("inf")
-        return (not r.at_risk, -r.score, due, tid)
+        return (not r.at_risk, -r.score, t.due_at.timestamp() if t.due_at else float("inf"))
+
+    pull = {tid: own(tid) for tid in by_id}
+    for tid in by_id:
+        for before in _ancestors(by_id, tid):
+            pull[before] = min(pull[before], own(tid))
+
+    def key(tid: str) -> tuple[tuple[bool, float, float], str]:
+        return (pull[tid], tid)
 
     ready = [key(t) for t, deps in waits.items() if not deps]
     heapq.heapify(ready)
@@ -207,9 +224,10 @@ def _chunk(left: int, room: int) -> int:
     return size if size >= MIN_CHUNK else 0
 
 
-def _cut(slots: Iterable[Interval], world: World, day: date) -> list[Interval]:
+def _cut(
+    slots: Iterable[Interval], world: World, day: date, part: PartOfDay | None
+) -> list[Interval]:
     """Split a day's slots so the preferred part of the day comes first."""
-    part = world.prefs.preferred_part
     if part is None:
         return list(slots)
     lo, hi = (at(day, c, world.prefs.tz) for c in PARTS[part])
@@ -235,7 +253,11 @@ def _place(
     use_reserve: bool,
     relaxed: bool,
 ) -> list[Placement]:
-    """Put up to `minutes` of `task` on the board, earliest first. Returns what was placed."""
+    """Put up to `minutes` of `task` on the board, earliest first. Returns what was placed.
+
+    Only pressing work uses the reserve, and only that may leave its own hours.
+    """
+    lane = task.lane(stretch=use_reserve)
     done: list[Placement] = []
     left = minutes
     for day in board.days:
@@ -243,13 +265,13 @@ def _place(
             break
         room_today = MAX_PER_DAY - board.minutes_on(task.id, day)
         if not use_reserve:
-            room_today = min(room_today, board.budget_left(day, task.personal))
+            room_today = min(room_today, board.budget_left(day, lane))
         while left > 0 and room_today >= min(MIN_CHUNK, left):
             work = board.taken() + [b.interval for b in board.fixed if b.task_id]
             busy = [Interval(iv.start - GAP, iv.end + GAP) for iv in work]
-            slots = subtract(board.open_slots(day, task.personal), busy)
+            slots = subtract(board.open_slots(day, lane), busy)
             if relaxed:
-                slots = _cut(slots, board.world, day)
+                slots = _cut(slots, board.world, day, board.world.prefs.part_for(lane.role))
             spot = None
             for s in slots:
                 start = _ceil(max(s.start, earliest))
@@ -282,9 +304,12 @@ def _still_works(board: _Board, block: Block, task: Task, earliest: datetime) ->
     if any(block.interval.overlaps(iv) for iv in board.taken()):
         return False
     day = user_day(block.starts_at, board.world.prefs)
-    # A block the user dropped into their evening is fine; one inside an event or sleep isn't.
-    for personal in (task.personal, not task.personal):
-        if any(s.contains(block.interval) for s in board.open_slots(day, personal)):
+    lanes = [task.lane(), task.lane(stretch=True)]
+    if not board.world.prefs.frames:
+        # Work that landed in the evening is fine; work inside an event or sleep isn't.
+        lanes += [PERSONAL, Lane()]
+    for lane in dict.fromkeys(lanes):
+        if any(s.contains(block.interval) for s in board.open_slots(day, lane)):
             return True
     return False
 
@@ -336,6 +361,8 @@ def plan(
             earliest = max([earliest, *board.ends_for(d)])
         return earliest
 
+    position = {t.id: i for i, t in enumerate(queue)}
+
     # Pass 1: whatever still works stays exactly where it is.
     by_task: dict[str, list[Block]] = {}
     for b in candidates:
@@ -381,7 +408,7 @@ def plan(
         if left > 0 and latest is not None and task.due_kind == "soft":
             left -= _sum(_place(board, task, left, max(earliest, latest), None, False, True))
         if left > 0 and pressing and revisits < 200:
-            pushed = _displace(board, task, left, earliest, latest, open_tasks, ranks)
+            pushed = _displace(board, task, left, earliest, latest, open_tasks, position)
             if pushed is not None:
                 gone, gained = pushed
                 left -= gained
@@ -430,20 +457,20 @@ def _displace(
     earliest: datetime,
     latest: datetime | None,
     tasks: dict[str, Task],
-    ranks: dict[str, Priority],
+    position: dict[str, int],
 ) -> tuple[list[Block], int] | None:
-    """Free the fewest lower-priority blocks that let more of `task` fit, or return None."""
+    """Free the fewest less important blocks that let more of `task` fit, or return None."""
     victims = [
         b
         for b in board.movable.values()
         if b.task_id != task.id
         and _displaceable(board.world, b, tasks)
-        and ranks[str(b.task_id)].score < ranks[task.id].score
+        and position[str(b.task_id)] > position[task.id]
         and b.ends_at > earliest
         and (latest is None or b.starts_at < latest)
         and not _feeds(tasks, str(b.task_id), task.id)
     ]
-    victims.sort(key=lambda b: (ranks[str(b.task_id)].score, b.starts_at, b.id))
+    victims.sort(key=lambda b: (-position[str(b.task_id)], b.starts_at, b.id))
     own = [p for p in board.placed if p.task_id == task.id]
     others = [p for p in board.placed if p.task_id != task.id]
     want = left + _sum(own)

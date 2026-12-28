@@ -6,11 +6,14 @@ from collections.abc import Iterable
 from datetime import date, datetime, timedelta
 
 from .dates import at, user_day
-from .types import Block, Event, Habit, Interval, Prefs, World
+from .types import Block, Event, Frame, Habit, Interval, Lane, Prefs, World
 
 EVENT_BUFFER = timedelta(minutes=10)
 WIND_DOWN = timedelta(minutes=60)
 USABLE_SHARE = 0.8
+# Evenings nobody offered for work. Some of them may be used, most of them may not.
+BORROWED_SHARE = 0.4
+WORK, PERSONAL = Lane(), Lane(personal=True)
 
 
 def merge(intervals: Iterable[Interval]) -> list[Interval]:
@@ -71,6 +74,65 @@ def window(day: date, prefs: Prefs, personal: bool = False) -> Interval | None:
     return clip(awake, start, end)
 
 
+def frame_time(frame: Frame, day: date, prefs: Prefs) -> Interval | None:
+    if day.isoweekday() not in frame.days:
+        return None
+    crosses = frame.end <= frame.start
+    start = at(day, frame.start, prefs.tz)
+    end = at(day + timedelta(days=1 if crosses else 0), frame.end, prefs.tz)
+    awake = waking(day, prefs)
+    return clip(awake, start, end)
+
+
+def _frames(day: date, prefs: Prefs, *takes: str) -> list[tuple[Frame, Interval]]:
+    return [(f, iv) for f in prefs.frames if f.takes in takes and (iv := frame_time(f, day, prefs))]
+
+
+def borrowed(prefs: Prefs, lane: Lane) -> bool:
+    """Nobody has said when this may be worked on, so it borrows a little of the user's own time."""
+    if not prefs.frames or lane.personal:
+        return False
+    if any(f.takes == "any" for f in prefs.frames):
+        return False
+    return lane.stretch or not any(f.role == lane.role and f.takes == "own" for f in prefs.frames)
+
+
+def share(prefs: Prefs, lane: Lane) -> float:
+    return BORROWED_SHARE if borrowed(prefs, lane) else USABLE_SHARE
+
+
+def windows(day: date, prefs: Prefs, lane: Lane = WORK) -> list[Interval]:
+    """The hours of `day` this kind of work may use. One job never lands in another job's hours."""
+    if not prefs.frames:
+        usual = window(day, prefs, lane.personal)
+        return [usual] if usual else []
+    kept = [iv for _, iv in _frames(day, prefs, "none")]
+    jobs = [iv for f, iv in _frames(day, prefs, "own") if f.role != lane.role]
+    awake = waking(day, prefs)
+    rested = clip(awake, awake.start + WIND_DOWN, awake.end - WIND_DOWN)
+    if lane.personal:
+        return subtract([rested] if rested else [], kept + jobs)
+    mine = [iv for f, iv in _frames(day, prefs, "own") if f.role == lane.role]
+    has_hours = any(f.takes == "own" and f.role == lane.role for f in prefs.frames)
+    out = subtract(merge(mine), kept)
+    if has_hours and not lane.stretch:
+        return out
+    if borrowed(prefs, lane):
+        resting = day.isoweekday() in prefs.weekend_days and not prefs.work_on_weekends
+        spare = [rested] if rested and not resting else []
+    else:
+        spare = [iv for _, iv in _frames(day, prefs, "any")]
+    return merge(out + subtract(merge(spare), kept + jobs))
+
+
+def working_time(day: date, prefs: Prefs) -> list[Interval]:
+    """Everything `day` offers for work, whichever job it is for."""
+    if not prefs.frames:
+        return windows(day, prefs)
+    offered = [iv for _, iv in _frames(day, prefs, "own", "any")]
+    return subtract(merge(offered), [iv for _, iv in _frames(day, prefs, "none")])
+
+
 def event_busy(events: Iterable[Event]) -> list[Interval]:
     out = []
     for e in events:
@@ -100,19 +162,22 @@ def free(
     world: World,
     now: datetime,
     blocks: Iterable[Block] = (),
-    personal: bool = False,
+    lane: Lane = WORK,
 ) -> list[Interval]:
     """Open slots on `day` from `now` on, with `blocks` treated as taken."""
-    base = window(day, world.prefs, personal)
-    if base is None:
-        return []
-    ahead = clip(base, now, base.end)
-    if ahead is None:
+    return _open(windows(day, world.prefs, lane), day, world, now, blocks)
+
+
+def _open(
+    base: Iterable[Interval], day: date, world: World, now: datetime, blocks: Iterable[Block]
+) -> list[Interval]:
+    ahead = [iv for b in base if (iv := clip(b, now, b.end))]
+    if not ahead:
         return []
     busy = event_busy(world.events)
     busy += habit_busy(world.habits, day, world.prefs)
     busy += [b.interval for b in blocks]
-    return subtract([ahead], busy)
+    return subtract(ahead, busy)
 
 
 def fixed_blocks(blocks: Iterable[Block]) -> list[Block]:
@@ -122,17 +187,20 @@ def fixed_blocks(blocks: Iterable[Block]) -> list[Block]:
 
 def day_capacity(day: date, world: World, now: datetime) -> dict[str, int]:
     """Minutes for the planner screen: total usable, already planned, and still open."""
-    base = window(day, world.prefs) or window(day, world.prefs, personal=True)
-    if base is None or base.end <= now:
+    base = working_time(day, world.prefs)
+    personal = not base
+    base = base or windows(day, world.prefs, PERSONAL)
+    if not base or base[-1].end <= now:
         return {"usable": 0, "planned": 0, "open": 0}
-    personal = window(day, world.prefs) is None
-    usable = int(total(free(day, world, now, fixed_blocks(world.blocks), personal)) * USABLE_SHARE)
+    slots = _open(base, day, world, now, fixed_blocks(world.blocks))
+    usable = int(total(slots) * USABLE_SHARE)
     planned = 0
     for b in world.blocks:
         if b.status != "planned" or b.task_id is None:
             continue
-        inside = clip(b.interval, max(base.start, now), base.end)
-        minutes = inside.minutes if inside else 0
+        minutes = sum(
+            inside.minutes for w in base if (inside := clip(b.interval, max(w.start, now), w.end))
+        )
         planned += minutes
         if b.locked:
             # Pinned work was cut out of the free time above, but it's still work that fits the day.
@@ -147,27 +215,37 @@ class Capacity:
     """Usable work minutes from `now` until a moment. Built once, asked many times."""
 
     def __init__(self, world: World, now: datetime, horizon_days: int = 14) -> None:
-        self.now = now
+        self.now, self.world = now, world
         first = user_day(now, world.prefs)
-        taken = fixed_blocks(world.blocks)
-        self._slots: dict[bool, list[Interval]] = {}
-        for personal in (False, True):
-            slots: list[Interval] = []
-            for day in days_between(first, first + timedelta(days=horizon_days)):
-                slots += free(day, world, now, taken, personal)
-            self._slots[personal] = slots
+        self._days = days_between(first, first + timedelta(days=horizon_days))
+        self._taken = fixed_blocks(world.blocks)
+        self._slots: dict[Lane, list[Interval]] = {}
 
-    def until(self, moment: datetime, personal: bool = False) -> int:
+    def _open(self, lane: Lane) -> list[Interval]:
+        if lane not in self._slots:
+            self._slots[lane] = [
+                slot
+                for day in self._days
+                for slot in free(day, self.world, self.now, self._taken, lane)
+            ]
+        return self._slots[lane]
+
+    def until(self, moment: datetime, lane: Lane = WORK) -> int:
         raw = 0
-        for slot in self._slots[personal]:
+        for slot in self._open(lane):
             if slot.start >= moment:
                 break
             raw += Interval(slot.start, min(slot.end, moment)).minutes
-        return int(raw * USABLE_SHARE)
+        return int(raw * share(self.world.prefs, lane))
 
 
 def nominal_day_minutes(prefs: Prefs) -> int:
     """A normal working day with nothing on it. Used to judge how tight a deadline is."""
+    if prefs.frames:
+        monday = date(2027, 1, 4)
+        week = [total(working_time(monday + timedelta(days=i), prefs)) for i in range(7)]
+        worked = [x for x in week if x]
+        return max(60, int(sum(worked) / len(worked) * USABLE_SHARE)) if worked else 120
     minutes = (prefs.work_end.hour * 60 + prefs.work_end.minute) - (
         prefs.work_start.hour * 60 + prefs.work_start.minute
     )
