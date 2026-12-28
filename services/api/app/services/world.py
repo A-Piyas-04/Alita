@@ -7,9 +7,11 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from ..db import Row, Tx
-from ..engine import signals
+from ..engine import patterns, signals
 from ..engine.dates import at, user_day
+from ..engine.patterns import Sitting
 from ..engine.types import Block, Commitment, Event, Frame, Habit, PartOfDay, Prefs, Task, World
+from . import clock
 
 PERSONAL_AREAS = ("social", "family", "recreation")
 PARTS: tuple[tuple[re.Pattern[str], PartOfDay], ...] = (
@@ -17,6 +19,15 @@ PARTS: tuple[tuple[re.Pattern[str], PartOfDay], ...] = (
     (re.compile(r"\b(morning|mornings|early)\b", re.I), "morning"),
     (re.compile(r"\b(afternoon|afternoons)\b", re.I), "afternoon"),
 )
+
+
+# Said for the task, or for its project, or there is only one role it could be for.
+ROLE_OF_TASK = """coalesce(t.responsibility_id,
+    (select p.responsibility_id from projects p where p.id = t.project_id),
+    (select (array_agg(r.id))[1] from responsibilities r
+     where r.user_id = t.user_id and r.status = 'active'
+       and (r.area_id = t.area_id or r.area_id is null or t.area_id is null)
+     having count(*) = 1))"""
 
 
 def profile(tx: Tx) -> Row:
@@ -63,7 +74,12 @@ def frames(tx: Tx) -> tuple[Frame, ...]:
     )
 
 
-def prefs_of(p: Row, preferred: PartOfDay | None = None, week: tuple[Frame, ...] = ()) -> Prefs:
+def prefs_of(
+    p: Row,
+    preferred: PartOfDay | None = None,
+    week: tuple[Frame, ...] = (),
+    learned: tuple[tuple[str | None, PartOfDay], ...] = (),
+) -> Prefs:
     return Prefs(
         tz=p["timezone"],
         work_start=p["work_start"],
@@ -75,11 +91,35 @@ def prefs_of(p: Row, preferred: PartOfDay | None = None, week: tuple[Frame, ...]
         estimate_multiplier=float(p["estimate_multiplier"]),
         preferred_part=preferred,
         frames=week,
+        best_parts=learned,
     )
 
 
+def history(tx: Tx, days: int = 60) -> list[Sitting]:
+    """Planned work the user told her about. What was only silence doesn't count."""
+    rows = tx.all(
+        f"""select b.starts_at, b.status, extract(epoch from b.ends_at - b.starts_at) / 60 as m,
+              {ROLE_OF_TASK} as role_id
+            from time_blocks b join tasks t on t.id = b.task_id
+            where b.user_id = %(uid)s and b.told and b.status in ('done','missed')
+              and b.starts_at > %(since)s order by b.starts_at, b.id""",
+        {"since": clock.now() - timedelta(days=days)},
+    )
+    return [
+        Sitting(
+            r["starts_at"],
+            int(r["m"]),
+            r["status"] == "done",
+            str(r["role_id"]) if r["role_id"] else None,
+        )
+        for r in rows
+    ]
+
+
 def load_prefs(tx: Tx) -> Prefs:
-    return prefs_of(profile(tx), _preferred_part(tx), frames(tx))
+    p = profile(tx)
+    learned = patterns.best_parts(history(tx), p["timezone"])
+    return prefs_of(p, _preferred_part(tx), frames(tx), learned)
 
 
 def task_of(r: Row) -> Task:
@@ -142,14 +182,6 @@ def commitment_of(r: Row) -> Commitment:
         who=r.get("who"),
     )
 
-
-# Said for the task, or for its project, or there is only one role it could be for.
-ROLE_OF_TASK = """coalesce(t.responsibility_id,
-    (select p.responsibility_id from projects p where p.id = t.project_id),
-    (select (array_agg(r.id))[1] from responsibilities r
-     where r.user_id = t.user_id and r.status = 'active'
-       and (r.area_id = t.area_id or r.area_id is null or t.area_id is null)
-     having count(*) = 1))"""
 
 TASKS_SQL = f"""
 select t.*, a.kind as area_kind, a.name as area_name, {ROLE_OF_TASK} as role_id,

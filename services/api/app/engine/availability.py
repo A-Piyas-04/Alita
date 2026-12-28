@@ -168,6 +168,14 @@ def free(
     return _open(windows(day, world.prefs, lane), day, world, now, blocks)
 
 
+def room_for(
+    world: World, now: datetime, span: Interval, blocks: Iterable[Block], lane: Lane
+) -> bool:
+    """Is all of `span` free, and in hours this kind of work may use?"""
+    day = user_day(span.start, world.prefs)
+    return any(slot.contains(span) for slot in free(day, world, now, blocks, lane))
+
+
 def _open(
     base: Iterable[Interval], day: date, world: World, now: datetime, blocks: Iterable[Block]
 ) -> list[Interval]:

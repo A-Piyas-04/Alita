@@ -1,9 +1,14 @@
-"""One chat turn: save, understand, act, answer. One model call, two at the very most."""
+"""One chat turn: save, understand, act, answer.
+
+A plain message is one model call. One that deserves it goes past several specialists first."""
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Sequence
+import re
+import time
+from collections.abc import Callable, Sequence
+from contextlib import suppress
 from datetime import datetime, timedelta
 from typing import Any, Literal
 from uuid import UUID
@@ -11,18 +16,20 @@ from uuid import UUID
 from .. import models as m
 from ..ai import context, gateway, ledger, prompt
 from ..ai.redact import redact
-from ..ai.schemas import TurnResult
+from ..ai.schemas import PlanMove, TurnResult
 from ..config import get_settings
 from ..db import Row, Tx, user_tx
 from ..engine.dates import clock_text
 from ..engine.templates import OFFLINE_REPLY, queued_reply
 from ..errors import ApiError, not_found
-from . import apply_turn, clock, questions, queue, runs, world
+from . import apply_turn, clock, questions, queue, runs, team, world
 
 log = logging.getLogger("alita")
 PER_MINUTE = 20
 STUCK = timedelta(minutes=3)
 LONGEST_WAIT = timedelta(days=14)
+# After this many seconds, what there is has to do: the host ends a request after 120.
+SECOND_THOUGHTS = 40
 SUMMARISE_AFTER = 30
 KEEP_VERBATIM = context.HISTORY
 CONFUSED = (
@@ -339,22 +346,37 @@ def _insert_reply(tx: Tx, row: Row, text: str, cards: list[dict[str, Any]]) -> R
     return reply
 
 
-def _think(prompt_text: str, handles: context.Handles, harder: bool) -> TurnResult | None:
+def _think(
+    prompt_text: str, handles: context.Handles, harder: bool, hurry: Callable[[], bool]
+) -> TurnResult | None:
     """One call, plus one repair if the JSON or a handle is wrong. None if it still is."""
     purpose: gateway.Purpose = "hard_decision" if harder else "chat"
     try:
-        result = gateway.generate(purpose, prompt_text, TurnResult)
+        result = _sort_out(gateway.generate(purpose, prompt_text, TurnResult), handles)
         problem = _unknown_handles(result, handles)
         if not problem:
             return result
         fallback: TurnResult | None = result
     except gateway.BadJson as exc:
         problem, fallback = exc.problem, None
-    log.info("turn needs repair")
+    if hurry():
+        return fallback
+    log.info("turn needs repair: %s", re.sub(r"'[^']*'|input_value.*", "…", problem)[:200])
     try:
-        return gateway.generate("chat", prompt.repair(prompt_text, problem), TurnResult)
+        again = gateway.generate("chat", prompt.repair(prompt_text, problem), TurnResult)
+        return _sort_out(again, handles)
     except (gateway.BadJson, gateway.AiUnavailable):
         return fallback
+
+
+def _sort_out(r: TurnResult, handles: context.Handles) -> TurnResult:
+    """Planned work isn't an event, but asking to move it that way is clear enough."""
+    planned = [x for x in r.events_update if handles.find(x.id, "block")]
+    if not planned:
+        return r
+    r.events_update = [x for x in r.events_update if x not in planned]
+    r.moves += [PlanMove(id=x.id, to=x.start, reason=x.reason) for x in planned]
+    return r
 
 
 def _unknown_handles(r: TurnResult, handles: context.Handles) -> str:
@@ -365,6 +387,7 @@ def _unknown_handles(r: TurnResult, handles: context.Handles) -> str:
     used += [(x.id, "commitment") for x in r.commitments_update]
     used += [(x.replaces, "memory") for x in r.memories if x.replaces]
     used += [(x.id, "block") for x in r.check_ins]
+    used += [(x.id, "block") for x in r.moves if not handles.find(x.id, "task")]
     bad = [f"{h} is not a {kind} in CONTEXT" for h, kind in used if not handles.find(h, kind)]
     return "; ".join(bad)
 
@@ -398,8 +421,40 @@ def answer(
         )
     first = agent or (thread["agent"] if thread else None)
     parts = prompt.fragments(enabled, first)
-    prompt_text = prompt.chat(profile["display_name"], parts, ctx.text)
-    result = _think(prompt_text, ctx.handles, think_harder)
+    name = profile["display_name"]
+    views: list[team.View] = []
+
+    started = time.monotonic()
+
+    def hurry() -> bool:
+        return time.monotonic() - started > SECOND_THOUGHTS
+
+    def think(harder: bool) -> TurnResult | None:
+        """One pass by ALITA herself, with whatever her team has said so far."""
+        text = ctx.heard(team.words(views)) if views else ctx.text
+        return _think(prompt.chat(name, parts, text), ctx.handles, harder, hurry)
+
+    def gather() -> None:
+        views.extend(
+            team.consult(
+                user_id,
+                ctx.text,
+                team.pick(row["content"], enabled, first),
+                display_name=name,
+                extra=enabled,
+                message_id=row["id"],
+            )
+        )
+
+    can_ask = team.available()
+    if can_ask and team.deserves(text, think_harder):
+        gather()
+    result = think(think_harder)
+    if result is not None and result.needs_team and can_ask and not views and not hurry():
+        gather()
+        if views:
+            with suppress(gateway.AiUnavailable):  # her first answer still stands
+                result = think(think_harder) or result
     with user_tx(user_id) as tx:
         if result is None:
             _mark(tx, row["id"], "complete")
@@ -416,6 +471,8 @@ def answer(
             autonomy=profile["autonomy"],
         )
         done = apply_turn.apply(turn, result)
+        if views:
+            done.cards.append(team.card(views).model_dump(mode="json"))
         apply_turn.save_cards(tx, reply_row["id"], done.reply, done.cards)
         _mark(tx, row["id"], "complete")
         _maybe_summarise(tx, row["conversation_id"])

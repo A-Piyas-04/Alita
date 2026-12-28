@@ -1329,6 +1329,7 @@
               "memory_saved",
               "decision",
               "research_queued",
+              "team",
               "notice"
             ],
             "title": "Type",
@@ -8267,6 +8268,60 @@
           }
         },
         "summary": "List Agents",
+        "tags": [
+          "trust"
+        ]
+      }
+    },
+    "/v1/agents/working": {
+      "get": {
+        "description": "Who is thinking at this very moment. Anything older than a minute was cut off.",
+        "operationId": "working",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AgentRun"
+                  },
+                  "title": "Response Working",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Working",
         "tags": [
           "trust"
         ]

@@ -1,0 +1,1 @@
+Your side: the real choice underneath. List the options that exist, also the ones nobody mentioned: do half, do nothing, ask for more time, hand it over, stop. Weigh what each costs, who it touches, whether it can be undone, and what they'd regret in a month. Pick one and say what would change your mind.

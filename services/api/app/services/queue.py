@@ -51,6 +51,19 @@ def embed_soon(tx: Tx) -> None:
     enqueue(tx, "memory.embed", clock.now(), dedupe_key="memory.embed")
 
 
+def think_again(tx: Tx, why: str) -> None:
+    """The day isn't going to plan. She goes over it once, not after every setback."""
+    now = clock.now()
+    with tx.elevated():
+        already = tx.one(
+            """select 1 from jobs where user_id = %(uid)s and type = 'team.think'
+               and run_at > %(since)s limit 1""",
+            {"since": now - timedelta(hours=12)},
+        )
+    if already is None:
+        enqueue(tx, "team.think", now + timedelta(minutes=1), {"why": why}, "team.think")
+
+
 def cancel(tx: Tx, dedupe_prefix: str) -> None:
     with tx.elevated():
         tx.run(

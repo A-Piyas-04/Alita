@@ -93,7 +93,11 @@ def summarise(p: scheduler.PlanProposal, now: datetime, prefs: Prefs) -> str:
         if others:
             bits[-1] += f", with {others} more placed"
     if p.move:
-        bits.append(f"{len(p.move)} {'block moves' if len(p.move) == 1 else 'blocks move'}")
+        moved = p.move[0]
+        bits.append(f"{moved.title} moves to {when_text(moved.to_start, now, prefs)}")
+        others = len({x.task_id for x in p.move} - {moved.task_id})
+        if others:
+            bits[-1] += f", and {others} more {'moves' if others == 1 else 'move'}"
     if p.unplaced:
         names = ", ".join(u.title for u in p.unplaced[:2])
         bits.append(f"{names} {'does' if len(p.unplaced) == 1 else 'do'}n't fully fit")

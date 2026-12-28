@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     gemini_model_main: str = "gemini-3.5-flash-lite"
     gemini_model_backup: str = "gemini-3.1-flash-lite"
     gemini_model_smart: str = "gemini-3.8-flash"
+    # The specialists. A model of their own, so thinking hard doesn't use up the conversation.
+    gemini_model_team: str = "gemini-3.1-flash-lite"
     gemini_model_embed: str = "gemini-embedding-2"
     gemini_model_transcribe: str = "gemini-3.5-flash-lite"
     llm_daily_main: int = 500

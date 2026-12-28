@@ -55,6 +55,17 @@ def list_agents(user: CurrentUser) -> list[m.Agent]:
         return _agents(tx)
 
 
+@router.get("/agents/working")
+def working(user: CurrentUser) -> list[m.AgentRun]:
+    """Who is thinking at this very moment. Anything older than a minute was cut off."""
+    with user_tx(user.id) as tx:
+        rows = tx.all(
+            """select * from agent_runs where user_id = %(uid)s and status = 'running'
+                 and started_at > now() - interval '1 minute' order by started_at, agent"""
+        )
+    return [m.AgentRun(**r) for r in rows]
+
+
 @router.patch("/agents/{slug}")
 def update_agent(slug: m.AgentSlug, body: m.AgentPatch, user: CurrentUser) -> m.Agent:
     agent = BY_SLUG[slug]

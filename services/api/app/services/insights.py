@@ -365,6 +365,17 @@ def notify_plan(tx: Tx, now: datetime, title: str, body: str, conversation_id: A
     return _notify(tx, now, title=title, body=body, data={"kind": "plan_changed", "route": route})
 
 
+def notify_thought(tx: Tx, now: datetime, text: str, conversation_id: Any) -> Row:
+    route = f"/chat?conversation={conversation_id}"
+    return _notify(
+        tx,
+        now,
+        title="I've been thinking",
+        body=text if len(text) <= 160 else text[:159].rstrip() + "…",
+        data={"kind": "thought", "route": route},
+    )
+
+
 def _payload(r: Reminder) -> dict[str, Any]:
     if r.key.startswith(("event:", "block:", "checkin:")):
         return {"key": r.key}

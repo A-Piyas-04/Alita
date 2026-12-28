@@ -42,6 +42,8 @@ class FakeProvider:
 
     def __init__(self) -> None:
         self.scripts: deque[Script] = deque()
+        self.specialists: list[str] = []
+        self.advice: Callable[[str], Any] = lambda _: {"sees": "", "ideas": []}
         self.prompts: list[str] = []
         self.embedded: list[str] = []
         self.calls: list[tuple[str, str]] = []
@@ -57,6 +59,12 @@ class FakeProvider:
     def generate(
         self, model: str, prompt: str, schema: dict[str, Any], smart: bool, purpose: str
     ) -> Any:
+        if purpose == "advise":  # several at once, so they don't stand in the queue
+            self.specialists.append(prompt)
+            answer = self.advice(prompt)
+            if isinstance(answer, Exception):
+                raise answer
+            return self._reply(json.dumps(answer))
         self.prompts.append(prompt)
         self.calls.append((purpose, model))
         if self.scripts:
@@ -188,5 +196,4 @@ def read_message(prompt: str) -> dict[str, Any]:
         "tasks_create": tasks,
         "events_create": events,
         "replan": "week",
-        "agents": [{"agent": "planning", "did": "Sorted your message into a plan"}],
     }

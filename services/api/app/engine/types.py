@@ -65,7 +65,10 @@ class Prefs:
     best_parts: tuple[tuple[str | None, PartOfDay], ...] = ()
 
     def part_for(self, role: str | None) -> PartOfDay | None:
-        return dict(self.best_parts).get(role) or self.preferred_part
+        """What this job's own history says, else what the user said, else history in general."""
+        learned = dict(self.best_parts)
+        own = learned.get(role) if role else None
+        return own or self.preferred_part or learned.get(None)
 
 
 @dataclass(frozen=True, slots=True)

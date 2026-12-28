@@ -1,35 +1,5 @@
 {
   "$defs": {
-    "AgentNote": {
-      "properties": {
-        "agent": {
-          "enum": [
-            "planning",
-            "memory",
-            "monitoring",
-            "decision",
-            "communication",
-            "goal",
-            "research",
-            "personal_life",
-            "automation"
-          ],
-          "title": "Agent",
-          "type": "string"
-        },
-        "did": {
-          "description": "What this agent contributed this turn, past tense, a few words",
-          "title": "Did",
-          "type": "string"
-        }
-      },
-      "required": [
-        "agent",
-        "did"
-      ],
-      "title": "AgentNote",
-      "type": "object"
-    },
     "Answered": {
       "properties": {
         "id": {
@@ -538,6 +508,41 @@
         "content"
       ],
       "title": "MemoryWrite",
+      "type": "object"
+    },
+    "PlanMove": {
+      "description": "Planned work that should happen at another time. Code checks that the time is free.",
+      "properties": {
+        "id": {
+          "description": "B-handle of the planned work",
+          "title": "Id",
+          "type": "string"
+        },
+        "to": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When it starts instead. Empty: not that day, let the planner choose",
+          "title": "To"
+        },
+        "reason": {
+          "default": "",
+          "description": "Why, in a few words the user reads",
+          "title": "Reason",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "PlanMove",
       "type": "object"
     },
     "ProfileChange": {
@@ -1262,6 +1267,15 @@
       "description": "Queue background research, only when the user asked to look something up",
       "title": "Research Question"
     },
+    "moves": {
+      "description": "Planned work to put at another time",
+      "items": {
+        "$ref": "#/$defs/PlanMove"
+      },
+      "maxItems": 8,
+      "title": "Moves",
+      "type": "array"
+    },
     "replan": {
       "default": "none",
       "enum": [
@@ -1272,14 +1286,6 @@
       ],
       "title": "Replan",
       "type": "string"
-    },
-    "agents": {
-      "items": {
-        "$ref": "#/$defs/AgentNote"
-      },
-      "maxItems": 6,
-      "title": "Agents",
-      "type": "array"
     },
     "answered": {
       "description": "Your open questions this message answers",
@@ -1307,6 +1313,12 @@
       "maxItems": 3,
       "title": "Questions",
       "type": "array"
+    },
+    "needs_team": {
+      "default": false,
+      "description": "True when this deserves your specialists: a whole day or week, a hard choice, being overwhelmed or stuck. Then leave the lists empty and give a first answer in reply",
+      "title": "Needs Team",
+      "type": "boolean"
     },
     "reply": {
       "description": "What ALITA says. Spoken-friendly. No claims that something external was sent or agreed.",

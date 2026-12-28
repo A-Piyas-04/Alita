@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from ..db import Row, Tx
-from ..engine import signals
+from ..engine import patterns, signals
 from ..engine.availability import Capacity, day_capacity
 from ..engine.curiosity import Familiarity, Gap
 from ..engine.dates import END_OF_DAY, at, days_text, minutes_text, to_local, user_day
@@ -51,13 +51,22 @@ class Handles:
 
 @dataclass
 class Context:
-    text: str
+    data: str  # what is known
+    message: str  # what was just said, under its heading
     handles: Handles
     world: World
     ranks: dict[str, Priority]
     recoveries: dict[str, Recovery]
     familiarity: Familiarity = "known"
     gaps: dict[str, Gap] = field(default_factory=dict)
+
+    @property
+    def text(self) -> str:
+        return f"{self.data}\n{self.message}"
+
+    def heard(self, advice: str) -> str:
+        """The same, with what the specialists said in between."""
+        return f"{self.data}\n\n{advice}\n{self.message}"
 
 
 def _one_line(text: object, limit: int = 200) -> str:
@@ -131,6 +140,40 @@ class _Builder:
                 f"{means[f.takes]} {role}".rstrip()
             )
         self.sections.append(("Their ordinary week", lines))
+
+    def adds_up(self) -> None:
+        """Numbers to think with, instead of a feeling about how full the week is."""
+        titles = {
+            str(r["id"]): r["title"]
+            for r in self.tx.all("select id, title from responsibilities where user_id = %(uid)s")
+        }
+        lines = []
+        for b in patterns.balance(self.world, self.now):
+            if not b.needed:
+                continue
+            name = titles.get(b.role or "", "Work that belongs to no job yet")
+            line = f"{_one_line(name, 60)}: {minutes_text(b.needed)} of open work"
+            line += f", {minutes_text(b.due)} of it due" if b.due else ", nothing due"
+            line += f", {minutes_text(b.free)} free for it"
+            lines.append(line + (f". TOO MUCH by {minutes_text(b.short)}" if b.short else ""))
+        areas = [
+            f"{a['name']} {minutes_text(int(a['minutes']))}"
+            + (
+                f" (wants {minutes_text(a['weekly_target_minutes'])})"
+                if a["weekly_target_minutes"]
+                else ""
+            )
+            for a in world.area_minutes(self.tx, self.prefs, self.now)
+            if a["minutes"] or a["weekly_target_minutes"]
+        ]
+        if areas:
+            lines.append(f"Time so far this week: {', '.join(areas)}")
+        past = world.history(self.tx)
+        if past:
+            done = sum(s.done for s in past)
+            lines.append(f"Planned work they reported on: {done} done, {len(past) - done} not")
+        lines += patterns.insights(past, self.prefs.tz, titles)
+        self.sections.append(("How it adds up, next 7 days (computed by code)", lines))
 
     def unknowns(self) -> None:
         """What she could ask, most useful first, and what she's still waiting to hear."""
@@ -414,7 +457,7 @@ def _history(tx: Tx, conversation_id: Any, before_message: Any) -> tuple[str, li
     )
     rows = tx.all(
         """select role, content, cards from messages
-           where conversation_id = %(id)s and user_id = %(uid)s and id <> %(self)s
+           where conversation_id = %(id)s and user_id = %(uid)s and id is distinct from %(self)s
              and status = 'complete' order by created_at desc, id limit %(n)s""",
         {"id": conversation_id, "self": before_message, "n": HISTORY},
     )
@@ -444,6 +487,7 @@ def build(
     b.schedule()
     b.tasks()
     b.today()
+    b.adds_up()
     b.commitments()
     b.life()
     b.memories(vector, message)
@@ -452,8 +496,15 @@ def build(
     b.unknowns()
     summary, history = _history(tx, conversation_id, message_id)
     lead = b.waited(written_at or now) + _answering(tx, message_id)
-    text = _assemble(b, summary, history, message, input_mode, lead)
-    return Context(text, b.handles, b.world, b.ranks, b.recoveries, b.familiarity, b.gaps)
+    data = _assemble(b, summary, history)
+    heading = f"# NEW MESSAGE ({input_mode})"
+    if input_mode == "voice":
+        heading = (
+            "# NEW MESSAGE (voice; voice may contain recognition errors, "
+            "resolve names against People)"
+        )
+    said = f"\n{heading}\n{lead}{message}"
+    return Context(data, said, b.handles, b.world, b.ranks, b.recoveries, b.familiarity, b.gaps)
 
 
 def _answering(tx: Tx, message_id: Any) -> str:
@@ -466,9 +517,7 @@ def _answering(tx: Tx, message_id: Any) -> str:
     return f"[This answers your question: “{row['question']}”]\n" if row else ""
 
 
-def _assemble(
-    b: _Builder, summary: str, history: list[str], message: str, input_mode: str, waited: str
-) -> str:
+def _assemble(b: _Builder, summary: str, history: list[str]) -> str:
     """Longest lists give way first when the prompt gets too big. The new message never does."""
     sections = [(title, list(lines)) for title, lines in b.sections]
     history = list(history)
@@ -479,13 +528,8 @@ def _assemble(
             parts.append("\n# RECENT CONVERSATION")
             parts += [f"Summary of earlier messages: {summary}"] if summary else []
             parts += history
-        heading = f"# NEW MESSAGE ({input_mode}"
-        heading += "; voice may contain recognition errors, resolve names against People)"
-        if input_mode != "voice":
-            heading = f"# NEW MESSAGE ({input_mode})"
-        parts.append(f"\n{heading}\n{waited}{message}")
         text = "\n".join(parts)
-        if len(text) <= MAX_CHARS + len(message):
+        if len(text) <= MAX_CHARS:
             return text
         if len(history) > 4:
             history = history[2:]

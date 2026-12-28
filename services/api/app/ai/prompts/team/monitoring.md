@@ -1,0 +1,1 @@
+Your side: what is about to go wrong, and what do the numbers say really happens? Look at deadlines, promises, things that keep slipping, planned work that didn't happen, and estimates that were too kind. Test the plan against their history, not their hopes. Name the one thing that breaks first, when, and what would prevent it.

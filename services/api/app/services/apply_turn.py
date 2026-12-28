@@ -48,6 +48,7 @@ from . import (
     runs,
     tasks,
     turn_life,
+    turn_plan,
     world,
 )
 from .approvals import line
@@ -88,7 +89,7 @@ class Turn:
     tx: Tx
     ctx: Context
     message: str
-    message_id: UUID  # the user's message: where new things came from
+    message_id: UUID | None  # the user's message, or none when she thinks on her own
     reply_id: UUID  # ALITA's message: where cards and approvals live
     now: datetime
     enabled: Mapping[str, str | None]
@@ -117,9 +118,14 @@ class Turn:
     def by(self, agent: str, reason: str | None = None) -> By:
         if agent not in self.run_ids:
             self.run_ids[agent] = runs.record(
-                self.tx, agent, "chat", "Working", message_id=self.message_id
+                self.tx,
+                agent,
+                "chat" if self.message_id else "schedule",
+                "Working",
+                message_id=self.message_id,
             )
-        return By(agent, reason or "You asked in chat", self.run_ids[agent])
+        usual = "You asked in chat" if self.message_id else "I went over your week"
+        return By(agent, reason or usual, self.run_ids[agent])
 
     def did_it(self, agent: str, what: str) -> None:
         self.did.setdefault(agent, []).append(what)
@@ -189,6 +195,19 @@ class Turn:
             ],
         )
         return row
+
+    def ask_plan(self, p: m.Proposal) -> None:
+        self.ask(
+            agent="planning",
+            action_type="plan.apply",
+            title=replan.TITLES[p.scope],
+            why=p.summary,
+            payload={
+                "proposal_id": str(p.id),
+                "lines": approvals.plan_lines(self.tx, p, self.now),
+            },
+            card_type="plan_proposal",
+        )
 
     def change(
         self,
@@ -890,7 +909,7 @@ def _memories(t: Turn, items: list[MemoryWrite]) -> None:
             "importance": item.importance,
             "confidence": round(item.confidence, 2),
             "person_id": str(who["id"]) if who else None,
-            "source_message_id": str(t.message_id),
+            "source_message_id": str(t.message_id) if t.message_id else None,
             "expires_at": None,
         }
         if item.expires:
@@ -1024,17 +1043,7 @@ def _replan(t: Turn, scope: str) -> None:
         return
     if changes and replan.needs_ok(p, t.autonomy):
         t.by("planning")
-        t.ask(
-            agent="planning",
-            action_type="plan.apply",
-            title=replan.TITLES[p.scope],
-            why=p.summary,
-            payload={
-                "proposal_id": str(p.id),
-                "lines": approvals.plan_lines(t.tx, p, t.now),
-            },
-            card_type="plan_proposal",
-        )
+        t.ask_plan(p)
         return
     activity = None
     if changes:
@@ -1118,6 +1127,7 @@ def apply(t: Turn, result: TurnResult) -> Result:
     _memories(t, result.memories)
     _decision(t, result.decision)
     _research(t, result.research_question)
+    turn_plan.moves(t, result.moves)
     clash = _conflicts(t)
     if t.plan_week:
         _replan(t, "week")

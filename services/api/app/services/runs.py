@@ -40,6 +40,25 @@ def record(
     return UUID(str(row["id"]))
 
 
+def begin(tx: Tx, agent: str, trigger: Trigger, message_id: UUID | str | None = None) -> UUID:
+    """Under way: clients can show who is thinking right now."""
+    row = tx.one(
+        """insert into agent_runs (user_id, agent, trigger, status, message_id)
+           values (%(uid)s, %(agent)s, %(trigger)s, 'running', %(message)s) returning id""",
+        {"agent": agent, "trigger": trigger, "message": message_id},
+    )
+    assert row is not None
+    return UUID(str(row["id"]))
+
+
+def finish(tx: Tx, run_id: UUID, status: Literal["done", "failed"], summary: str) -> None:
+    tx.run(
+        """update agent_runs set status = %(status)s, summary = %(summary)s, llm_calls = 1,
+             finished_at = now() where id = %(id)s and user_id = %(uid)s""",
+        {"id": run_id, "status": status, "summary": summary[:300]},
+    )
+
+
 def enabled_agents(tx: Tx) -> dict[str, str | None]:
     """Agents that are switched on, with the user's extra instructions."""
     rows = tx.all(

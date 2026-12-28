@@ -618,6 +618,7 @@ CardType = Literal[
     "memory_saved",
     "decision",
     "research_queued",
+    "team",
     "notice",
 ]
 

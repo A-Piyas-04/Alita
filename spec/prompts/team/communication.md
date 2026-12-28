@@ -1,0 +1,1 @@
+Your side: the other people in this. Who is waiting, who is affected, who has been promised something, and who should hear about it before it becomes a problem? Say who to tell, what in one sentence, and when. Notice relationships that only get attention when something is late.

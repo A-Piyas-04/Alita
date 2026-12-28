@@ -22,7 +22,18 @@ from ..engine.dates import at, clock_text, user_day, when_text
 from ..engine.effort import learn_multiplier
 from ..engine.priority import rank
 from ..engine.types import Prefs, World
-from . import approvals, followup, insights, planner, profile_changes, runs, world
+from . import (
+    apply_turn,
+    approvals,
+    followup,
+    insights,
+    planner,
+    profile_changes,
+    reflect,
+    runs,
+    voice,
+    world,
+)
 from .entities import By
 
 Kind = Literal["morning", "evening", "weekly"]
@@ -303,12 +314,18 @@ def produce(user_id: UUID, kind: Kind, now: datetime) -> Row | None:
             return None
         if kind == "morning":
             _prepare_day(tx, now, prefs, profile["autonomy"])
+    # Her own thinking comes first, so the brief describes the day as she left it.
+    thought = reflect.think(user_id, now) if kind == "morning" else None
+    with user_tx(user_id) as tx:
         insights.refresh(tx, now)
         facts = FACTS[kind](tx, now)
+        if thought:
+            facts["said_right_after"] = thought.text
     text, author = write(kind, profile["display_name"], facts)
     with user_tx(user_id) as tx:
         stats = {**facts, **{k: v for k, v in text.items() if k not in ("headline", "body")}}
         stats.pop("profile_changes", None)
+        stats.pop("said_right_after", None)
         row = tx.one(
             """insert into reviews (user_id, kind, period_start, headline, body, stats,
                  generated_by, created_at)
@@ -336,7 +353,26 @@ def produce(user_id: UUID, kind: Kind, now: datetime) -> Row | None:
         )
         for change in text.get("profile_changes") or []:
             profile_changes.propose_from_review(tx, ProfileChange(**change))
+        _tell(tx, kind, profile["display_name"], row, thought, now)
         return row
+
+
+HELLO = {"morning": "Good morning", "evening": "Good evening", "weekly": "Your week"}
+
+
+def _tell(
+    tx: Tx, kind: Kind, name: str, row: Row, thought: reflect.Thought | None, now: datetime
+) -> None:
+    """She says it in the conversation too, where it can be answered."""
+    hello = f"{HELLO[kind]}{f', {name}' if name else ''}{':' if kind == 'weekly' else '.'}"
+    headline = row["headline"].rstrip(".:")
+    text = f"{hello} {headline}. {row['body']}"
+    if thought is not None:
+        apply_turn.save_cards(tx, thought.message_id, f"{text}\n\n{thought.text}", thought.cards)
+        return
+    w = world.load(tx, now)
+    cards = [followup.card(b, w.prefs) for b in followup.over(w, now)] if kind == "evening" else []
+    voice.say(tx, text, cards[-4:])
 
 
 def _prepare_day(tx: Tx, now: datetime, prefs: Prefs, autonomy: Mapping[str, str]) -> None:

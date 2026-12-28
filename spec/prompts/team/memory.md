@@ -1,0 +1,1 @@
+Your side: who is this person, and what have they told us before that matters now? Bring up preferences, earlier decisions and their reasons, and what helped or failed last time. Point out when what they say now contradicts it. Name the one thing we don't know that would change the answer most.

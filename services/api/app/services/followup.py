@@ -9,17 +9,18 @@ from uuid import UUID
 from .. import models as m
 from ..db import Row, Tx
 from ..engine import curiosity, reminders
-from ..engine.dates import clock_text, minutes_text, user_day, when_text
+from ..engine.dates import at, clock_text, minutes_text, user_day, when_text
 from ..engine.effort import remaining
 from ..engine.reminders import Reminder, sittings
 from ..engine.types import Block, Prefs, World
 from ..errors import ApiError
-from . import entities, insights, planner, questions, recovery, replan, tasks, voice, world
+from . import entities, insights, planner, questions, queue, recovery, replan, tasks, voice, world
 from .entities import USER, By
 
 # Unanswered questions: this many in a day, or in three days, and she waits to be told instead.
 IGNORED = 3
 IGNORED_LATELY = 6
+OFF_COURSE = 2
 ANSWERS: tuple[tuple[m.HowItWent, str], ...] = (
     ("finished", "Finished it"),
     ("progress", "Made progress"),
@@ -117,7 +118,22 @@ def settle(tx: Tx, block_id: UUID | str, how: m.HowItWent, now: datetime, by: By
         # Stopped early: only the time that was really spent counts.
         entities.write(tx, "block", row["id"], {"ends_at": max(now, _shortest(row))})
     planner.settle_blocks(tx, sitting, "done" if how == "progress" else "missed", by)
+    if how == "missed":
+        _off_course(tx, now)
     return entities.get(tx, "task", row["task_id"])
+
+
+def _off_course(tx: Tx, now: datetime) -> None:
+    """One thing that didn't happen is normal. Several on one day mean the plan was wrong."""
+    prefs = world.load_prefs(tx)
+    start = at(user_day(now, prefs), prefs.sleep_end, prefs.tz)
+    missed = tx.value(
+        """select count(distinct task_id) from time_blocks where user_id = %(uid)s
+           and status = 'missed' and told and starts_at >= %(start)s""",
+        {"start": start},
+    )
+    if missed >= OFF_COURSE:
+        queue.think_again(tx, f"Today isn't going to plan: {missed} things didn't happen.")
 
 
 def _shortest(row: Row) -> datetime:

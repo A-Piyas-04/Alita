@@ -53,6 +53,19 @@ def chat(display_name: str, agent_fragments: str, context: str) -> str:
     )
 
 
+def specialist(agent: str, name: str, display_name: str, extra: str | None, context: str) -> str:
+    return fill(
+        "team/specialist",
+        {
+            "agent": name,
+            "display_name": display_name or "the user",
+            "lens": template(f"team/{agent}"),
+            "extra": f"What the user wants from you: {extra.strip()}" if extra else "",
+            "context": context,
+        },
+    )
+
+
 def with_facts(name: str, facts: Mapping[str, Any], **values: str) -> str:
     return fill(name, {**values, "facts_json": json.dumps(facts, ensure_ascii=False, default=str)})
 

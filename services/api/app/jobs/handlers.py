@@ -26,6 +26,7 @@ from ..services import (
     memories,
     questions,
     queue,
+    reflect,
     replan,
     research,
     runs,
@@ -135,6 +136,11 @@ def adapt(job: Job, now: datetime) -> None:
     """The user changed their week by hand, so what was planned in it moves along."""
     with user_tx(job.user_id) as tx:
         replan.adapt(tx, now, "Your week changed, so I went over the plan again.", notify=False)
+
+
+def think(job: Job, now: datetime) -> None:
+    reflect.out_loud(job.user_id, now, job.payload.get("why", ""))
+    push.flush(job.user_id, now)
 
 
 def embed(job: Job, now: datetime) -> None:
@@ -282,6 +288,7 @@ HANDLERS: dict[str, Callable[[Job, datetime], None]] = {
     "signals.scan": scan,
     "reminder.fire": remind,
     "plan.adapt": adapt,
+    "team.think": think,
     "memory.embed": embed,
     "chat.retry": retry_chat,
     "conversation.summarize": summarize,

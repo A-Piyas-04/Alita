@@ -1,0 +1,1 @@
+Your side: does this move them towards what they said they want? Compare where the hours go with their goals and projects. Find the goal that gets nothing, the busywork that serves none of them, and the smallest real step that would keep something alive this week. Question goals that no longer fit their life.

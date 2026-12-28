@@ -164,6 +164,16 @@ class MemoryWrite(M):
     expires: Deadline | None = None
 
 
+class PlanMove(M):
+    """Planned work that should happen at another time. Code checks that the time is free."""
+
+    id: str = Field(description="B-handle of the planned work")
+    to: LocalTime | None = Field(
+        None, description="When it starts instead. Empty: not that day, let the planner choose"
+    )
+    reason: str = Field("", description="Why, in a few words the user reads")
+
+
 class ProfileChange(M):
     """Something the user adds in their own words is added. Everything else becomes an approval."""
 
@@ -262,11 +272,19 @@ class DecisionAnalysis(M):
     )
 
 
-class AgentNote(M):
-    agent: Agent
-    did: Annotated[str, BeforeValidator(lambda v: str(v)[:160])] = Field(
-        description="What this agent contributed this turn, past tense, a few words"
-    )
+class Idea(M):
+    what: str = Field(description="One concrete change or insight, one sentence")
+    because: str = Field(description="What in CONTEXT it rests on")
+    weight: Literal["high", "medium", "low"] = "medium"
+
+
+class Advice(M):
+    """What one specialist sees from their side."""
+
+    sees: str = Field(description="One or two plain sentences the user may read. No handles")
+    ideas: list[Idea] = Field(default_factory=list, max_length=3)
+    risk: str | None = Field(None, description="What goes wrong if nobody listens to you")
+    ask: str | None = Field(None, description="The one answer that would change your view")
 
 
 class TurnResult(M):
@@ -290,8 +308,10 @@ class TurnResult(M):
     research_question: str | None = Field(
         None, description="Queue background research, only when the user asked to look something up"
     )
+    moves: list[PlanMove] = Field(
+        default_factory=list, max_length=8, description="Planned work to put at another time"
+    )
     replan: Literal["none", "today", "tomorrow", "week"] = "none"
-    agents: list[AgentNote] = Field(default_factory=list, max_length=6)
     answered: list[Answered] = Field(
         default_factory=list, max_length=6, description="Your open questions this message answers"
     )
@@ -302,6 +322,11 @@ class TurnResult(M):
         default_factory=list,
         max_length=3,
         description="What you want to know next. Shown under your reply, so don't repeat it there",
+    )
+    needs_team: bool = Field(
+        False,
+        description="True when this deserves your specialists: a whole day or week, a hard choice, "
+        "being overwhelmed or stuck. Then leave the lists empty and give a first answer in reply",
     )
     reply: str = Field(
         description="What ALITA says. Spoken-friendly. No claims that something external was sent or agreed."
