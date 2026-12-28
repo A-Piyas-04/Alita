@@ -192,6 +192,12 @@ test("a new person is talking to ALITA within a minute", async ({ page }) => {
   await page.getByRole("button", { name: "Start talking" }).click();
   await expect(page).toHaveURL(/chat/);
   await expect(page.getByLabel("Message to ALITA")).toBeFocused();
+  // She speaks first, and asks instead of guessing.
+  await expect(page.getByText(/Hi Mina, I'm ALITA/)).toBeVisible();
+  const first = page.getByRole("button", { name: "Skip" });
+  await expect(first).toBeVisible();
+  await first.click();
+  await expect(page.getByText("Skipped", { exact: true })).toBeVisible();
 });
 
 test("signing up, signing out and signing in", async ({ page }) => {

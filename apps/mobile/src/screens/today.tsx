@@ -1,6 +1,8 @@
 import {
   type Approval,
+  type CheckIn,
   type NextItem,
+  type Question,
   type Review,
   type Today,
   clock,
@@ -15,6 +17,7 @@ import { router } from "expo-router";
 import { Bell, ChevronRight, Volume2, VolumeX } from "@/components/icons";
 import { useState } from "react";
 import { Pressable, View } from "react-native";
+import { CheckInRow, QuestionBody } from "@/components/chat/question";
 import { useDialog } from "@/components/dialogs/context";
 import { InsightRow } from "@/components/insight";
 import { OrbitButton } from "@/components/orbit";
@@ -24,12 +27,13 @@ import { Show } from "@/components/show";
 import { T } from "@/components/text";
 import { useToast } from "@/components/toast";
 import { Button, Empty, Item, List, Plate, RowButton, Section, Wrap } from "@/components/ui";
-import { ask, talk } from "@/lib/ask";
+import { ask, goTo, talk } from "@/lib/ask";
 import { PLAN, calls, useAction, useMe, useTz } from "@/lib/data";
 import { device, turnOn } from "@/lib/notifications";
 import { useOnline } from "@/lib/online";
 import { usePlan } from "@/lib/plan";
 import { TOUCH, radius, useColors } from "@/lib/theme";
+import { useAnswer } from "@/lib/thread";
 import { speaker, useSpeaking } from "@/lib/voice";
 
 /** More than this and nobody reads any of it. The rest is one press away. */
@@ -58,10 +62,13 @@ export function TodayScreen() {
 
 function Day({ day }: { day: Today }) {
   const needs = day.approvals.length + day.attention.length > 0;
-  const quiet = !needs && !day.next.length && !day.brief;
+  const [question] = day.questions;
+  const checks = day.check_ins.length;
+  const quiet = !needs && !checks && !day.next.length && !day.brief;
   return (
     <View style={{ gap: 32 }}>
       <Hero day={day} quiet={quiet} />
+      {checks > 0 && <HowItWent items={day.check_ins} />}
       {needs && <NeedsYou day={day} />}
       {!quiet && (
         <Section
@@ -90,6 +97,7 @@ function Day({ day }: { day: Today }) {
           )}
         </Section>
       )}
+      {question && <Curious question={question} />}
       {day.next.length > 0 && <Offer />}
       {day.suggestion && (
         <Section title="ALITA suggests">
@@ -124,7 +132,7 @@ function Hero({ day, quiet }: { day: Today; quiet: boolean }) {
           (day.next.length ? `${day.next[0]!.title} is next.` : "Nothing planned.")}
       </T>
       {day.brief ? (
-        <Brief brief={day.brief} />
+        <Brief brief={day.brief} asked={day.check_ins.length > 0} />
       ) : (
         <T tone="muted" num style={{ marginTop: 10 }}>
           {quiet
@@ -160,6 +168,45 @@ function Hero({ day, quiet }: { day: Today; quiet: boolean }) {
         </T>
       </View>
     </Plate>
+  );
+}
+
+/** Work whose time is over. One at a time, the latest first: that one is still fresh. */
+function HowItWent({ items }: { items: CheckIn[] }) {
+  const [first, ...rest] = [...items].reverse();
+  return (
+    <Section title="How did it go?">
+      <List>
+        <CheckInRow key={first!.block_id} item={first!} />
+      </List>
+      {rest.length > 0 && (
+        <T size="label" tone="muted" style={{ marginTop: 8 }}>
+          {rest.length === 1 ? "One more after this." : `${rest.length} more after this.`}
+        </T>
+      )}
+    </Section>
+  );
+}
+
+/** What she'd like to know. Answering opens the chat, because she has something to say to it. */
+function Curious({ question: q }: { question: Question }) {
+  const answer = useAnswer();
+  return (
+    <Section title="I'd like to know">
+      <Plate>
+        <QuestionBody
+          key={q.id}
+          id={q.id}
+          question={q.question}
+          why={q.why}
+          options={q.options}
+          onAnswer={(text) => {
+            answer(q.id, text);
+            goTo(null);
+          }}
+        />
+      </Plate>
+    </Section>
   );
 }
 
@@ -276,7 +323,8 @@ function BellLink({ count }: { count: number }) {
   );
 }
 
-const Brief = ({ brief }: { brief: Review }) => (
+/** `asked` when the same questions stand below with their answers beside them. */
+const Brief = ({ brief, asked }: { brief: Review; asked: boolean }) => (
   <View style={{ marginTop: 12, gap: 12 }}>
     <T num>{brief.body}</T>
     {brief.suggestion && (
@@ -284,7 +332,7 @@ const Brief = ({ brief }: { brief: Review }) => (
         {brief.suggestion}
       </T>
     )}
-    {brief.questions.map((q) => (
+    {(asked ? [] : brief.questions).map((q) => (
       <T key={q} tone="muted">
         {q}
       </T>

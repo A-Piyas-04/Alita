@@ -18,12 +18,12 @@ import { Check, Lock } from "@/components/icons";
 import { useEffect, useMemo, useRef } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Defs, Line, Pattern, Rect } from "react-native-svg";
 import { useTz } from "@/lib/data";
 import { useNow } from "@/lib/now";
 import { DOCK, mix, radius, useColors, useDepth } from "@/lib/theme";
 import { useDialog } from "../dialogs/context";
 import type { Scroller } from "../page";
+import { Hatch } from "../surface";
 import { T } from "../text";
 
 const HOUR = 60;
@@ -128,17 +128,6 @@ export function DayView({ plan, day, today }: { plan: Planner; day: string; toda
     </View>
   );
 }
-
-const Hatch = ({ id, color }: { id: string; color: string }) => (
-  <Svg style={StyleSheet.absoluteFill}>
-    <Defs>
-      <Pattern id={id} width={8} height={8} patternUnits="userSpaceOnUse">
-        <Line x1={0} y1={8} x2={8} y2={0} stroke={color} strokeWidth={1} opacity={0.7} />
-      </Pattern>
-    </Defs>
-    <Rect width="100%" height="100%" fill={`url(#${id})`} />
-  </Svg>
-);
 
 function DayHead({ plan, day, today }: { plan: Planner; day: string; today: string }) {
   const c = useColors();

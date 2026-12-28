@@ -175,10 +175,13 @@ class RhythmFields(BaseModel):
 
 class RhythmIn(RhythmFields, In):
     title: Title
+    role: Title | None = None
+    """The job by name. One that isn't known yet is added to the user's roles."""
 
 
 class RhythmPatch(RhythmFields, In):
     title: Title = ""
+    role: Title | None = None
 
 
 class Rhythm(RhythmFields, Row):
@@ -898,6 +901,8 @@ class Reminder(Out):
     route: str
     urgent: bool = False
     task_id: UUID | None = None
+    check_in: UUID | None = None
+    """The planned work it asks about, so the phone can offer the answers as buttons."""
 
 
 class Reminders(Out):

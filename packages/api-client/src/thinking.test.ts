@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { Waiting } from "./outbox";
-import { thinkingAbout, thinkingWords } from "./thinking";
-import type { Message } from "./types";
+import { teamNow, thinkingAbout, thinkingWords } from "./thinking";
+import type { AgentRun, Message } from "./types";
 
 const waiting = (change: Partial<Waiting>): Waiting => ({
   id: "w1",
@@ -40,6 +40,22 @@ it("knows about an answer that was asked for before a reload or on another devic
 it("isn't thinking about messages that haven't left or are answered", () => {
   expect(thinkingAbout([waiting({ state: "waiting" })], message("complete"))).toBeNull();
   expect(thinkingAbout([waiting({ state: "refused" })])).toBeNull();
+});
+
+it("shows who is looking at it, and who is back", () => {
+  const busy = (...agents: string[]) => agents.map((agent) => ({ agent }) as AgentRun);
+  const first = teamNow([], busy("planning", "goal"));
+  expect(first.map((s) => [s.name, s.done])).toEqual([
+    ["Planning", false],
+    ["Goals", false],
+  ]);
+  expect(teamNow(first, busy("planning", "goal"))).toBe(first);
+  expect(thinkingWords(false, 5, first).doing).toBe("Asking my team");
+  const half = teamNow(first, busy("goal"));
+  expect(half.map((s) => s.done)).toEqual([true, false]);
+  const back = teamNow(half, []);
+  expect(thinkingWords(false, 9, back).doing).toBe("Weighing what they said");
+  expect(thinkingWords(false, 50, back).doing).toBe("Still working on it");
 });
 
 it("says so when it takes longer than usual", () => {

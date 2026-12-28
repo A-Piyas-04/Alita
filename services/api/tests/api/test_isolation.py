@@ -82,6 +82,7 @@ def test_leaving_takes_everything(a: Person, b: Person, sql: psycopg.Connection[
     kept = b.post("/tasks", {"title": "Theirs"})["id"]
     a.delete("/me", expect=422)
     a.delete("/me?confirm=delete%20everything")
+    a.get("/today", expect=401)
     left = sql.execute("select id::text from tasks").fetchall()
     assert left == [{"id": kept}]
     gone = sql.execute("select count(*) as n from auth.users where id = %s", (a.id,)).fetchone()

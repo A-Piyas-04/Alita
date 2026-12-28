@@ -1,4 +1,4 @@
-import type { LucideIcon } from "@/components/icons";
+import { ChevronDown, ChevronUp, type LucideIcon } from "@/components/icons";
 import { useEffect, useState } from "react";
 import {
   type LayoutRectangle,
@@ -533,6 +533,36 @@ export const Fold = ({ open, children }: { open: boolean; children: React.ReactN
       {children}
     </Animated.View>
   );
+/** For what most people never need. It opens in place. */
+export function More({
+  label = "More details",
+  open: start = false,
+  children,
+}: {
+  label?: string;
+  open?: boolean;
+  children: React.ReactNode;
+}) {
+  const c = useColors();
+  const [open, setOpen] = useState(start);
+  const Icon = open ? ChevronUp : ChevronDown;
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        style={styles.more}
+      >
+        <T size="label" weight="500" tone="muted">
+          {label}
+        </T>
+        <Icon size={16} color={c.textMuted} />
+      </Pressable>
+      {open && <View style={{ gap: 16, paddingTop: 4 }}>{children}</View>}
+    </View>
+  );
+}
 /** A row that opens something. */
 export function RowButton({
   children,
@@ -641,6 +671,7 @@ export const Alert = ({ children, tone = "danger" }: { children: string; tone?: 
 const SLIDE = 18;
 
 const styles = StyleSheet.create({
+  more: { minHeight: TOUCH, flexDirection: "row", alignItems: "center", gap: 6 },
   button: {
     minHeight: TOUCH,
     flexDirection: "row",

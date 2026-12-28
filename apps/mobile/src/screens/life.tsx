@@ -14,6 +14,7 @@ import {
   todayKey,
   when,
 } from "@alita/api-client";
+import { router, useLocalSearchParams } from "expo-router";
 import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -37,7 +38,8 @@ import {
   Tabs,
   Wrap,
 } from "@/components/ui";
-import { calls, useAction, useLife, useTz } from "@/lib/data";
+import { OrdinaryWeek } from "@/components/week";
+import { calls, useAction, useLife, useMe, useTz } from "@/lib/data";
 import { useOpenFromLink } from "@/lib/link";
 import { useNow } from "@/lib/now";
 import { EASE, MAKES_ROOM } from "@/lib/motion";
@@ -45,6 +47,7 @@ import { motion, radius, useColors, useDepth } from "@/lib/theme";
 
 const VIEWS = [
   { value: "now", label: "Now" },
+  { value: "week", label: "Week" },
   { value: "decisions", label: "Decisions" },
   { value: "chapters", label: "Chapters" },
 ] as const;
@@ -52,7 +55,11 @@ const VIEWS = [
 export function LifeScreen() {
   useOpenFromLink();
   const life = useLife();
-  const [view, setView] = useState<(typeof VIEWS)[number]["value"]>("now");
+  const me = useMe();
+  // In the address, so a card or a setting can lead straight to one of them.
+  const asked = useLocalSearchParams<{ tab?: string }>().tab;
+  const view = (VIEWS.find((v) => v.value === asked) ?? VIEWS[0]).value;
+  const setView = (tab: (typeof VIEWS)[number]["value"]) => router.setParams({ tab });
   const [adding, setAdding] = useState(false);
   return (
     <Page>
@@ -72,6 +79,11 @@ export function LifeScreen() {
             <Tabs label="Show" value={view} onChange={setView} options={VIEWS} />
             <Swap id={view} order={VIEWS.findIndex((v) => v.value === view)}>
               {view === "now" && <Now life={data} />}
+              {view === "week" && (
+                <Show query={me} label="Loading your week">
+                  {(profile) => <OrdinaryWeek life={data} me={profile} />}
+                </Show>
+              )}
               {view === "decisions" && <Decisions life={data} />}
               {view === "chapters" && <Chapters life={data} />}
             </Swap>

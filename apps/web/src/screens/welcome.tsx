@@ -1,10 +1,9 @@
 "use client";
 
-import { PRIVACY, type Profile, REPEAT_DAYS, keys, messageOf } from "@alita/api-client";
+import { PRIVACY, type Profile, keys, messageOf } from "@alita/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Chips } from "@/components/form";
 import { Orbit } from "@/components/orbit";
 import { Show } from "@/components/show";
 import { Button, Field, Input, Select } from "@/components/ui";
@@ -41,9 +40,8 @@ function Start({ me, onStart }: { me: Profile; onStart: () => void }) {
   const [form, setForm] = useState(() => ({
     display_name: me.display_name,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-    work_start: me.work_start.slice(0, 5),
-    work_end: me.work_end.slice(0, 5),
-    weekend_days: me.weekend_days,
+    sleep_start: me.sleep_start.slice(0, 5),
+    sleep_end: me.sleep_end.slice(0, 5),
   }));
   const [agreed, setAgreed] = useState(false);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
@@ -66,7 +64,8 @@ function Start({ me, onStart }: { me: Profile; onStart: () => void }) {
       <div>
         <h1 className="font-display text-hero font-semibold text-balance">I&apos;m ALITA.</h1>
         <p className="mt-2 text-muted">
-          Four quick things, then tell me what&apos;s on your plate. I learn the rest as we talk.
+          Three quick things. The rest, like your jobs and your free time, I&apos;d rather ask you
+          myself.
         </p>
       </div>
       <Field label="What should I call you?">
@@ -91,35 +90,29 @@ function Start({ me, onStart }: { me: Profile; onStart: () => void }) {
         )}
       </Field>
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Work can start at">
+        <Field label="Asleep from">
           {(p) => (
             <Input
               {...p}
               type="time"
               required
-              value={form.work_start}
-              onChange={(e) => set({ work_start: e.target.value })}
+              value={form.sleep_start}
+              onChange={(e) => set({ sleep_start: e.target.value })}
             />
           )}
         </Field>
-        <Field label="And ends by">
+        <Field label="Awake from">
           {(p) => (
             <Input
               {...p}
               type="time"
               required
-              value={form.work_end}
-              onChange={(e) => set({ work_end: e.target.value })}
+              value={form.sleep_end}
+              onChange={(e) => set({ sleep_end: e.target.value })}
             />
           )}
         </Field>
       </div>
-      <Chips
-        label="Your weekend"
-        options={REPEAT_DAYS}
-        value={form.weekend_days}
-        onChange={(days) => set({ weekend_days: [...days].sort((a, b) => a - b) })}
-      />
       <section aria-labelledby="privacy" className="border-t border-line pt-6">
         <h2 id="privacy" className="text-heading font-semibold">
           What leaves your ALITA

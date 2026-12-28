@@ -3805,6 +3805,8 @@ export interface components {
             at: string;
             /** Body */
             body: string;
+            /** Check In */
+            check_in: string | null;
             /** Key */
             key: string;
             /** Route */
@@ -4088,6 +4090,8 @@ export interface components {
             ends?: string;
             /** Responsibility Id */
             responsibility_id?: string | null;
+            /** Role */
+            role?: string | null;
             /**
              * Starts
              * Format: time
@@ -4124,6 +4128,8 @@ export interface components {
             ends?: string;
             /** Responsibility Id */
             responsibility_id?: string | null;
+            /** Role */
+            role?: string | null;
             /**
              * Starts
              * Format: time

@@ -3,7 +3,7 @@ import {
   DateTimePickerAndroid,
   type DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
-import { Check, ChevronDown, ChevronUp, X } from "@/components/icons";
+import { Check, ChevronDown, X } from "@/components/icons";
 import { useState } from "react";
 import { FlatList, Pressable, StyleSheet, View } from "react-native";
 import { useLife } from "@/lib/data";
@@ -384,37 +384,6 @@ export function Chips<V extends string | number>({
   );
 }
 
-/** The rest of a form, for when it's needed. */
-export function More({
-  label = "More details",
-  open: start = false,
-  children,
-}: {
-  label?: string;
-  open?: boolean;
-  children: React.ReactNode;
-}) {
-  const c = useColors();
-  const [open, setOpen] = useState(start);
-  const Icon = open ? ChevronUp : ChevronDown;
-  return (
-    <View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ expanded: open }}
-        onPress={() => setOpen(!open)}
-        style={styles.more}
-      >
-        <T size="label" weight="500" tone="muted">
-          {label}
-        </T>
-        <Icon size={16} color={c.textMuted} />
-      </Pressable>
-      {open && <View style={{ gap: 16, paddingTop: 4 }}>{children}</View>}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   pick: { justifyContent: "center", paddingVertical: 10 },
   moment: { flexDirection: "row", gap: 8, alignItems: "center" },
@@ -438,5 +407,4 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  more: { minHeight: TOUCH, flexDirection: "row", alignItems: "center", gap: 6 },
 });

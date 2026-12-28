@@ -1,4 +1,13 @@
-import type { Approval, Capacity, Card, Memory, Task } from "./types";
+import type {
+  AgentSlug,
+  Approval,
+  Capacity,
+  Card,
+  HowItWent,
+  Memory,
+  Profile,
+  Task,
+} from "./types";
 import { duration } from "./time";
 
 /** Words both apps use for the same thing. */
@@ -87,7 +96,10 @@ export function changed<T extends object>(before: Partial<T>, after: T): Partial
 /** The switches under Settings > Notifications. Keys match what the server sends about. */
 export const NUDGES: readonly { kinds: readonly string[]; label: string; hint?: string }[] = [
   { kinds: ["event_reminder"], label: "Events coming up", hint: "15 minutes before." },
-  { kinds: ["work_reminder"], label: "Work you pinned" },
+  { kinds: ["work_reminder"], label: "When planned work starts" },
+  { kinds: ["check_in"], label: "How planned work went" },
+  { kinds: ["question"], label: "Questions I'd like to ask you" },
+  { kinds: ["plan_changed", "thought"], label: "What I moved, and what I noticed" },
   { kinds: ["deadline_soon", "deadline_at_risk"], label: "Deadlines" },
   { kinds: ["commitment_overdue", "follow_up_due"], label: "Promises and answers you wait for" },
   { kinds: ["conflict", "overload"], label: "Overlaps and days that are too full" },
@@ -96,6 +108,40 @@ export const NUDGES: readonly { kinds: readonly string[]; label: string; hint?: 
   { kinds: ["review.evening"], label: "Evening review" },
   { kinds: ["review.weekly"], label: "Weekly review" },
 ];
+
+/** How closely she stays on it. */
+export const FOLLOW_UP: readonly { value: Profile["follow_up"]; label: string; hint: string }[] = [
+  {
+    value: "close",
+    label: "Closely",
+    hint: "I say when each thing starts, and ask how it went.",
+  },
+  {
+    value: "steady",
+    label: "Now and then",
+    hint: "I say what starts the day and what you pinned, and ask how it went.",
+  },
+  { value: "light", label: "Lightly", hint: "Only what you pinned. I don't ask." },
+];
+
+/** What a person can say about work whose time is over. */
+export const HOW_IT_WENT: readonly { value: HowItWent; label: string }[] = [
+  { value: "finished", label: "Finished it" },
+  { value: "progress", label: "Made progress" },
+  { value: "missed", label: "Didn't get to it" },
+];
+
+export const AGENTS: Record<AgentSlug, string> = {
+  planning: "Planning",
+  memory: "Memory",
+  monitoring: "Monitoring",
+  communication: "Communication",
+  decision: "Decision",
+  goal: "Goals",
+  personal_life: "Personal life",
+  research: "Research",
+  automation: "Automation",
+};
 
 export const PRIVACY =
   "To think, ALITA sends your messages and relevant parts of your schedule and memories to Google's Gemini. On the free plan, Google may use that content to improve its products, and people may review it. Don't share passwords, ID numbers or anything you need kept secret. Things you mark private never leave your ALITA database.";

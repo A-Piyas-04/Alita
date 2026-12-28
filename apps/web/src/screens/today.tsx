@@ -2,7 +2,9 @@
 
 import {
   type Approval,
+  type CheckIn,
   type NextItem,
+  type Question,
   type Review,
   type Today,
   clock,
@@ -16,6 +18,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Bell, Check, ChevronRight, Volume2, VolumeX } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { CheckInRow, QuestionBody } from "@/components/chat/question";
+import { useAnswer } from "@/components/chat/thread";
 import { useDialog } from "@/components/dialogs/context";
 import { InsightRow } from "@/components/insight";
 import { OrbitButton } from "@/components/orbit";
@@ -48,19 +52,22 @@ const SOON = 5;
 
 function Day({ day }: { day: Today }) {
   const needs = day.approvals.length + day.attention.length;
-  const quiet = !needs && !day.next.length && !day.brief;
+  const asks = day.check_ins.length + day.questions.length;
+  const quiet = !needs && !day.check_ins.length && !day.next.length && !day.brief;
   return (
     <div className="@container">
       <Hero day={day} quiet={quiet} />
       <div
         className={cx(
           "mt-9 grid items-start gap-x-8 gap-y-9",
-          (needs > 0 || day.suggestion) && !quiet && "@3xl:grid-cols-2",
+          (needs > 0 || asks > 0 || day.suggestion) && !quiet && "@3xl:grid-cols-2",
         )}
       >
-        {(needs > 0 || day.suggestion) && (
+        {(needs > 0 || asks > 0 || day.suggestion) && (
           <div className="space-y-9">
+            {day.check_ins.length > 0 && <HowItWent items={day.check_ins} />}
             {needs > 0 && <NeedsYou day={day} />}
+            {day.questions.length > 0 && <Curious questions={day.questions} />}
             {day.suggestion && (
               <Section title="ALITA suggests">
                 <div className="plate rounded-card p-5">
@@ -125,7 +132,7 @@ function Hero({ day, quiet }: { day: Today; quiet: boolean }) {
               (day.next.length ? `${day.next[0]!.title} is next.` : "Nothing planned.")}
           </p>
           {day.brief ? (
-            <Brief brief={day.brief} />
+            <Brief brief={day.brief} asked={day.check_ins.length > 0} />
           ) : (
             <p className="mt-3 max-w-prose text-muted">
               {quiet ? "Tell me what's on your plate." : freeToday(day)}
@@ -197,6 +204,47 @@ function NeedsYou({ day }: { day: Today }) {
   );
 }
 
+/** Work whose time is over. One at a time, the latest first: that one is still fresh. */
+function HowItWent({ items }: { items: CheckIn[] }) {
+  const [first, ...rest] = [...items].reverse();
+  return (
+    <Section title="How did it go?">
+      <Rows>
+        <CheckInRow key={first!.block_id} item={first!} />
+      </Rows>
+      {rest.length > 0 && (
+        <p className="text-label text-muted">
+          {rest.length === 1 ? "One more after this." : `${rest.length} more after this.`}
+        </p>
+      )}
+    </Section>
+  );
+}
+
+/** What she'd like to know. Answering opens the chat, because she has something to say to it. */
+function Curious({ questions }: { questions: Question[] }) {
+  const answer = useAnswer();
+  const ask = useAsk();
+  const [q] = questions;
+  return (
+    <Section title="I'd like to know">
+      <div className="plate rounded-card p-5">
+        <QuestionBody
+          key={q!.id}
+          id={q!.id}
+          question={q!.question}
+          why={q!.why}
+          options={q!.options}
+          onAnswer={(text) => {
+            answer(q!.id, text);
+            ask(null);
+          }}
+        />
+      </div>
+    </Section>
+  );
+}
+
 const freeToday = (day: Today) =>
   day.usable_minutes ? `You have ${roughly(day.free_minutes)} free today.` : "No work time today.";
 
@@ -229,12 +277,13 @@ const BellLink = ({ count }: { count: number }) => (
   </Link>
 );
 
-function Brief({ brief }: { brief: Review }) {
+/** `asked` when the same questions stand below with their answers beside them. */
+function Brief({ brief, asked }: { brief: Review; asked: boolean }) {
   return (
     <div className="mt-3 max-w-prose space-y-3">
       <p className="whitespace-pre-line">{brief.body}</p>
       {brief.suggestion && <p className="text-muted">{brief.suggestion}</p>}
-      {brief.questions.map((q) => (
+      {(asked ? [] : brief.questions).map((q) => (
         <p key={q} className="text-muted">
           {q}
         </p>

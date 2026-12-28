@@ -40,6 +40,23 @@ export function ChatView({
     el.scrollTo({ top: el.scrollHeight, behavior: follow ? "smooth" : "instant" });
   }, [last, thread.conversation]);
 
+  // What grows at the end, like the team that is asked, stays in sight for whoever was there.
+  const lines = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const [el, list] = [scroller.current, lines.current];
+    if (!el || !list) return;
+    let height = list.offsetHeight;
+    const watch = new ResizeObserver(() => {
+      const grown = list.offsetHeight - height;
+      height = list.offsetHeight;
+      const below = el.scrollHeight - el.clientHeight - el.scrollTop;
+      if (grown > 0 && below > 0 && below <= grown + 48)
+        el.scrollTo({ top: el.scrollHeight, behavior: calm() ? "instant" : "smooth" });
+    });
+    watch.observe(list);
+    return () => watch.disconnect();
+  }, []);
+
   const start = (text: string) => {
     composer.write({ ...composer.read(), [thread.thread]: text });
     focusComposer();
@@ -94,7 +111,7 @@ export function ChatView({
             </Button>
           </div>
         )}
-        <ol className="space-y-3 py-4">
+        <ol ref={lines} className="space-y-3 py-4">
           {messages.map((m, i) => {
             const day = relativeDay(m.created_at, tz);
             const newDay = i === 0 || relativeDay(messages[i - 1]!.created_at, tz) !== day;
@@ -105,6 +122,7 @@ export function ChatView({
                   message={m}
                   said={messages.find((x) => x.id === m.reply_to)?.content}
                   again={thread.again}
+                  answer={(question, text) => thread.send(text, { answering: question })}
                   fresh={Date.parse(m.created_at) > opened}
                 />
               </Fragment>

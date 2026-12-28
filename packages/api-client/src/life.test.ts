@@ -3,9 +3,12 @@ import {
   type Life,
   type Profile,
   SETTINGS_PARTS,
+  LIFE_FORMS,
   insideOf,
   isSettingsPart,
   lifeNow,
+  lifeRow,
+  lifeStart,
 } from "./index";
 
 const life = {
@@ -43,21 +46,37 @@ describe("the Life Hub at a glance", () => {
   });
 });
 
+describe("a time in the week", () => {
+  const week = {
+    responsibilities: [{ id: "r1", title: "Bank" }],
+    rhythms: [{ id: "t1", title: "Bank hours", takes: "own", responsibility_id: "r1" }],
+  } as unknown as Life;
+  it("carries the name of its job into the form", () => {
+    expect(lifeRow(week, "rhythms", "t1")).toMatchObject({ title: "Bank hours", role: "Bank" });
+    expect(lifeRow(week, "rhythms", "gone")).toBeUndefined();
+  });
+  it("only asks which job when it is for one", () => {
+    const role = LIFE_FORMS.rhythms.fields.find((f) => f.as === "role")!;
+    expect(role.as === "role" && role.when(lifeStart("rhythms"))).toBe(true);
+    expect(role.as === "role" && role.when({ takes: "none" })).toBe(false);
+  });
+});
+
 describe("settings by subject", () => {
   const me = {
-    work_start: "09:00:00",
-    work_end: "17:30:00",
+    sleep_start: "23:30:00",
+    sleep_end: "07:00:00",
+    follow_up: "close",
     voice_lang: "en-US",
     tts_enabled: true,
-    briefing_time: "08:15:00",
     quiet_start: "22:00:00",
     autonomy: { move_flexible_blocks: "auto" },
   } as unknown as Profile;
   const says = (id: string) => SETTINGS_PARTS.find((p) => p.id === id)!.now(me);
   it("says where each stands, so most visits end at the list", () => {
-    expect(says("profile")).toBe("Work from 9 AM to 5:30 PM");
+    expect(says("profile")).toBe("Asleep from 11:30 PM to 7 AM");
     expect(says("voice")).toBe("English (US), answers read aloud");
-    expect(says("notifications")).toBe("Brief at 8:15 AM, quiet from 10 PM");
+    expect(says("notifications")).toBe("I follow up closely, quiet from 10 PM");
     expect(says("autonomy")).toBe("I move flexible work by myself");
   });
   it("knows its own addresses only", () => {

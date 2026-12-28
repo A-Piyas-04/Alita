@@ -5,7 +5,17 @@ import { calls } from "@/lib/data";
 import { DialogContext } from "../dialogs/context";
 import { ResultCard } from "./card";
 
-jest.mock("@/lib/data", () => ({ calls: { undo: jest.fn(async () => ({})) } }));
+jest.mock("@/lib/api", () => ({ api: {} }));
+jest.mock("@/lib/data", () => ({
+  ...jest.requireActual("@/lib/data"),
+  useLife: () => ({ data: undefined }),
+  calls: {
+    undo: jest.fn(async () => ({})),
+    checkIn: jest.fn(async () => ({ content: "Good.", cards: [] })),
+    skipQuestion: jest.fn(async () => ({})),
+  },
+}));
+const answer = jest.fn();
 
 const card: Card = {
   type: "task_updated",
@@ -27,7 +37,7 @@ async function show(patch: Partial<Card>) {
   await render(
     <QueryClientProvider client={client}>
       <DialogContext value={open}>
-        <ResultCard card={{ ...card, ...patch }} />
+        <ResultCard card={{ ...card, ...patch }} answer={answer} />
       </DialogContext>
     </QueryClientProvider>,
   );
@@ -54,4 +64,28 @@ test("what's already settled offers nothing more", async () => {
   await show({ state: "undone" });
   expect(screen.getByText("Undone")).toBeTruthy();
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+test("a question is answered with one tap, or skipped", async () => {
+  await show({
+    type: "question",
+    entity_id: "q1",
+    title: "When do you think best?",
+    actions: [
+      { kind: "answer", label: "Mornings", target: "q1" },
+      { kind: "answer", label: "Evenings", target: "q1" },
+      { kind: "skip", label: "Skip", target: "q1" },
+    ],
+    undo_activity_id: null,
+  });
+  await fireEvent.press(screen.getByRole("button", { name: "Evenings" }));
+  expect(answer).toHaveBeenCalledWith("q1", "Evenings");
+  await fireEvent.press(screen.getByRole("button", { name: "Skip" }));
+  expect(calls.skipQuestion).toHaveBeenCalledWith("q1");
+});
+
+test("planned work asks how it went", async () => {
+  await show({ type: "check_in", entity_id: "b1", title: "Audit", undo_activity_id: null });
+  await fireEvent.press(screen.getByRole("button", { name: "Didn't get to it" }));
+  expect(calls.checkIn).toHaveBeenCalledWith("b1", "missed");
 });

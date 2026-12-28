@@ -1,4 +1,4 @@
-import { NUDGES, WEEKDAYS, clock, midSentence, relativeDay } from "@alita/api-client";
+import { FOLLOW_UP, NUDGES, WEEKDAYS, clock, midSentence, relativeDay } from "@alita/api-client";
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { Select, TimeInput } from "@/components/form";
@@ -71,6 +71,13 @@ export function NotificationsPart({ me, save }: Part) {
           Pause for a day
         </Button>
       )}
+      <Select
+        label="How closely should I follow up?"
+        hint={FOLLOW_UP.find((f) => f.value === me.follow_up)!.hint}
+        value={me.follow_up}
+        onChange={(follow_up) => save({ follow_up })}
+        options={FOLLOW_UP}
+      />
       <Pair>
         <TimeInput
           label="Quiet from"

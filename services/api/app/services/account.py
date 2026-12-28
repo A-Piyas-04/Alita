@@ -221,6 +221,7 @@ def upcoming(tx: Tx, now: datetime) -> m.Reminders:
             route=r.route,
             urgent=r.urgent,
             task_id=r.task_id,
+            check_in=UUID(r.entity_id) if r.kind == "check_in" and r.entity_id else None,
         )
         for r in kept
     ]

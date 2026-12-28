@@ -1,15 +1,14 @@
-import { clock } from "./time";
 import type { Profile } from "./types";
 import { LANGUAGES } from "./voice";
-
-const said = (time: string) => clock(`2026-01-01T${time.slice(0, 5)}:00Z`, "UTC");
+import { saidTime as said } from "./week";
+import { FOLLOW_UP } from "./words";
 
 /** Settings by subject. Each says where it stands, so most visits end at the list. */
 export const SETTINGS_PARTS = [
   {
     id: "profile",
     label: "You and your time",
-    now: (me: Profile) => `Work from ${said(me.work_start)} to ${said(me.work_end)}`,
+    now: (me: Profile) => `Asleep from ${said(me.sleep_start)} to ${said(me.sleep_end)}`,
   },
   {
     id: "voice",
@@ -20,7 +19,8 @@ export const SETTINGS_PARTS = [
   {
     id: "notifications",
     label: "Notifications",
-    now: (me: Profile) => `Brief at ${said(me.briefing_time)}, quiet from ${said(me.quiet_start)}`,
+    now: (me: Profile) =>
+      `I follow up ${FOLLOW_UP.find((f) => f.value === me.follow_up)!.label.toLowerCase()}, quiet from ${said(me.quiet_start)}`,
   },
   {
     id: "autonomy",

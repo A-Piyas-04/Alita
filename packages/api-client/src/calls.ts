@@ -1,6 +1,14 @@
 import { type Api, newId, unwrap } from "./client";
 import type { components, paths } from "./schema";
-import type { AgentSlug, ApprovalEdit, Memory, ProfilePatch, TaskIn, TaskPatch } from "./types";
+import type {
+  AgentSlug,
+  ApprovalEdit,
+  HowItWent,
+  Memory,
+  ProfilePatch,
+  TaskIn,
+  TaskPatch,
+} from "./types";
 
 type S = components["schemas"];
 type Scope = S["ReplanIn"]["scope"];
@@ -14,6 +22,7 @@ export interface LifeKinds {
   people: { in: S["PersonIn"]; patch: S["PersonPatch"] };
   habits: { in: S["HabitIn"]; patch: S["HabitPatch"] };
   decisions: { in: S["DecisionIn"]; patch: S["DecisionPatch"] };
+  rhythms: { in: S["RhythmIn"]; patch: S["RhythmPatch"] };
 }
 export type LifeKind = keyof LifeKinds;
 
@@ -34,6 +43,7 @@ export function createCalls(api: Api) {
     people: "person_id",
     habits: "habit_id",
     decisions: "decision_id",
+    rhythms: "rhythm_id",
   };
   const lifePath = (kind: LifeKind) => `/v1/${kind}/{${idName[kind]}}`;
 
@@ -61,6 +71,9 @@ export function createCalls(api: Api) {
           params: { path: { conversation_id }, query: { before, limit: 30 } },
         }),
       ),
+
+    skipQuestion: (question_id: string) =>
+      unwrap(api.POST("/v1/questions/{question_id}/skip", { params: { path: { question_id } } })),
 
     transcribe: (audio: Blob, language: string) =>
       unwrap(
@@ -126,6 +139,14 @@ export function createCalls(api: Api) {
       unwrap(api.POST("/v1/blocks", { params: { header: once() }, body })),
     updateBlock: (block_id: string, body: S["BlockPatch"]) =>
       unwrap(api.PATCH("/v1/blocks/{block_id}", { params: { path: { block_id } }, body })),
+    /** How planned work went. She answers in the chat, and plans again what didn't happen. */
+    checkIn: (block_id: string, how: HowItWent) =>
+      unwrap(
+        api.POST("/v1/blocks/{block_id}/check-in", {
+          params: { path: { block_id } },
+          body: { how },
+        }),
+      ),
     deleteBlock: (block_id: string) =>
       unwrap(api.DELETE("/v1/blocks/{block_id}", { params: { path: { block_id } } })),
 
@@ -188,6 +209,8 @@ export function createCalls(api: Api) {
 
     // ---- trust
     agents: () => unwrap(api.GET("/v1/agents")),
+    /** Which of them are thinking at this very moment. */
+    working: () => unwrap(api.GET("/v1/agents/working")),
     updateAgent: (slug: AgentSlug, body: S["AgentPatch"]) =>
       unwrap(api.PATCH("/v1/agents/{slug}", { params: { path: { slug } }, body })),
     runs: (slug: AgentSlug, cursor?: string) =>

@@ -11,4 +11,5 @@ export * from "./thinking";
 export * from "./time";
 export * from "./types";
 export * from "./voice";
+export * from "./week";
 export * from "./words";

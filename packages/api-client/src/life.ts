@@ -3,7 +3,14 @@ import type { Habit, Life } from "./types";
 
 /** What each thing in the Life Hub asks for. Both apps draw their forms from this. */
 export type LifeForm =
-  "areas" | "responsibilities" | "goals" | "projects" | "people" | "habits" | "decisions";
+  | "areas"
+  | "responsibilities"
+  | "goals"
+  | "projects"
+  | "people"
+  | "habits"
+  | "decisions"
+  | "rhythms";
 export type LifeValues = Record<string, unknown>;
 export type LifeShape =
   | {
@@ -23,6 +30,7 @@ export type LifeShape =
       per?: number;
     }
   | { as: "switch"; key: string; label: string; hint?: string }
+  | { as: "role"; key: string; label: string; hint: string; when: (form: LifeValues) => boolean }
   | { as: "area" | "days" | "length" | "goal"; key: string };
 
 export interface LifeFormOf {
@@ -32,6 +40,8 @@ export interface LifeFormOf {
   start: LifeValues;
   fields: readonly LifeShape[];
   archive: string;
+  /** What to say once it's gone. Most things are only archived. */
+  gone?: string;
 }
 
 const AREA: LifeShape = { as: "area", key: "area_id" };
@@ -179,6 +189,36 @@ export const LIFE_FORMS: Record<Exclude<LifeForm, "decisions">, LifeFormOf> = {
       { as: "switch", key: "active", label: "Keep a place for it in my week" },
     ],
   },
+  rhythms: {
+    one: "time in my week",
+    name: "title",
+    ask: "What do you call this time?",
+    start: { takes: "own", days: [1, 2, 3, 4, 5], starts: "09:00", ends: "17:00" },
+    archive: "Take it out of my week",
+    gone: "It's out of your week.",
+    fields: [
+      {
+        as: "pick",
+        key: "takes",
+        label: "What may I plan in it?",
+        options: [
+          ["own", "Only work for one job or role"],
+          ["any", "Anything I need to do"],
+          ["none", "Nothing. This time stays free"],
+        ],
+      },
+      {
+        as: "role",
+        key: "role",
+        label: "Which job or role?",
+        hint: "A new name adds a new role.",
+        when: (form) => form.takes === "own",
+      },
+      { as: "days", key: "days" },
+      { as: "time", key: "starts", label: "From" },
+      { as: "time", key: "ends", label: "Until", hint: "Past midnight is fine." },
+    ],
+  },
 };
 
 export const readValue = (values: LifeValues, key: string): unknown => {
@@ -201,6 +241,7 @@ export const LIFE_TYPES: { type: LifeForm; label: string; hint: string }[] = [
   { type: "projects", label: "Project", hint: "Work with an end" },
   { type: "people", label: "Person", hint: "Someone who matters" },
   { type: "habits", label: "Habit", hint: "Something you do regularly" },
+  { type: "rhythms", label: "Time in your week", hint: "A job's hours, free evenings" },
   { type: "decisions", label: "Decision", hint: "A question you're weighing" },
   { type: "areas", label: "Area", hint: "A part of your life" },
 ];
@@ -284,6 +325,18 @@ export function inArea(life: Life, area: string | null, known?: Set<string>): Li
 
 const shortDate = (day: string) => `${Number(day.slice(8))} ${monthName(day)}`;
 
+/** One thing as its form shows it: a time in the week carries the name of its job. */
+export function lifeRow(
+  life: Life,
+  type: Exclude<LifeForm, "decisions">,
+  id?: string,
+): LifeValues | undefined {
+  const row = (life[type] as { id: string }[]).find((x) => x.id === id) as LifeValues | undefined;
+  if (!row || type !== "rhythms") return row;
+  const role = life.responsibilities.find((r) => r.id === row.responsibility_id)?.title ?? null;
+  return { ...row, role };
+}
+
 /** What was filled in, ready to send. */
 export const lifeStart = (type: Exclude<LifeForm, "decisions">, row?: LifeValues): LifeValues => {
   const kind = LIFE_FORMS[type];
@@ -299,6 +352,7 @@ const ONE: Record<LifeForm, string> = {
   people: "person",
   habits: "habit",
   decisions: "decision",
+  rhythms: "time",
 };
 /** "2 projects, 1 goal": enough to know whether to open it. */
 export const insideOf = (groups: readonly LifeGroup[]) =>

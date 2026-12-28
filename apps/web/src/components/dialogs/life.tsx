@@ -11,6 +11,7 @@ import {
   type LifeValues,
   REPEAT_DAYS,
   changed,
+  lifeRow,
   lifeStart,
   readValue,
   writeValue,
@@ -36,7 +37,10 @@ export function LifeDialog({
     <Dialog title={id ? one[0]!.toUpperCase() + one.slice(1) : `New ${one}`} onClose={onClose}>
       <Show query={life}>
         {(data) => {
-          const row = id ? (data[type] as { id: string }[]).find((x) => x.id === id) : undefined;
+          const row =
+            type === "decisions"
+              ? data.decisions.find((d) => d.id === id)
+              : lifeRow(data, type, id);
           if (id && !row) return <p className="text-muted">That&apos;s gone, or archived.</p>;
           return type === "decisions" ? (
             <DecisionForm decision={row as Decision | undefined} onClose={onClose} />
@@ -81,7 +85,7 @@ function ThingForm({
   );
   const archive = useAction(() => calls.archiveLife(type, id!), {
     refresh: ["life", "planner", "today"],
-    say: "Archived. Nothing is lost.",
+    say: kind.gone ?? "Archived. Nothing is lost.",
     onDone: onClose,
   });
   return (
@@ -104,15 +108,17 @@ function ThingForm({
           />
         )}
       </Field>
-      {kind.fields.map((f) => (
-        <One
-          key={f.key}
-          shape={f}
-          value={readValue(form, f.key)}
-          set={(v) => set(f.key, v)}
-          life={life}
-        />
-      ))}
+      {kind.fields
+        .filter((f) => f.as !== "role" || f.when(form))
+        .map((f) => (
+          <One
+            key={f.key}
+            shape={f}
+            value={readValue(form, f.key)}
+            set={(v) => set(f.key, v)}
+            life={life}
+          />
+        ))}
       <Actions>
         <Button type="submit" look="primary" busy={save.isPending}>
           {id ? "Save changes" : `Add ${kind.one}`}
@@ -152,6 +158,30 @@ function One({
             .filter((g) => g.status === "active" || g.id === value)
             .map((g) => ({ id: g.id, name: g.title }))}
         />
+      );
+    case "role":
+      return (
+        <Field label={f.label} hint={f.hint}>
+          {(p) => (
+            <>
+              <Input
+                {...p}
+                required
+                maxLength={300}
+                list={`${p.id}-roles`}
+                value={String(value ?? "")}
+                onChange={(e) => set(e.target.value || null)}
+              />
+              <datalist id={`${p.id}-roles`}>
+                {life.responsibilities
+                  .filter((r) => r.status !== "archived")
+                  .map((r) => (
+                    <option key={r.id} value={r.title} />
+                  ))}
+              </datalist>
+            </>
+          )}
+        </Field>
       );
     case "days":
       return (

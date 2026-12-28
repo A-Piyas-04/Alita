@@ -1,9 +1,11 @@
 import { type Profile, REPEAT_DAYS } from "@alita/api-client";
+import { router } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 import { Chips, Select, TimeInput } from "@/components/form";
 import { T } from "@/components/text";
-import { Field, Input, Stack, Toggle } from "@/components/ui";
+import { Button, Field, Input, Stack, Toggle } from "@/components/ui";
+import { useLife } from "@/lib/data";
 import { phoneZone, zoneName, zones } from "@/lib/zones";
 import type { Part } from "@/lib/save";
 
@@ -22,6 +24,7 @@ export function ProfilePart({ me, save }: Part) {
   const [name, setName] = useState(me.display_name);
   const [here] = useState(phoneZone);
   const [all] = useState(() => zones(me.timezone));
+  const known = useLife().data?.rhythms.length !== 0;
   return (
     <Stack>
       <Field label="What should I call you?">
@@ -42,14 +45,6 @@ export function ProfilePart({ me, save }: Part) {
       />
       <Pair>
         <TimeInput
-          label="Work starts"
-          value={me.work_start}
-          onChange={(v) => save({ work_start: v })}
-        />
-        <TimeInput label="Work ends" value={me.work_end} onChange={(v) => save({ work_end: v })} />
-      </Pair>
-      <Pair>
-        <TimeInput
           label="Asleep from"
           value={me.sleep_start}
           onChange={(v) => save({ sleep_start: v })}
@@ -66,6 +61,27 @@ export function ProfilePart({ me, save }: Part) {
         value={me.weekend_days}
         onChange={(days) => save({ weekend_days: [...days].sort((a, b) => a - b) })}
       />
+      <Stack gap={12} style={{ alignItems: "flex-start" }}>
+        <T tone="muted">Each job has its own hours, and some time stays free. That is your week.</T>
+        <Button small onPress={() => router.navigate("/life?tab=week")}>
+          Open my ordinary week
+        </Button>
+      </Stack>
+      {!known && (
+        <Stack gap={12}>
+          <T size="label" tone="muted">
+            Until I know your week, I plan between these hours.
+          </T>
+          <Pair>
+            <TimeInput
+              label="From"
+              value={me.work_start}
+              onChange={(v) => save({ work_start: v })}
+            />
+            <TimeInput label="Until" value={me.work_end} onChange={(v) => save({ work_end: v })} />
+          </Pair>
+        </Stack>
+      )}
       <Toggle
         ruled
         label="Plan work on weekends too"

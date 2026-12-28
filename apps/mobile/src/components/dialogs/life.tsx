@@ -9,6 +9,7 @@ import {
   type LifeValues,
   REPEAT_DAYS,
   changed,
+  lifeRow,
   lifeStart,
   readValue,
   sentence,
@@ -38,7 +39,10 @@ export function LifeDialog({
     <Sheet title={id ? sentence(one) : `New ${one}`} onClose={onClose}>
       <Show query={life}>
         {(data) => {
-          const row = id ? (data[type] as { id: string }[]).find((x) => x.id === id) : undefined;
+          const row =
+            type === "decisions"
+              ? data.decisions.find((d) => d.id === id)
+              : lifeRow(data, type, id);
           if (id && !row) return <T tone="muted">That’s gone, or archived.</T>;
           return type === "decisions" ? (
             <DecisionForm decision={row as Decision | undefined} onClose={onClose} />
@@ -83,7 +87,7 @@ function ThingForm({
   );
   const archive = useAction(() => calls.archiveLife(type, id!), {
     refresh: ["life", "planner", "today"],
-    say: "Archived. Nothing is lost.",
+    say: kind.gone ?? "Archived. Nothing is lost.",
     onDone: onClose,
   });
   const name = String(form[kind.name] ?? "");
@@ -98,15 +102,17 @@ function ThingForm({
           onChangeText={(v) => set(kind.name, v)}
         />
       </Field>
-      {kind.fields.map((f) => (
-        <One
-          key={f.key}
-          shape={f}
-          value={readValue(form, f.key)}
-          set={(v) => set(f.key, v)}
-          life={life}
-        />
-      ))}
+      {kind.fields
+        .filter((f) => f.as !== "role" || f.when(form))
+        .map((f) => (
+          <One
+            key={f.key}
+            shape={f}
+            value={readValue(form, f.key)}
+            set={(v) => set(f.key, v)}
+            life={life}
+          />
+        ))}
       <Wrap>
         <Button
           look="primary"
@@ -154,6 +160,8 @@ function One({
             .map((g) => ({ id: g.id, name: g.title }))}
         />
       );
+    case "role":
+      return <RoleInput shape={f} value={value as string | null} set={set} life={life} />;
     case "days":
       return (
         <Chips
@@ -203,6 +211,40 @@ function One({
         </Field>
       );
   }
+}
+
+/** One that exists is a tap away. Any other name becomes a new one. */
+function RoleInput({
+  shape: f,
+  value,
+  set,
+  life,
+}: {
+  shape: Extract<LifeShape, { as: "role" }>;
+  value: string | null;
+  set: (value: string | null) => void;
+  life: Life;
+}) {
+  const others = life.responsibilities.filter((r) => r.status !== "archived" && r.title !== value);
+  return (
+    <Field label={f.label} hint={f.hint}>
+      <Input
+        accessibilityLabel={f.label}
+        maxLength={300}
+        value={value ?? ""}
+        onChangeText={(v) => set(v || null)}
+      />
+      {others.length > 0 && (
+        <Wrap style={{ marginTop: 8 }}>
+          {others.map((r) => (
+            <Button key={r.id} small onPress={() => set(r.title)}>
+              {r.title}
+            </Button>
+          ))}
+        </Wrap>
+      )}
+    </Field>
+  );
 }
 
 function NumberInput({

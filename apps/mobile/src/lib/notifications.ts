@@ -1,4 +1,4 @@
-import { newId } from "@alita/api-client";
+import { HOW_IT_WENT, newId } from "@alita/api-client";
 import * as BackgroundTask from "expo-background-task";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
@@ -44,6 +44,14 @@ export async function prepare() {
     { identifier: "done", buttonTitle: "Done", options: { opensAppToForeground: false } },
     { identifier: "later", buttonTitle: "In an hour", options: { opensAppToForeground: false } },
   ]);
+  await Notifications.setNotificationCategoryAsync(
+    "check_in",
+    HOW_IT_WENT.map(({ value, label }) => ({
+      identifier: value,
+      buttonTitle: label,
+      options: { opensAppToForeground: false },
+    })),
+  );
 }
 
 // ---------------------------------------------------------------- one mode, never both
@@ -77,8 +85,8 @@ export async function refill() {
       content: {
         title: r.title,
         body: r.body,
-        data: { route: r.route, task_id: r.task_id },
-        categoryIdentifier: r.task_id ? "task" : undefined,
+        data: { route: r.route, task_id: r.task_id, check_in: r.check_in },
+        categoryIdentifier: r.check_in ? "check_in" : r.task_id ? "task" : undefined,
       },
       trigger: said
         ? { channelId }
@@ -150,7 +158,7 @@ export async function releaseDevice() {
 
 // ---------------------------------------------------------------- what the user does with one
 type Response = Notifications.NotificationResponse;
-type Payload = { route?: unknown; task_id?: unknown };
+type Payload = { route?: unknown; task_id?: unknown; check_in?: unknown };
 
 /** With the app closed Android hands over the payload as text. The library unpacks it only later. */
 function payload({ content }: Response["notification"]["request"]): Payload {
@@ -177,6 +185,12 @@ async function act({ actionIdentifier, notification }: Response) {
   const { content, identifier } = notification.request;
   const data = payload(notification.request);
   const task = data.task_id;
+  const how = HOW_IT_WENT.find((h) => h.value === actionIdentifier)?.value;
+  if (how && typeof data.check_in === "string") {
+    await calls.checkIn(data.check_in, how);
+    await Notifications.dismissNotificationAsync(identifier);
+    return;
+  }
   if (actionIdentifier === "done" && typeof task === "string") {
     await calls.completeTask(task);
     await Notifications.dismissNotificationAsync(identifier);

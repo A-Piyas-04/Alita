@@ -28,6 +28,7 @@ def _post(url: str, body: Any) -> Any:
 
 def message(row: Row, token: str, detail: bool) -> dict[str, Any]:
     data = row["data"]
+    about = data.get("block_id") if data.get("kind") == "check_in" else None
     return {
         "to": token,
         "title": row["title"] if detail else "ALITA",
@@ -36,9 +37,10 @@ def message(row: Row, token: str, detail: bool) -> dict[str, Any]:
             "route": data.get("route"),
             "notification_id": str(row["id"]),
             "task_id": data.get("task_id"),
+            "check_in": about,
         },
         "channelId": "urgent" if row["urgent"] else "default",
-        "categoryId": "task" if data.get("task_id") else None,
+        "categoryId": "check_in" if about else "task" if data.get("task_id") else None,
         "priority": "high" if row["urgent"] else "default",
         "sound": "default",
     }

@@ -1,3 +1,5 @@
+import type { Message } from "./types";
+
 export interface VoiceLike {
   id: string;
   name: string;
@@ -45,3 +47,9 @@ export const LANGUAGES = [
   { code: "en-GB", label: "English (UK)" },
   { code: "bn-BD", label: "বাংলা (Bangla)" },
 ] as const;
+
+/** What a message sounds like: her words, and what she asks on a card. The rest is for the eyes. */
+export const aloud = (m: Pick<Message, "content" | "cards">) =>
+  [m.content, ...m.cards.filter((c) => c.type === "question" && !c.state).map((c) => c.title)]
+    .filter(Boolean)
+    .join(" ");

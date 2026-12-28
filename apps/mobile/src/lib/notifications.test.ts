@@ -17,6 +17,7 @@ jest.mock("./data", () => ({
     saveDevice: jest.fn(),
     dropDevice: jest.fn(),
     completeTask: jest.fn(),
+    checkIn: jest.fn(),
   },
 }));
 jest.mock("expo-background-task", () => ({
@@ -60,6 +61,7 @@ const reminder = (key: string, minutes: number, task_id: string | null = null) =
   route: "/today",
   urgent: false,
   task_id,
+  check_in: null as string | null,
 });
 
 const plan = (...items: ReturnType<typeof reminder>[]) =>
@@ -121,8 +123,8 @@ test("what the server already decided to say is said once", async () => {
 });
 
 let shown = 0;
-const response = (actionIdentifier: string, raw = false) => {
-  const data = { task_id: "t1", route: "/planner" };
+const response = (actionIdentifier: string, raw = false, more: object = {}) => {
+  const data = { task_id: "t1", route: "/planner", ...more };
   const content = raw ? { dataString: JSON.stringify(data) } : { data };
   return {
     actionIdentifier,
@@ -141,6 +143,17 @@ test("Done finishes the task, a tap opens the right screen", async () => {
 test("Done works with the app closed, where Android hands over the raw text", async () => {
   await answer(response("done", true));
   expect(calls.completeTask).toHaveBeenCalledWith("t1");
+});
+
+test("how it went can be said on the notification itself", async () => {
+  plan({ ...reminder("check:1", 30), check_in: "b1" });
+  await syncDevice();
+  expect(mockPlanned.get("check:1")).toMatchObject({
+    content: { categoryIdentifier: "check_in", data: { check_in: "b1" } },
+  });
+  await answer(response("missed", true, { check_in: "b1" }));
+  expect(calls.checkIn).toHaveBeenCalledWith("b1", "missed");
+  expect(calls.completeTask).not.toHaveBeenCalled();
 });
 
 test("one press counts once, also when Android reports it twice", async () => {

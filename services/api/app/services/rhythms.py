@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
+from uuid import UUID
 
 from ..db import Row, Tx
 from ..errors import ApiError
+from . import entities
 
 MAX_RHYTHMS = 40
 
@@ -14,6 +16,12 @@ MAX_RHYTHMS = 40
 def check(tx: Tx, values: Mapping[str, Any], current: Row | None = None) -> dict[str, Any]:
     """The rules a person would expect, said in words before the database says them in codes."""
     data = dict(values)
+    role = data.pop("role", None)
+    if (data.get("takes") or (current or {}).get("takes")) == "own":
+        if role:
+            data["responsibility_id"] = role_named(tx, role)
+    elif data.get("takes"):
+        data["responsibility_id"] = None
     after = {**(current or {}), **data}
     if after.get("starts") == after.get("ends"):
         raise ApiError("invalid", "The end has to be a different time from the start.")
@@ -28,3 +36,17 @@ def check(tx: Tx, values: Mapping[str, Any], current: Row | None = None) -> dict
     ):
         raise ApiError("invalid", "That's a very full week. Change one of these times instead.")
     return data
+
+
+def role_named(tx: Tx, title: str) -> UUID:
+    """Hours for a job nobody mentioned yet: then the job exists."""
+    row = (
+        tx.one(
+            """select id from responsibilities where user_id = %(uid)s and status <> 'archived'
+             and lower(title) = lower(%(title)s) order by (status = 'active') desc, created_at
+           limit 1""",
+            {"title": title},
+        )
+        or entities.create(tx, "responsibility", {"title": title})[0]
+    )
+    return UUID(str(row["id"]))

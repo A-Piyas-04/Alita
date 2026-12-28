@@ -2,6 +2,7 @@ import {
   type AgentSlug,
   type ChatOut,
   type Message,
+  aloud,
   keys,
   newId,
   thinkingAbout,
@@ -24,6 +25,12 @@ import { speaker } from "./voice";
 export const chosen = createStored<Record<string, string>>("thread", {});
 const FRESH = "new:";
 
+interface SendOptions {
+  voice?: boolean;
+  harder?: boolean;
+  /** The question this answers. */
+  answering?: string;
+}
 type Page = { items: Message[]; next_cursor?: string | null };
 type Pages = InfiniteData<Page, string | undefined>;
 
@@ -50,7 +57,7 @@ export function useDelivery() {
           predicate: (q) => !["messages", "conversations", "me"].includes(String(q.queryKey[0])),
         });
       void client.invalidateQueries({ queryKey: keys.usage });
-      if (me?.tts_enabled && out.reply) speaker.say(out.reply.content, me.voice_lang, me.tts_voice);
+      if (me?.tts_enabled && out.reply) speaker.say(aloud(out.reply), me.voice_lang, me.tts_voice);
     },
     [client, me],
   );
@@ -63,6 +70,30 @@ export function useDelivery() {
     [land],
   );
   return { go, land };
+}
+
+/** Answers something she asked, from any screen. It lands in the conversation she asked it in. */
+export function useAnswer() {
+  const thread = threadOf(null);
+  const { go } = useDelivery();
+  return useCallback(
+    (question: string, text: string) => {
+      speaker.stop();
+      void go(
+        put({
+          thread,
+          conversation: null,
+          fresh: null,
+          text,
+          voice: false,
+          harder: false,
+          agent: null,
+          answering: question,
+        }),
+      );
+    },
+    [go, thread],
+  );
 }
 
 export function useThread(agent: AgentSlug | null) {
@@ -95,9 +126,9 @@ export function useThread(agent: AgentSlug | null) {
     [thread],
   );
   const send = useCallback(
-    (text: string, { voice = false, harder = false } = {}) => {
+    (text: string, { voice = false, harder = false, answering }: SendOptions = {}) => {
       speaker.stop();
-      void go(put({ thread, conversation, fresh, text, voice, harder, agent }));
+      void go(put({ thread, conversation, fresh, text, voice, harder, agent, answering }));
     },
     [go, thread, conversation, fresh, agent],
   );

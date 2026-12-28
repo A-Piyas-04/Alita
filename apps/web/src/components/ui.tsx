@@ -293,7 +293,7 @@ export function Tabs<T extends string>({
             data-on={o.value === value || undefined}
             onClick={() => onChange(o.value)}
             className={cx(
-              "relative inline-flex min-h-9 shrink-0 items-center gap-2 rounded-[11px] px-4 text-label font-medium transition-colors duration-(--motion-base) pointer-coarse:min-h-11",
+              "relative inline-flex min-h-9 shrink-0 items-center gap-2 rounded-[11px] px-3.5 text-label font-medium transition-colors duration-(--motion-base) sm:px-4 pointer-coarse:min-h-11",
               o.value === value ? "text-ink" : "text-muted hover:text-ink",
             )}
           >

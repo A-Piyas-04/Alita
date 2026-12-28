@@ -1,4 +1,4 @@
-import { type Message, clock, messageOf } from "@alita/api-client";
+import { type Message, aloud, clock, messageOf } from "@alita/api-client";
 import * as Clipboard from "expo-clipboard";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
@@ -45,11 +45,13 @@ export function MessageRow({
   message: m,
   said,
   again,
+  answer,
 }: {
   message: Message;
   /** What the user had said, for cards that offer to save it by hand. */
   said?: string;
   again: (m: Message) => Promise<void>;
+  answer: (question: string, text: string) => void;
 }) {
   const tz = useTz();
   const mine = m.role === "user";
@@ -72,7 +74,13 @@ export function MessageRow({
       {m.cards.length > 0 && (
         <View style={{ gap: 12, paddingTop: 8 }} accessibilityLabel="What changed">
           {m.cards.map((c, i) => (
-            <ResultCard key={i} card={c} said={said} order={fresh ? i : undefined} />
+            <ResultCard
+              key={i}
+              card={c}
+              said={said}
+              answer={answer}
+              order={fresh ? i : undefined}
+            />
           ))}
         </View>
       )}
@@ -137,7 +145,7 @@ function Tools({ message: m, onClose }: { message: Message; onClose: () => void 
         row(speaking ? "Stop reading" : "Read aloud", () =>
           speaking
             ? speaker.stop()
-            : speaker.say(m.content, me?.voice_lang ?? "en-US", me?.tts_voice),
+            : speaker.say(aloud(m), me?.voice_lang ?? "en-US", me?.tts_voice),
         )}
       {m.role === "user" &&
         row("Remember this", () =>

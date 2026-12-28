@@ -1,5 +1,5 @@
 import { Image, StyleSheet, View } from "react-native";
-import Svg, { Ellipse, G } from "react-native-svg";
+import Svg, { Defs, Ellipse, G, Line, Pattern, Rect } from "react-native-svg";
 import brushed from "@/assets/images/brushed.webp";
 import { useColors } from "@/lib/theme";
 
@@ -44,6 +44,18 @@ export function Engraved() {
     </Svg>
   );
 }
+
+/** Time that is kept free. */
+export const Hatch = ({ id, color }: { id: string; color: string }) => (
+  <Svg style={StyleSheet.absoluteFill}>
+    <Defs>
+      <Pattern id={id} width={8} height={8} patternUnits="userSpaceOnUse">
+        <Line x1={0} y1={8} x2={8} y2={0} stroke={color} strokeWidth={1} opacity={0.7} />
+      </Pattern>
+    </Defs>
+    <Rect width="100%" height="100%" fill={`url(#${id})`} />
+  </Svg>
+);
 
 const styles = StyleSheet.create({
   metal: { position: "absolute", width: "100%", height: "100%" },

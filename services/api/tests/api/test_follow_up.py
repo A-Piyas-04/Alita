@@ -8,6 +8,7 @@ from typing import Any
 import psycopg
 
 from app.ai.fake import FakeProvider
+from app.delivery import push
 from app.jobs import worker
 from tests.conftest import Person, dhaka
 
@@ -48,6 +49,9 @@ def test_start_check_in_and_one_tap(a: Person, sql: Sql, at: Callable[..., Any])
     asked = told(sql, "check_in")
     assert [n["title"] for n in asked] == ["How did Audit go?"]
     assert asked[0]["data"]["block_id"] == b["id"]
+    row = {"id": "n1", "title": "How did Audit go?", "body": "", "urgent": False}
+    sent = push.message({**row, "data": asked[0]["data"]}, "token", True)
+    assert (sent["categoryId"], sent["data"]["check_in"]) == ("check_in", b["id"])
     message = last(a)
     assert asked[0]["data"]["route"] == f"/chat?conversation={message['conversation_id']}"
     card = message["cards"][0]
@@ -116,7 +120,8 @@ def test_three_unanswered_and_she_stops_asking(a: Person, sql: Sql, at: Callable
     for b in made[:2]:
         a.post(f"/blocks/{b['id']}/check-in", {"how": "finished"})
     block(a, "One more", dhaka(11, 21, 30), dhaka(11, 22))
-    assert "How did One more go?" in [r["title"] for r in a.get("/reminders/upcoming")["items"]]
+    planned = {r["title"]: r for r in a.get("/reminders/upcoming")["items"]}
+    assert planned["How did One more go?"]["check_in"], "a phone can offer the answers"
 
 
 def test_words_do_the_same_as_taps(a: Person, fake: FakeProvider, at: Callable[..., Any]) -> None:

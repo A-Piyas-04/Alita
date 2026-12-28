@@ -4,6 +4,7 @@ import {
   type AgentSlug,
   type ChatOut,
   type Message,
+  aloud,
   keepLooking,
   keys,
   newId,
@@ -26,14 +27,81 @@ import { speaker } from "@/lib/voice";
 export const chosen = createStored<Record<string, string>>("alita-thread", {});
 const FRESH = "new:";
 
+interface SendOptions {
+  voice?: boolean;
+  harder?: boolean;
+  /** The question this answers. */
+  answering?: string;
+}
 type Page = { items: Message[]; next_cursor?: string | null };
 type Pages = InfiniteData<Page, string | undefined>;
 
-export function useThread(agent: AgentSlug | null) {
+/** Sends what's in the box, and puts the answer straight into the open chat. */
+function useDelivery(thread: string) {
   const client = useQueryClient();
-  const online = useOnline();
   const me = useMe().data;
+  const land = useCallback(
+    (out: ChatOut) => {
+      const fresh = out.reply ? [out.user_message, out.reply] : [out.user_message];
+      const key = [...keys.messages, out.conversation_id];
+      client.setQueryData<Pages>(key, (old) => {
+        if (!old) return { pages: [{ items: fresh, next_cursor: null }], pageParams: [undefined] };
+        const ids = new Set(fresh.map((m) => m.id));
+        const [first, ...rest] = old.pages as [Page, ...Page[]];
+        const items = [...first.items.filter((m) => !ids.has(m.id)), ...fresh];
+        return { ...old, pages: [{ ...first, items }, ...rest] };
+      });
+      if (chosen.read()[thread] !== out.conversation_id)
+        chosen.write({ ...chosen.read(), [thread]: out.conversation_id });
+      void client.invalidateQueries({ queryKey: keys.conversations });
+      // Whatever she did shows up everywhere, even if the live connection is down.
+      if (out.reply?.cards.length)
+        void client.invalidateQueries({
+          predicate: (q) => !["messages", "conversations", "me"].includes(String(q.queryKey[0])),
+        });
+      void client.invalidateQueries({ queryKey: keys.usage });
+      if (me?.tts_enabled && out.reply) speaker.say(aloud(out.reply), me.voice_lang, me.tts_voice);
+    },
+    [client, me, thread],
+  );
+  const go = useCallback(
+    async (message: Waiting) => {
+      const out = await deliver(message);
+      if (out) land(out);
+    },
+    [land],
+  );
+  return { go, land };
+}
+
+/** Answers something she asked, from any screen. It lands in the conversation she asked it in. */
+export function useAnswer() {
+  const thread = threadOf(null);
+  const { go } = useDelivery(thread);
+  return useCallback(
+    (question: string, text: string) => {
+      speaker.stop();
+      void go(
+        put({
+          thread,
+          conversation: null,
+          fresh: null,
+          text,
+          voice: false,
+          harder: false,
+          agent: null,
+          answering: question,
+        }),
+      );
+    },
+    [go, thread],
+  );
+}
+
+export function useThread(agent: AgentSlug | null) {
+  const online = useOnline();
   const thread = threadOf(agent);
+  const { go, land } = useDelivery(thread);
   const list = useQuery({
     queryKey: [...keys.conversations, thread],
     queryFn: () => calls.conversations(agent ?? undefined),
@@ -60,43 +128,10 @@ export function useThread(agent: AgentSlug | null) {
     [thread],
   );
 
-  /** Puts an answer straight into the open chat instead of waiting for a refetch. */
-  const land = useCallback(
-    (out: ChatOut) => {
-      const fresh = out.reply ? [out.user_message, out.reply] : [out.user_message];
-      const key = [...keys.messages, out.conversation_id];
-      client.setQueryData<Pages>(key, (old) => {
-        if (!old) return { pages: [{ items: fresh, next_cursor: null }], pageParams: [undefined] };
-        const ids = new Set(fresh.map((m) => m.id));
-        const [first, ...rest] = old.pages as [Page, ...Page[]];
-        const items = [...first.items.filter((m) => !ids.has(m.id)), ...fresh];
-        return { ...old, pages: [{ ...first, items }, ...rest] };
-      });
-      if (chosen.read()[thread] !== out.conversation_id)
-        chosen.write({ ...chosen.read(), [thread]: out.conversation_id });
-      void client.invalidateQueries({ queryKey: keys.conversations });
-      // Whatever she did shows up everywhere, even if the live connection is down.
-      if (out.reply?.cards.length)
-        void client.invalidateQueries({
-          predicate: (q) => !["messages", "conversations", "me"].includes(String(q.queryKey[0])),
-        });
-      void client.invalidateQueries({ queryKey: keys.usage });
-      if (me?.tts_enabled && out.reply) speaker.say(out.reply.content, me.voice_lang, me.tts_voice);
-    },
-    [client, me, thread],
-  );
-
-  const go = useCallback(
-    async (message: Waiting) => {
-      const out = await deliver(message);
-      if (out) land(out);
-    },
-    [land],
-  );
   const send = useCallback(
-    (text: string, { voice = false, harder = false } = {}) => {
+    (text: string, { voice = false, harder = false, answering }: SendOptions = {}) => {
       speaker.stop();
-      void go(put({ thread, conversation, fresh, text, voice, harder, agent }));
+      void go(put({ thread, conversation, fresh, text, voice, harder, agent, answering }));
     },
     [go, thread, conversation, fresh, agent],
   );

@@ -4,14 +4,26 @@ import { type AgentSlug, keys } from "@alita/api-client";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect } from "react";
 import { ChatTools } from "@/components/chat/panel";
+import { chosen } from "@/components/chat/thread";
 import { ChatView } from "@/components/chat/view";
 import { Room } from "@/components/shell";
+import { threadOf } from "@/lib/ask";
 import { calls } from "@/lib/data";
 
 export function ChatScreen() {
-  const slug = useSearchParams().get("agent");
+  const params = useSearchParams();
+  const router = useRouter();
+  const slug = params.get("agent");
+  const asked = params.get("conversation");
+  // A notification points at the conversation it is about.
+  useEffect(() => {
+    if (!asked) return;
+    chosen.write({ ...chosen.read(), [threadOf(slug as AgentSlug | null)]: asked });
+    router.replace(slug ? `/chat?agent=${slug}` : "/chat");
+  }, [asked, slug, router]);
   const agents = useQuery({ queryKey: keys.agents, queryFn: calls.agents, enabled: Boolean(slug) });
   const agent = agents.data?.find((a) => a.slug === slug);
   return (

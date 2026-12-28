@@ -90,6 +90,19 @@ def test_changing_a_time_is_shown_in_words_and_can_be_undone(a: Person) -> None:
     assert a.get("/rhythms")[0]["starts"] == "09:00:00"
 
 
+def test_hours_can_name_their_job_and_a_new_job_is_added(a: Person) -> None:
+    base = {"days": [1], "starts": "09:00", "ends": "10:00", "takes": "own"}
+    first = a.post("/rhythms", {**base, "title": "Mornings", "role": "Bakery"})
+    second = a.post("/rhythms", {**base, "title": "Evenings", "role": "bakery", "starts": "08:00"})
+    [role] = a.get("/life")["responsibilities"]
+    assert role["title"] == "Bakery"
+    assert first["responsibility_id"] == second["responsibility_id"] == role["id"]
+    free = a.patch(f"/rhythms/{first['id']}", {"takes": "none"})
+    assert free["responsibility_id"] is None, "free time belongs to no job"
+    moved = a.patch(f"/rhythms/{second['id']}", {"role": "Shop"})
+    assert moved["responsibility_id"] not in (None, role["id"])
+
+
 def test_what_cannot_be_a_week_is_refused_in_words(a: Person, b: Person) -> None:
     base = {"title": "x", "days": [1], "starts": "09:00", "ends": "10:00"}
     same = a.post("/rhythms", {**base, "ends": "09:00"}, expect=422)

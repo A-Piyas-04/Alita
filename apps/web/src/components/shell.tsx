@@ -10,6 +10,7 @@ import { panel, useAsk } from "@/lib/ask";
 import { useOnline, useWide } from "@/lib/browser";
 import { useApprovals, useMe } from "@/lib/data";
 import { goTo, useLeaving, watchPresses } from "@/lib/motion";
+import { useNews } from "@/lib/news";
 import { NESTED, SETTINGS, SIDEBAR, TABS, isActive } from "@/lib/nav";
 import { useRealtime } from "@/lib/realtime";
 import { useSession } from "@/lib/session";
@@ -48,6 +49,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   const ask = useAsk();
   const open = panel.useValue();
   useRealtime();
+  useNews();
   useEffect(watchPresses, []);
   // Here, because the page that leaves is gone before the next one is there to say it.
   useLayoutEffect(() => goTo(path), [path]);

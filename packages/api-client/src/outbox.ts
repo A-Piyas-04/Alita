@@ -14,6 +14,8 @@ export interface Waiting {
   voice: boolean;
   harder: boolean;
   agent: AgentSlug | null;
+  /** The question this answers, when one was tapped. */
+  answering?: string;
   at: string;
   /** When it last went out. */
   since?: string;
@@ -66,6 +68,7 @@ export function createOutbox(box: Kept<Waiting[]>, send: Calls["send"]) {
         input_mode: message.voice ? "voice" : "text",
         think_harder: message.harder,
         agent: message.agent,
+        answering: message.answering,
         written_at: message.at,
       });
       forget(id);

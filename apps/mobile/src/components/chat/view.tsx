@@ -114,7 +114,12 @@ export function ChatView({
                       {l.day}
                     </T>
                   )}
-                  <MessageRow message={l.message} said={l.said} again={thread.again} />
+                  <MessageRow
+                    message={l.message}
+                    said={l.said}
+                    again={thread.again}
+                    answer={(question, text) => thread.send(text, { answering: question })}
+                  />
                 </View>
               )
             }

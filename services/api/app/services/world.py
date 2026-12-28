@@ -11,6 +11,7 @@ from ..engine import patterns, signals
 from ..engine.dates import at, user_day
 from ..engine.patterns import Sitting
 from ..engine.types import Block, Commitment, Event, Frame, Habit, PartOfDay, Prefs, Task, World
+from ..errors import ApiError
 from . import clock
 
 PERSONAL_AREAS = ("social", "family", "recreation")
@@ -32,8 +33,8 @@ ROLE_OF_TASK = """coalesce(t.responsibility_id,
 
 def profile(tx: Tx) -> Row:
     row = tx.one("select * from profiles where user_id = %(uid)s")
-    if row is None:
-        raise RuntimeError("every user has a profile")
+    if row is None:  # the account was deleted, and this device still holds its key
+        raise ApiError("unauthenticated", "Please sign in again.")
     return row
 
 

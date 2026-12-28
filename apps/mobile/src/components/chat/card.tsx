@@ -11,16 +11,20 @@ import { useDialog } from "../dialogs/context";
 import { Lines } from "../lines";
 import { T } from "../text";
 import { useToast } from "../toast";
-import { Button, Wrap } from "../ui";
+import { Button, More, Wrap } from "../ui";
+import { HowDidItGo, QuestionBody } from "./question";
 
 /** One line of what, one line of detail, and a way back. It shows what code did, not what was said. */
 export function ResultCard({
   card,
   said,
+  answer,
   order,
 }: {
   card: Card;
   said?: string;
+  /** Says it in this conversation, as the answer to that question. */
+  answer: (question: string, text: string) => void;
   /** Its place in a hand that is being dealt. None means it was already on the table. */
   order?: number;
 }) {
@@ -37,6 +41,9 @@ export function ResultCard({
   });
   const asks = card.actions.some((a) => a.kind === "review");
   const over = Boolean(card.state);
+  if (card.type === "team") return <Team card={card} />;
+  const question = card.type === "question" && !over;
+  const checkIn = card.type === "check_in" && !over;
   return (
     <Animated.View
       entering={dealing}
@@ -46,14 +53,24 @@ export function ResultCard({
         asks && !over && { boxShadow: `inset 0 0 0 1.5px ${c.accent}, ${plate.boxShadow}` },
       ]}
     >
-      <T
-        weight="500"
-        tone={card.state === "undone" ? "faint" : "text"}
-        struck={card.state === "undone"}
-      >
-        {card.title}
-      </T>
-      {card.detail && (
+      {question ? (
+        <QuestionBody
+          id={card.entity_id!}
+          question={card.title}
+          why={card.detail}
+          options={card.actions.filter((a) => a.kind === "answer").map((a) => a.label)}
+          onAnswer={(text) => answer(card.entity_id!, text)}
+        />
+      ) : (
+        <T
+          weight="500"
+          tone={card.state === "undone" ? "faint" : "text"}
+          struck={card.state === "undone"}
+        >
+          {card.title}
+        </T>
+      )}
+      {card.detail && !question && (
         <T size="label" tone="muted" num>
           {sentence(card.detail)}
         </T>
@@ -66,11 +83,14 @@ export function ResultCard({
       {over ? (
         <T size="label" tone="faint" style={{ paddingTop: 4 }}>
           {CARD_STATE[card.state!]}
+          {card.answer ? `: ${card.answer}` : ""}
         </T>
-      ) : (
+      ) : checkIn ? (
+        <HowDidItGo block={card.entity_id!} quietly />
+      ) : question ? null : (
         (card.actions.length > 0 || card.undo_activity_id) && (
           <Wrap gap={4} style={{ marginLeft: asks ? 0 : -14, marginTop: 4 }}>
-            {card.actions.slice(0, 2).map((a) => (
+            {card.actions.map((a) => (
               <Button
                 key={a.kind}
                 small
@@ -92,6 +112,25 @@ export function ResultCard({
     </Animated.View>
   );
 }
+
+/** Who looked at this, and what each of them saw. For whoever wonders how she got there. */
+const Team = ({ card }: { card: Card }) => (
+  <More label={card.title}>
+    <T size="label" tone="muted">
+      {card.detail}
+    </T>
+    {card.lines.map((l) => (
+      <View key={l.label}>
+        <T size="label" weight="500">
+          {l.label}
+        </T>
+        <T size="label" tone="muted" num>
+          {l.after}
+        </T>
+      </View>
+    ))}
+  </More>
+);
 
 function useCardAction(said?: string) {
   const open = useDialog();
@@ -122,6 +161,10 @@ function useCardAction(said?: string) {
           return void client.invalidateQueries();
         case "open_planner":
           return router.navigate("/planner");
+        case "open_week":
+          return router.navigate("/life?tab=week");
+        case "open_settings":
+          return router.navigate("/settings");
       }
     },
     onError: (error) => toast({ text: messageOf(error), bad: true }),

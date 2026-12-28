@@ -6279,6 +6279,18 @@
             "title": "Body",
             "type": "string"
           },
+          "check_in": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check In"
+          },
           "key": {
             "title": "Key",
             "type": "string"
@@ -6316,7 +6328,8 @@
           "at",
           "route",
           "urgent",
-          "task_id"
+          "task_id",
+          "check_in"
         ],
         "title": "Reminder",
         "type": "object"
@@ -6965,6 +6978,19 @@
             ],
             "title": "Responsibility Id"
           },
+          "role": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
+          },
           "starts": {
             "default": "09:00:00",
             "format": "time",
@@ -7032,6 +7058,19 @@
               }
             ],
             "title": "Responsibility Id"
+          },
+          "role": {
+            "anyOf": [
+              {
+                "maxLength": 300,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Role"
           },
           "starts": {
             "default": "09:00:00",

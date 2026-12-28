@@ -1,9 +1,9 @@
-import { PRIVACY, type Profile, REPEAT_DAYS, keys, messageOf } from "@alita/api-client";
+import { PRIVACY, type Profile, keys, messageOf } from "@alita/api-client";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { KeyboardAvoidingView, ScrollView, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Chips, Select, TimeInput } from "@/components/form";
+import { Select, TimeInput } from "@/components/form";
 import { Orbit } from "@/components/orbit";
 import { Show } from "@/components/show";
 import { Table } from "@/components/surface";
@@ -43,9 +43,8 @@ function Start({ me }: { me: Profile }) {
   const [form, setForm] = useState(() => ({
     display_name: me.display_name,
     timezone: phoneZone(),
-    work_start: me.work_start.slice(0, 5),
-    work_end: me.work_end.slice(0, 5),
-    weekend_days: me.weekend_days,
+    sleep_start: me.sleep_start.slice(0, 5),
+    sleep_end: me.sleep_end.slice(0, 5),
   }));
   const [agreed, setAgreed] = useState(false);
   const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
@@ -64,7 +63,8 @@ function Start({ me }: { me: Profile }) {
           I’m ALITA.
         </T>
         <T tone="muted">
-          Four quick things, then tell me what’s on your plate. I learn the rest as we talk.
+          Three quick things. The rest, like your jobs and your free time, I’d rather ask you
+          myself.
         </T>
       </View>
       <Plate>
@@ -86,22 +86,16 @@ function Start({ me }: { me: Profile }) {
           />
           <Pair>
             <TimeInput
-              label="Work can start at"
-              value={form.work_start}
-              onChange={(work_start) => set({ work_start })}
+              label="Asleep from"
+              value={form.sleep_start}
+              onChange={(sleep_start) => set({ sleep_start })}
             />
             <TimeInput
-              label="And ends by"
-              value={form.work_end}
-              onChange={(work_end) => set({ work_end })}
+              label="Awake from"
+              value={form.sleep_end}
+              onChange={(sleep_end) => set({ sleep_end })}
             />
           </Pair>
-          <Chips
-            label="Your weekend"
-            options={REPEAT_DAYS}
-            value={form.weekend_days}
-            onChange={(days) => set({ weekend_days: [...days].sort((a, b) => a - b) })}
-          />
         </Stack>
       </Plate>
       <Plate>

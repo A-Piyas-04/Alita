@@ -1,6 +1,6 @@
-import { addDays } from "@alita/api-client";
+import { type Card, type Message, addDays } from "@alita/api-client";
 import type { Page } from "@playwright/test";
-import { enter, fill, hear, newUser, runJobs, talks, test, today } from "./fixtures";
+import { enter, fill, hear, live, newUser, runJobs, talks, test, today } from "./fixtures";
 
 /** Pictures of every screen for a person to look at: `SHOTS=folder pnpm e2e shots`. */
 const folder = process.env.SHOTS;
@@ -11,19 +11,40 @@ const SCREENS = [
   ["agents", "/agents"],
   ["agent", "/agents/research"],
   ["life", "/life"],
+  ["week", "/life?tab=week"],
   ["memory", "/memory"],
   ["activity", "/activity?tab=approvals"],
   ["everything", "/activity?tab=everything"],
   ["settings", "/settings"],
   ["voice", "/settings?tab=voice"],
+  ["notifications", "/settings?tab=notifications"],
+  ["you", "/settings?tab=profile"],
   ["profile", "/profile"],
 ] as const satisfies [string, string][];
+
+/** The demo brain works alone, so this is what a team leaves behind. */
+const REASONS: Card = {
+  type: "team",
+  title: "How I got there",
+  detail: "3 of my specialists looked at this at the same time.",
+  lines: [
+    ["Planning", "The shop needs 9 h this week and has 6 h of its own. Saturday morning is open."],
+    ["Personal life", "Three late evenings in a row, and nothing planned with the family."],
+    ["Monitoring", "The stock order is due Thursday and has slipped twice."],
+  ].map(([label, after]) => ({ label: label!, before: null, after: after! })),
+  actions: [],
+  entity_id: null,
+  undo_activity_id: null,
+  state: null,
+  answer: null,
+};
 
 test("pictures", async ({ browser }) => {
   test.skip(!folder, "Only when asked for");
   test.setTimeout(400_000);
   const user = await newUser();
   const { late } = await fill(user);
+  await live(user);
   await user.calls.send({
     client_message_id: crypto.randomUUID(),
     text: "I have a meeting at 11 tomorrow, I need to write the report before Thursday, and call the bank",
@@ -43,6 +64,7 @@ test("pictures", async ({ browser }) => {
     ["d-approval", `/activity?approval=${approval}`],
     ["d-decision", `/life?decision=${life.decisions[0]!.id}`],
     ["d-person", `/life?person=${life.people[0]!.id}`],
+    ["d-rhythm", `/life?rhythm=${life.rhythms[0]!.id}`],
     ["d-memory", `/memory?memory=${memory.id}`],
     ["d-plan", "/today", press("Plan my day")],
     ["tasks", "/planner", press("Tasks")],
@@ -83,10 +105,47 @@ test("pictures", async ({ browser }) => {
     });
     await stranger.goto("/sign-in");
     await stranger.screenshot({ path: `${folder}/sign-in-390-${theme}.png` });
-    await enter(stranger, await newUser(false));
+    const newcomer = await newUser(false);
+    await newcomer.calls.updateMe({ theme });
+    await enter(stranger, newcomer);
     await stranger.goto("/welcome");
     await stranger.getByLabel("What should I call you?").waitFor();
     await stranger.screenshot({ path: `${folder}/welcome-390-${theme}.png`, fullPage: true });
+    // Her first words, somebody thinking, and how she got to an answer.
+    await stranger.getByLabel(/I've read this/).check();
+    await stranger.getByRole("button", { name: "Start talking" }).click();
+    await stranger.getByRole("button", { name: "Skip" }).waitFor();
+    await stranger.waitForTimeout(600);
+    await stranger.screenshot({ path: `${folder}/hello-390-${theme}.png` });
+    let busy = ["planning", "goal", "personal_life", "monitoring"];
+    await stranger.route("**/v1/agents/working", (route) =>
+      route.fulfill({
+        headers: { "access-control-allow-origin": "*" },
+        json: busy.map((agent) => ({ agent, status: "running" })),
+      }),
+    );
+    await stranger.route("**/v1/chat", async (route) => {
+      if (route.request().method() !== "POST") return route.fallback();
+      await stranger.waitForTimeout(5_000);
+      await route.fallback();
+    });
+    await stranger.route("**/v1/conversations/*/messages*", async (route) => {
+      const response = await route.fetch();
+      const json = (await response.json()) as { items: Message[] };
+      const last = json.items.at(-1);
+      if (last?.reply_to) last.cards.push(REASONS);
+      await route.fulfill({ response, json });
+    });
+    await stranger.getByLabel("Message to ALITA").fill("What should I do with my week?");
+    await stranger.keyboard.press("Enter");
+    await stranger.waitForTimeout(1_500);
+    busy = ["goal", "monitoring"];
+    await stranger.waitForTimeout(2_200);
+    await stranger.screenshot({ path: `${folder}/team-390-${theme}.png` });
+    busy = [];
+    await stranger.getByText("How I got there").click();
+    await stranger.waitForTimeout(600);
+    await stranger.screenshot({ path: `${folder}/reason-390-${theme}.png` });
     await stranger.close();
   }
 });

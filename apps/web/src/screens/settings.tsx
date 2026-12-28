@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  FOLLOW_UP,
   LANGUAGES,
   NUDGES,
   PRIVACY,
@@ -32,8 +33,9 @@ import { Show } from "@/components/show";
 import { useUsage } from "@/components/status";
 import { useToast } from "@/components/toast";
 import { Button, Field, Input, PageTitle, Select, Swap, Switch, useThumb } from "@/components/ui";
-import { calls, useAction, useMe } from "@/lib/data";
+import { calls, useAction, useLife, useMe } from "@/lib/data";
 import { useWide } from "@/lib/browser";
+import { allowDesktop, canDesktop, onDesktop } from "@/lib/news";
 import { useSave } from "@/lib/save";
 import { signOut } from "@/lib/session";
 import { speaker, useVoices } from "@/lib/voice";
@@ -194,6 +196,7 @@ function ProfileAndTime({ me, save }: Part) {
   const [name, setName] = useState(me.display_name);
   const [all] = useState(zones);
   const [here] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  const known = useLife().data?.rhythms.length !== 0;
   return (
     <div className="space-y-4">
       <Grid>
@@ -220,8 +223,6 @@ function ProfileAndTime({ me, save }: Part) {
             </Select>
           )}
         </Field>
-        <Time label="Work starts" value={me.work_start} onChange={(v) => save({ work_start: v })} />
-        <Time label="Work ends" value={me.work_end} onChange={(v) => save({ work_end: v })} />
         <Time
           label="Asleep from"
           value={me.sleep_start}
@@ -235,6 +236,29 @@ function ProfileAndTime({ me, save }: Part) {
         value={me.weekend_days}
         onChange={(days) => save({ weekend_days: [...days].sort((a, b) => a - b) })}
       />
+      <Link
+        href="/life?tab=week"
+        className="key flex min-h-16 items-center gap-3 rounded-control px-4 py-2.5"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">Your ordinary week</span>
+          <span className="block text-label text-muted">
+            The hours of each job, and the time that stays free
+          </span>
+        </span>
+        <ChevronRight size={16} aria-hidden className="shrink-0 text-faint" />
+      </Link>
+      {!known && (
+        <fieldset>
+          <legend className="mb-3 text-label text-muted">
+            Until I know your week, I plan between these hours.
+          </legend>
+          <Grid>
+            <Time label="From" value={me.work_start} onChange={(v) => save({ work_start: v })} />
+            <Time label="Until" value={me.work_end} onChange={(v) => save({ work_end: v })} />
+          </Grid>
+        </fieldset>
+      )}
       <Row label="Plan work on weekends too" hint="Off means weekends stay yours.">
         <Switch
           label="Plan work on weekends too"
@@ -351,6 +375,24 @@ function NotificationsPart({ me, save }: Part) {
           Pause for a day
         </Button>
       )}
+      <Field
+        label="How closely should I follow up?"
+        hint={FOLLOW_UP.find((f) => f.value === me.follow_up)!.hint}
+      >
+        {(p) => (
+          <Select
+            {...p}
+            value={me.follow_up}
+            onChange={(e) => save({ follow_up: e.target.value as Profile["follow_up"] })}
+          >
+            {FOLLOW_UP.map((f) => (
+              <option key={f.value} value={f.value}>
+                {f.label}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
       <Grid>
         <Time
           label="Quiet from"
@@ -407,6 +449,7 @@ function NotificationsPart({ me, save }: Part) {
         </Field>
       </Grid>
       <div className="grooves">
+        <Desktop />
         {NUDGES.map((n) => (
           <Row key={n.label} label={n.label} hint={n.hint}>
             <Switch
@@ -434,8 +477,34 @@ function NotificationsPart({ me, save }: Part) {
           />
         </Row>
       </div>
-      <p className="text-label text-muted">Notifications arrive in the Android app.</p>
     </div>
+  );
+}
+
+/** While ALITA is open in a tab, this computer can show what she says. */
+function Desktop() {
+  const on = onDesktop.useValue();
+  const toast = useToast();
+  return (
+    <Row
+      label="Show them on this device"
+      hint="While ALITA is open in a tab. The Android app shows them any time."
+    >
+      <Switch
+        label="Show notifications on this device"
+        checked={on}
+        disabled={!canDesktop()}
+        onChange={(to) =>
+          void allowDesktop(to).then((allowed) => {
+            if (!allowed)
+              toast({
+                text: "Your browser blocks notifications from this page. Allow them next to the address, then try again.",
+                bad: true,
+              });
+          })
+        }
+      />
+    </Row>
   );
 }
 

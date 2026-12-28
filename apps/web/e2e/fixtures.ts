@@ -205,6 +205,47 @@ export async function fill({ calls }: User) {
   return { rafi: rafi.id, feature: feature.id, late: late.id };
 }
 
+/** Two jobs, an evening that stays free, and work whose time has just passed. */
+export async function live({ calls }: User) {
+  await calls.createLife("rhythms", {
+    title: "Internship",
+    role: "Software intern",
+    takes: "own",
+    days: [7, 1, 2, 3, 4],
+    starts: "09:00",
+    ends: "17:00",
+  });
+  await calls.createLife("rhythms", {
+    title: "Teaching",
+    role: "Private tutor",
+    takes: "own",
+    days: [6],
+    starts: "10:00",
+    ends: "14:00",
+  });
+  await calls.createLife("rhythms", {
+    title: "Family evening",
+    takes: "none",
+    days: [5],
+    starts: "18:00",
+    ends: "23:00",
+  });
+  await calls.createLife("rhythms", {
+    title: "Side project",
+    takes: "any",
+    days: [1, 3],
+    starts: "19:00",
+    ends: "22:00",
+  });
+  const task = await calls.createTask({
+    title: "Prepare the tutoring notes",
+    estimate_minutes: 60,
+  });
+  const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000).toISOString();
+  await calls.createBlock({ task_id: task.id, starts_at: hoursAgo(2), ends_at: hoursAgo(1) });
+  return task.id;
+}
+
 export const test = base.extend<{ user: User }>({
   user: async ({ page }, give) => {
     const user = await newUser();

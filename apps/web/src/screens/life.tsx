@@ -34,12 +34,14 @@ import {
   Tabs,
   cx,
 } from "@/components/ui";
-import { calls, useAction, useLife, useTz } from "@/lib/data";
+import { calls, useAction, useLife, useMe, useTz } from "@/lib/data";
 import { useOpenFromLink, useTab } from "@/lib/link";
 import { useNow } from "@/components/planner/grid";
+import { OrdinaryWeek } from "@/components/week";
 
 const VIEWS = [
   { value: "now", label: "Now" },
+  { value: "week", label: "Week" },
   { value: "decisions", label: "Decisions" },
   { value: "chapters", label: "Chapters" },
 ] as const;
@@ -47,6 +49,7 @@ const VIEWS = [
 export function LifeScreen() {
   useOpenFromLink();
   const life = useLife();
+  const me = useMe();
   const [view, setView] = useTab(VIEWS);
   const [adding, setAdding] = useState(false);
   return (
@@ -69,6 +72,11 @@ export function LifeScreen() {
             </div>
             <Swap id={view} order={VIEWS.findIndex((v) => v.value === view)}>
               {view === "now" && <Now life={data} />}
+              {view === "week" && (
+                <Show query={me} label="Loading your week">
+                  {(profile) => <OrdinaryWeek life={data} me={profile} />}
+                </Show>
+              )}
               {view === "decisions" && <Decisions life={data} />}
               {view === "chapters" && <Chapters life={data} />}
             </Swap>

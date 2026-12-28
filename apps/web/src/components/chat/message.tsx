@@ -1,6 +1,6 @@
 "use client";
 
-import { type Message, clock, messageOf, relativeDay } from "@alita/api-client";
+import { type Message, aloud, clock, messageOf, relativeDay } from "@alita/api-client";
 import { Bookmark, Copy, Volume2, VolumeX } from "lucide-react";
 import { useState } from "react";
 import { useMe, useTz } from "@/lib/data";
@@ -26,12 +26,14 @@ export function MessageRow({
   message: m,
   said,
   again,
+  answer,
   fresh,
 }: {
   message: Message;
   /** What the user had said, for cards that offer to save it by hand. */
   said?: string;
   again: (m: Message) => Promise<void>;
+  answer: (question: string, text: string) => void;
   /** It came while you were here. */
   fresh?: boolean;
 }) {
@@ -48,7 +50,13 @@ export function MessageRow({
           {m.cards.length > 0 && (
             <ul className="mt-3 space-y-3" aria-label="What changed">
               {m.cards.map((c, i) => (
-                <ResultCard key={i} card={c} said={said} order={fresh ? i : undefined} />
+                <ResultCard
+                  key={i}
+                  card={c}
+                  said={said}
+                  answer={answer}
+                  order={fresh ? i : undefined}
+                />
               ))}
             </ul>
           )}
@@ -119,7 +127,7 @@ function Tools({ message: m }: { message: Message }) {
           onClick={() =>
             speaking
               ? speaker.stop()
-              : speaker.say(m.content, me?.voice_lang ?? "en-US", me?.tts_voice)
+              : speaker.say(aloud(m), me?.voice_lang ?? "en-US", me?.tts_voice)
           }
         >
           {speaking ? <VolumeX size={14} aria-hidden /> : <Volume2 size={14} aria-hidden />}

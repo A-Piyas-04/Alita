@@ -3,6 +3,7 @@
 import { messageOf } from "@alita/api-client";
 import { useQueryClient } from "@tanstack/react-query";
 import { X } from "lucide-react";
+import Link from "next/link";
 import { createContext, use, useCallback, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { useLeaving } from "@/lib/motion";
@@ -13,6 +14,8 @@ export interface Toast {
   text: string;
   bad?: boolean;
   undo?: string | null;
+  /** Where it is told in full. */
+  go?: { label: string; href: string };
 }
 type Shown = Toast & { id: number };
 
@@ -45,7 +48,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     (toast: Toast) => {
       const id = next++;
       setShown((all) => [...all.slice(-1), { ...toast, id }]);
-      setTimeout(() => drop(id), toast.undo || toast.bad ? 9000 : 5000);
+      setTimeout(() => drop(id), toast.undo || toast.bad || toast.go ? 9000 : 5000);
     },
     [drop],
   );
@@ -72,6 +75,15 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {shown.map((t) => (
         <Note key={t.id} bad={t.bad}>
           <span className="py-1.5">{t.text}</span>
+          {t.go && (
+            <Link
+              href={t.go.href}
+              onClick={() => drop(t.id)}
+              className="key inline-flex min-h-9 shrink-0 items-center rounded-control px-3.5 font-medium [--deep:2px] pointer-coarse:min-h-12"
+            >
+              {t.go.label}
+            </Link>
+          )}
           {t.undo && (
             <Button small look="quiet" onClick={() => void undo(t)}>
               Undo

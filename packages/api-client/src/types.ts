@@ -56,3 +56,7 @@ export type PlanChange = S["PlanChange"];
 export type Unplaced = S["Unplaced"];
 export type MemoryKind = Memory["kind"];
 export type Capacity = S["Capacity"];
+export type Rhythm = S["Rhythm"];
+export type Question = S["Question"];
+export type CheckIn = S["CheckIn"];
+export type HowItWent = S["CheckInIn"]["how"];

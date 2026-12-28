@@ -27,6 +27,7 @@ export const LINKS = {
   person: (id) => ({ kind: "life", type: "people", id }),
   area: (id) => ({ kind: "life", type: "areas", id }),
   decision: (id) => ({ kind: "life", type: "decisions", id }),
+  rhythm: (id) => ({ kind: "life", type: "rhythms", id }),
   memory: (id) => ({ kind: "memory", id }),
   approval: (id) => ({ kind: "approval", id }),
 } satisfies Record<string, (id: string) => Open>;
