@@ -28,13 +28,14 @@ With `GEMINI_API_KEY` in `.env` ALITA really thinks. Without it, or with `LLM_MO
 `pnpm db:cron` plays the scheduler: it wakes the API when a job is due, as Supabase does once deployed. Keep it running in a second terminal to get briefs and nudges locally.
 
 ### The phone app, locally
+1. On the phone, open Settings > About phone and tap **Build number** seven times. Then switch on **USB debugging** in Settings > System > Developer options. Some brands put these elsewhere: search the settings for "build number".
+2. Connect the phone with a USB cable and answer **Allow**.
+3. With `pnpm db:start` and `pnpm dev` running:
 ```bash
-pnpm apk --arch x86_64      # for an emulator; leave --arch out for a real phone
-adb install -r alita-local-x86_64.apk
-adb reverse tcp:8000 tcp:8000
-adb reverse tcp:54321 tcp:54321
+pnpm apk        # builds alita-local-arm64-v8a.apk. Only needed again after a change
+pnpm phone      # installs it and connects the phone to this computer
 ```
-`adb reverse` lets the phone reach the servers on this computer. `adb` is in `.android-sdk/platform-tools`.
+Keep the cable in: this copy of the app talks to the ALITA on your computer through it. After unplugging or restarting the phone, run `pnpm phone` again. A deployed ALITA needs no cable, see [DEPLOY.md](DEPLOY.md).
 
 ## Commands
 | Command | What it does |
@@ -44,6 +45,7 @@ adb reverse tcp:54321 tcp:54321
 | `pnpm e2e` | Browser tests against the local Supabase |
 | `pnpm eval` | 16 conversations with the real model, about one request each. Use sparingly |
 | `pnpm apk` | An Android APK built here |
+| `pnpm phone` | Puts that APK on the phone on your USB cable, and connects it |
 | `pnpm gen:api` | Regenerates the TypeScript client after an API change |
 | `pnpm format` | Formats everything |
 | `pnpm db:stop` | Stops the local Supabase |

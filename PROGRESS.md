@@ -1,7 +1,7 @@
 # Progress
 Claude Code keeps this current. One line per finished phase; details only for work in flight.
 
-**Current phase:** none. V1 is built and ready to deploy; nothing is deployed
+**Current phase:** none. V1 and its new look are built and ready to deploy; nothing is deployed
 
 | Phase | Status | Commit | Notes |
 |---|---|---|---|
@@ -16,6 +16,7 @@ Claude Code keeps this current. One line per finished phase; details only for wo
 | 8 Android app | done | eb6e00d, 9d87fd8 | APK built here; signature moments, onboarding, offline and reminders checked on an Android 15 emulator |
 | 9 Calendar and research | done (API) | d6e1dc6 | Google and Tavily tested against fakes only |
 | 10 Harden, make deploy-ready, hand off | done, except deployment | see log | `pnpm check` green, evals 16/16, browser 17/17, builds from a clean clone. Section D of doc 09 waits for the owner's deployment |
+| 11 New look, both apps | done | 9d1f507, 710b8d1 | Asked for by the owner after V1. Design in doc 07, decisions D-65 to D-73. Transitions filmed on web and, for the main ones, on the Android emulator (development build). The release APK is tested by the owner on a phone |
 
 ## In flight
 Nothing.

@@ -17,7 +17,33 @@ pnpm db:start       # local Supabase, needs Docker
 pnpm dev            # web on http://localhost:3000, API on http://localhost:8000
 pnpm db:cron        # second terminal: plays the scheduler, for briefs and nudges
 ```
-Open http://localhost:3000 and create an account. Any email works locally. The phone app and all other commands are in [README.md](README.md).
+Open http://localhost:3000 and create an account. Any email works locally. All other commands are in [README.md](README.md).
+
+### On your own phone
+The app is built: `alita-local-arm64-v8a.apk` in this folder. Switch on USB debugging on the phone, connect the cable, and with the commands above running:
+```bash
+pnpm phone
+```
+It installs ALITA and connects the phone to this computer. Keep the cable in while you use it. The steps with every detail are in [README.md](README.md#the-phone-app-locally). Use the same account as on the web, and a change on one appears on the other.
+
+Worth trying by hand:
+1. Every tab in the dock, the tabs inside Planner and Life, and the phone's Back button.
+2. The lamp in More: light and dark.
+3. The plus in Planner, then drag the sheet down to close it.
+4. Tap the large Orbit and speak, in English and in Bangla.
+5. Tilt the phone on Today: the Orbit leans with it.
+
+## The look
+Both apps share one design: brushed metal under one lamp, buttons with a side you can press in, and the Orbit as a real 3D object. Light and dark change as a circle that grows from the switch.
+
+| | Phone | Web |
+|---|---|---|
+| Move around | The dock: Today, Planner, the Orbit (chat), Life, More | The sidebar; the same dock on a narrow window |
+| Agents, Activity, Memory, Settings | In More | In the sidebar |
+| Light, dark, or like the system | The lamp in More, or Settings | The lamp in the sidebar, or Settings |
+| Talk to ALITA | The large Orbit on Today, or the one in the dock | The same, or `Ctrl K` anywhere |
+
+Nothing was removed. Each view starts with what matters now and keeps the rest one press away. If you ask your device for less motion, everything stands still. The reasoning is in [docs/07-DESIGN.md](docs/07-DESIGN.md).
 
 ## What is finished
 
@@ -40,11 +66,12 @@ Everything below ran on 28 December 2026 on this computer.
 
 | | Result |
 |---|---|
-| `pnpm check` | Green: 355 API, 29 Android, 23 shared and 11 web tests, plus lint and types |
-| Browser tests (`pnpm e2e`) | 17 of 17, including the three signature moments, offline, out of quota, keyboard only, two screens in sync |
-| Accessibility | axe finds nothing on 17 views in both themes; Lighthouse accessibility 100 on 8 screens |
+| `pnpm check` | Green: 355 API, 28 Android, 28 shared and 11 web tests, plus lint and types |
+| Browser tests (`pnpm e2e`) | 20 of 20, including the three signature moments, offline, out of quota, keyboard only, two screens in sync, and every kind of transition with its reduced-motion counterpart |
+| Accessibility | axe finds nothing on any view, sub-tab or settings page in both themes, at phone and desktop width; Lighthouse accessibility 100 on 8 screens |
 | Real AI (`pnpm eval`) | 16 of 16, all safety scenarios included |
-| Android, on an emulator with Android 15 | Sign-up, the three signature moments, offline and back, dark and light, text at 160% |
+| Android before the new look, on an emulator with Android 15 | Sign-up, the three signature moments, offline and back, dark and light, text at 160% |
+| Android with the new look, development build on the emulator | Every tab, the sheets for a new event, a task and planned work, planning, listening, a chat turn with cards, light and dark, text at 160% |
 | Reminders on the emulator | Arrive on the second with the app closed. "Done", "In an hour" and a tap all work from there |
 | Phone and web in sync | Under a second from phone to web, under three the other way |
 | Production builds | API and web from a clean clone with made-up hosted settings; APK for real phones (arm64) with made-up addresses, then deleted |
@@ -70,6 +97,7 @@ The phone flows can be repeated with [Maestro](https://maestro.dev): `apps/mobil
 These need a deployment, a key or a real phone:
 
 - **The hosted services**: Supabase cloud, Vercel, the EAS build. Locally the same migrations ran on a real Supabase in Docker, and production builds pass.
+- **The finished APK with the new look.** It builds, but has not been started anywhere: the owner tests it by hand on a real phone. The `.maestro` flows have not been run since the new look either. How smooth it feels can only be judged on a real phone.
 - **Real speech.** On the emulator Google's recogniser starts, listens and stops, but nobody spoke to it. Reading aloud was never listened to either. Try both on your phone, in English and Bangla. If a language is missing, ALITA says how to add it.
 - **Notifications through Firebase.** Without Firebase the phone sets its own alarms, and that was tested on the emulator with the app closed. Some brands (Xiaomi, Oppo, Vivo, Samsung) stop background apps. If reminders are late, set ALITA to "unrestricted" in the phone's battery settings.
 - **Google Calendar and Tavily** ran against stand-ins only.
@@ -82,4 +110,4 @@ These need a deployment, a key or a real phone:
 - **The APK is signed with Android's standard development key.** Fine for your own phone, not for a store. From 2027 Google extends developer verification to more countries; DEPLOY.md says what to do.
 - **Known audit findings.** `pip-audit` is clean. `pnpm audit` lists findings in `css-what`, `domutils`, `glob` and `minimatch`, which come with the SVG library and test tools and never see outside input (D-62 in [DECISIONS.md](DECISIONS.md)).
 - **Disk space.** `.android-sdk`, `.gradle-home`, `.cxx` and `.cache` (all ignored by git) hold the Android tools and leftovers of builds. Delete them to win back about 20 GB. `pnpm apk` then needs Android Studio, or use the EAS way.
-- **Leftovers on this computer.** Docker keeps the data of the local Supabase, which is stopped (`pnpm db:start` brings it back), and a small test database (`docker rm -f alita-test-db`). Both hold invented people only. `alita-local-x86_64.apk` is for an emulator, not for your phone.
+- **Leftovers on this computer.** Docker keeps the data of the local Supabase, which is stopped (`pnpm db:start` brings it back), and a small test database (`docker rm -f alita-test-db`). Both hold invented people only. 

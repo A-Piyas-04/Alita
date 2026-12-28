@@ -74,3 +74,5 @@ Append-only. Newest last. Format: `D-nn | date | decision | why`.
 - D-71 | 2026-12-28 | On web, sub-tabs are in the address (`?tab=`) | Links, reloads and the Back button land where you were.
 - D-72 | 2026-12-28 | The phone's sheets are drawn by one host at the root instead of `Modal` | A `Modal` vanishes when it closes; this way it can leave, be dragged down, and the app behind can move.
 - D-73 | 2026-12-28 | Dialogs read their record as `event && ...`, never `event!` inside a closure | React Compiler evaluated `event!.id` while rendering and "New event" crashed. A test now opens every form.
+- D-74 | 2026-12-28 | `pnpm phone` installs the local app over USB and links it with `adb reverse`; emulators are skipped | No address to type, no open port on the network, and it works on any Wi-Fi.
+- D-75 | 2026-12-28 | `pnpm dev` runs with its own concurrency of 10 | turbo refuses two servers when only two tasks may run at once, so `pnpm dev` never started. Tests keep the lower limit, for computers with little memory.
