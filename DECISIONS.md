@@ -64,3 +64,4 @@ Append-only. Newest last. Format: `D-nn | date | decision | why`.
 - D-61 | 2026-12-28 | `scripts/push-env.mjs` hands values to Vercel on standard input | Secrets never appear in a command line or the shell history.
 - D-62 | 2026-12-28 | Accepted `pnpm audit` findings in `css-what`, `domutils`, `glob` and `minimatch` | They come with react-native-svg and test tools, need hostile CSS selectors or patterns, and get none here. `pip-audit` is clean.
 - D-63 | 2026-12-28 | When everything in a message was already there, the reply says nothing changed | Non-negotiable 6: the model had said "I'll fit them in".
+- D-64 | 2026-12-28 | The phone restarts a speech recogniser that sends no loudness for 2 seconds | Google's recogniser can stop after a silence without telling the app (seen on the emulator), and ALITA would look like she is listening.

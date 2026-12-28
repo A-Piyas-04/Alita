@@ -36,7 +36,20 @@ All twenty features in `docs/01-PRODUCT.md`:
 | F20 | Out-of-quota mode | Done |
 
 ### How it was tested
-@@RESULTS@@
+Everything below ran on 28 December 2026 on this computer.
+
+| | Result |
+|---|---|
+| `pnpm check` | Green: 355 API, 29 Android, 23 shared and 11 web tests, plus lint and types |
+| Browser tests (`pnpm e2e`) | 17 of 17, including the three signature moments, offline, out of quota, keyboard only, two screens in sync |
+| Accessibility | axe finds nothing on 17 views in both themes; Lighthouse accessibility 100 on 8 screens |
+| Real AI (`pnpm eval`) | 16 of 16, all safety scenarios included |
+| Android, on an emulator with Android 15 | Sign-up, the three signature moments, offline and back, dark and light, text at 160% |
+| Reminders on the emulator | Arrive on the second with the app closed. "Done", "In an hour" and a tap all work from there |
+| Phone and web in sync | Under a second from phone to web, under three the other way |
+| Production builds | API and web from a clean clone with made-up hosted settings; APK for real phones (arm64) with made-up addresses, then deleted |
+
+The phone flows can be repeated with [Maestro](https://maestro.dev): `apps/mobile/.maestro`.
 
 ### Failures tested on purpose
 | Failure | Where it is tested |
@@ -57,16 +70,16 @@ All twenty features in `docs/01-PRODUCT.md`:
 These need a deployment, a key or a real phone:
 
 - **The hosted services**: Supabase cloud, Vercel, the EAS build. Locally the same migrations ran on a real Supabase in Docker, and production builds pass.
-- **Real speech.** On the emulator Google's recogniser starts, listens and stops, but nobody spoke to it. Try English and Bangla on your phone. If a language is missing, ALITA says how to add it.
+- **Real speech.** On the emulator Google's recogniser starts, listens and stops, but nobody spoke to it. Reading aloud was never listened to either. Try both on your phone, in English and Bangla. If a language is missing, ALITA says how to add it.
 - **Notifications through Firebase.** Without Firebase the phone sets its own alarms, and that was tested on the emulator with the app closed. Some brands (Xiaomi, Oppo, Vivo, Samsung) stop background apps. If reminders are late, set ALITA to "unrestricted" in the phone's battery settings.
 - **Google Calendar and Tavily** ran against stand-ins only.
 - **Phones older than Android 15.** The emulator runs Android 15.
 
 ## Good to know
 
-- **Free AI allowance.** About 500 requests a day; one message costs one. ALITA limits herself and keeps a share for you. @@QUOTA@@ The free plan lets Google use what you send to improve its products. The app says so at sign-up and in Settings.
+- **Free AI allowance.** About 500 requests a day; one message costs one. ALITA limits herself and keeps a share for you. Building and testing used about 130 on 28 December. The free plan lets Google use what you send to improve its products. The app says so at sign-up and in Settings.
 - **`CREDENTIALS_KEY`** encrypts calendar access. Keep a copy somewhere safe.
 - **The APK is signed with Android's standard development key.** Fine for your own phone, not for a store. From 2027 Google extends developer verification to more countries; DEPLOY.md says what to do.
 - **Known audit findings.** `pip-audit` is clean. `pnpm audit` lists findings in `css-what`, `domutils`, `glob` and `minimatch`, which come with the SVG library and test tools and never see outside input (D-62 in [DECISIONS.md](DECISIONS.md)).
-- **Disk space.** `.android-sdk`, `.gradle-home`, `.cxx` and `.cache` (all ignored by git) hold the Android tools and leftovers of builds. Delete them to win back @@DISK@@. `pnpm apk` then needs Android Studio, or use the EAS way.
-- **Leftovers on this computer.** Docker still has the local Supabase (`pnpm db:stop`) and a small test database (`docker rm -f alita-test-db`). Both hold invented people only.
+- **Disk space.** `.android-sdk`, `.gradle-home`, `.cxx` and `.cache` (all ignored by git) hold the Android tools and leftovers of builds. Delete them to win back about 20 GB. `pnpm apk` then needs Android Studio, or use the EAS way.
+- **Leftovers on this computer.** Docker keeps the data of the local Supabase, which is stopped (`pnpm db:start` brings it back), and a small test database (`docker rm -f alita-test-db`). Both hold invented people only. `alita-local-x86_64.apk` is for an emulator, not for your phone.
