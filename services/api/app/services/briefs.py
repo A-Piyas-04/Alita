@@ -22,7 +22,7 @@ from ..engine.dates import at, clock_text, user_day, when_text
 from ..engine.effort import learn_multiplier
 from ..engine.priority import rank
 from ..engine.types import Prefs, World
-from . import approvals, insights, planner, profile_changes, runs, world
+from . import approvals, followup, insights, planner, profile_changes, runs, world
 from .entities import By
 
 Kind = Literal["morning", "evening", "weekly"]
@@ -96,7 +96,7 @@ def morning_facts(tx: Tx, now: datetime) -> dict[str, Any]:
     risks = [
         {"title": i["title"], "body": i["body"]}
         for i in insights.listing(tx)
-        if i["severity"] != "low" and i["kind"] != "block_check_in"
+        if i["severity"] != "low"
     ]
     overdue = [
         {"title": t.title, "was_due": when_text(t.due_at, now, w.prefs)}
@@ -124,16 +124,7 @@ def evening_facts(tx: Tx, now: datetime) -> dict[str, Any]:
            and completed_at > %(from)s and completed_at <= %(now)s order by completed_at""",
         {"from": start, "now": now},
     )
-    unknown = [
-        {"title": b.title}
-        for b in w.blocks
-        if b.status == "planned"
-        and b.task_id
-        and start <= b.starts_at
-        and b.ends_at <= now
-        and (task := w.task(b.task_id)) is not None
-        and task.is_open
-    ]
+    unknown = [{"title": b.title} for b in followup.over(w, now) if start <= b.starts_at]
     moved = tx.all(
         """select distinct on (t.id) t.title, b.starts_at from tasks t
            join activity_log a on a.entity_id = t.id and a.action = 'task.postpone'
@@ -357,9 +348,10 @@ def _prepare_day(tx: Tx, now: datetime, prefs: Prefs, autonomy: Mapping[str, str
            and task_id is not null and ends_at < %(start)s order by starts_at""",
         {"start": start},
     ):
-        planner.settle_block(tx, row, "missed", By("planning", "Its time passed without word"))
+        silent = By("planning", "Its time passed without word")
+        planner.settle_blocks(tx, [row], "missed", silent, told=False)
     if autonomy.get("move_flexible_blocks", "auto") == "auto":
-        planner.refresh(tx, "today", now, by)
+        planner.refresh(tx, "week", now, by)
 
 
 def latest(tx: Tx, now: datetime, prefs: Prefs) -> Row | None:

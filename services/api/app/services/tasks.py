@@ -153,10 +153,10 @@ def _finish(
         {"id": task_id, "now": now},
     )
     tx.run(
-        """update time_blocks set status = %(past)s, ends_at = least(ends_at,
+        """update time_blocks set status = %(past)s, told = %(done)s, ends_at = least(ends_at,
              greatest(%(now)s, starts_at + interval '5 minutes'))
            where user_id = %(uid)s and task_id = %(id)s and status = 'planned'""",
-        {"id": task_id, "now": now, "past": past},
+        {"id": task_id, "now": now, "past": past, "done": past == "done"},
     )
     ids = [b["id"] for b in before["time_blocks"]]
     after = audit.join(

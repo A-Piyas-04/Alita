@@ -15,16 +15,18 @@ from ..ai.redact import redact
 from ..config import get_settings
 from ..db import Tx, user_tx
 from ..delivery import push
-from ..engine import reminders
 from ..engine.reminders import Reminder
 from ..services import (
     briefs,
     chat,
     connections,
+    followup,
     insights,
     learn,
     memories,
+    questions,
     queue,
+    replan,
     research,
     runs,
     world,
@@ -32,6 +34,7 @@ from ..services import (
 
 LATE = timedelta(hours=3)
 LOOK_AHEAD = timedelta(hours=12)
+BEHIND = timedelta(minutes=30)  # a reminder that ran late is still looked up
 
 
 @dataclass(frozen=True, slots=True)
@@ -81,7 +84,12 @@ def scan(job: Job, now: datetime) -> None:
     with user_tx(job.user_id) as tx:
         told = insights.tell(tx, now, insights.refresh(tx, now))
         w = world.load(tx, now)
-        for r in reminders.of_plan(w, now, LOOK_AHEAD):
+        if replan.disturbed(w, now):
+            replan.adapt(tx, now, "Something new took time I had planned.")
+            w = world.load(tx, now)
+        if told is None:
+            questions.ask_unprompted(tx, w, now)
+        for r in followup.upcoming(tx, w, now, LOOK_AHEAD):
             if r.at > now:
                 queue.enqueue(tx, "reminder.fire", r.at, {"key": r.key}, f"reminder:{r.key}")
         if told is not None:
@@ -93,7 +101,9 @@ def remind(job: Job, now: datetime) -> None:
     """The plan may have changed since, so the reminder is looked up again, not trusted."""
     with user_tx(job.user_id) as tx:
         found = _find(tx, job, now)
-        if found is not None:
+        if found is not None and found.kind == "check_in":
+            followup.ask(tx, now, found)
+        elif found is not None:
             insights.remind(tx, now, found)
     push.flush(job.user_id, now)
 
@@ -117,8 +127,14 @@ def _find(tx: Tx, job: Job, now: datetime) -> Reminder | None:
             bool(p.get("urgent")),
         )
     w = world.load(tx, now)
-    ahead = reminders.of_plan(w, now - timedelta(minutes=1), timedelta(hours=1))
+    ahead = followup.upcoming(tx, w, now - BEHIND, BEHIND + timedelta(hours=1))
     return next((r for r in ahead if r.key == p.get("key")), None)
+
+
+def adapt(job: Job, now: datetime) -> None:
+    """The user changed their week by hand, so what was planned in it moves along."""
+    with user_tx(job.user_id) as tx:
+        replan.adapt(tx, now, "Your week changed, so I went over the plan again.", notify=False)
 
 
 def embed(job: Job, now: datetime) -> None:
@@ -265,6 +281,7 @@ HANDLERS: dict[str, Callable[[Job, datetime], None]] = {
     "review.weekly": brief,
     "signals.scan": scan,
     "reminder.fire": remind,
+    "plan.adapt": adapt,
     "memory.embed": embed,
     "chat.retry": retry_chat,
     "conversation.summarize": summarize,

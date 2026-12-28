@@ -1,12 +1,14 @@
 // Points the local database's scheduler at the local API, so background work runs like it does
-// when hosted. Only ever touches the container that `pnpm db:start` made.
+// when hosted. Only ever touches the container that `pnpm db:start` made. `pnpm dev` runs it too:
+// with --quiet it has nothing to say, and a database that isn't there is for the API to report.
 import { spawnSync } from "node:child_process";
 import { readEnv } from "./env.mjs";
 
+const quiet = process.argv.includes("--quiet");
 const secret = readEnv().WORKER_SECRET;
 if (!secret) {
-  console.error("Run `pnpm setup` first.");
-  process.exit(1);
+  if (!quiet) console.error("Run `pnpm setup` first.");
+  process.exit(quiet ? 0 : 1);
 }
 const literal = (text) => `'${text.replace(/'/g, "''")}'`;
 const put = (name, value) => `
@@ -23,7 +25,8 @@ const run = spawnSync(
   },
 );
 if (run.status !== 0) {
-  console.error("Couldn't reach the local database. Is `pnpm db:start` running?");
-  process.exit(1);
+  if (!quiet) console.error("Couldn't reach the local database. Is `pnpm db:start` running?");
+  process.exit(quiet ? 0 : 1);
 }
-console.log("The local scheduler now calls http://localhost:8000 when something is due.");
+if (!quiet)
+  console.log("The local scheduler now calls http://localhost:8000 when something is due.");

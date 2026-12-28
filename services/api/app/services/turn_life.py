@@ -8,13 +8,13 @@ from datetime import time
 from typing import TYPE_CHECKING, Any
 
 from .. import models as m
-from ..ai.schemas import Answered, Ask, ProfileChange, SettingsChange, WeekChange
+from ..ai.schemas import Answered, Ask, CheckIn, ProfileChange, SettingsChange, WeekChange
 from ..db import Row
 from ..engine.curiosity import Gap
 from ..engine.dates import days_text
 from ..engine.policy import Facts, Op, decide
 from ..errors import ApiError
-from . import account, approvals, entities, profile_changes, questions, rhythms
+from . import account, approvals, entities, followup, profile_changes, questions, rhythms
 from .approvals import line
 
 if TYPE_CHECKING:
@@ -137,7 +137,7 @@ def _week_item(t: Turn, item: WeekChange) -> None:
                 return
             activity = changed
         t.did_it("planning", f"put “{title}” in your week")
-        t.week_changed = True
+        t.plan_week = True
         t.card(
             "week",
             title,
@@ -207,7 +207,7 @@ def _remove(t: Turn, item: WeekChange, current: Row) -> None:
             t.tx, "rhythm", current["id"], t.by("planning", "You told me about your week")
         )
         t.did_it("planning", f"took “{title}” out of your week")
-        t.week_changed = True
+        t.plan_week = True
         t.card("week", title, "No longer in your week", undo_activity_id=activity)
 
     lines = [line(title, _times(current), "removed")]
@@ -286,6 +286,25 @@ def answers(t: Turn, items: Sequence[Answered]) -> None:
             # Answered before it was asked. Writing it down keeps it from being asked.
             row = questions.ask(t.tx, t.ctx.gaps[topic], t.now, t.reply_id)
             questions.settle(t.tx, row["id"], "answered", t.now, item.answer, t.message_id)
+
+
+def check_ins(t: Turn, items: Sequence[CheckIn]) -> None:
+    """They said how planned work went, in their own words. Each part settles its own block."""
+    for item in items:
+        block_id = t.ctx.handles.find(item.id, "block")
+        if block_id is None:
+            continue
+        try:
+            task = followup.settle(
+                t.tx, block_id, item.how, t.now, t.by("planning", "You told me how it went")
+            )
+        except ApiError:
+            continue  # it moved, or this was said before
+        words = {"finished": "finished", "progress": "worked on", "missed": "didn't get to"}
+        t.did_it("planning", f"noted that you {words[item.how]} “{task['title']}”")
+        block = entities.get(t.tx, "block", block_id)
+        t.card("check_in", str(task["title"]), None, entity_id=block["id"])
+        t.plan_week = t.plan_week or item.how != "finished"
 
 
 def wonder(t: Turn, items: Sequence[Ask], weighing: bool) -> list[str]:

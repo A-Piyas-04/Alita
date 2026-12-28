@@ -122,14 +122,6 @@ def test_week_follows_the_weekend():
     assert week_start(date(2027, 1, 11), frozenset()) == date(2027, 1, 11)
 
 
-def test_check_in_after_a_block():
-    b = block("b", "t", local(11, 9), local(11, 10))
-    w = world(tasks=[task("t")], blocks=[b])
-    assert detect(Snapshot(w), local(11, 10, 10)) == []
-    assert kinds(Snapshot(w), local(11, 10, 20)) == {("block_check_in", "low")}
-    assert detect(Snapshot(w), local(12, 10)) == []
-
-
 P = NudgePrefs("Asia/Dhaka", time(22, 30), time(8), 5)
 
 

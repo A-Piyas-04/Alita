@@ -707,6 +707,23 @@ class Conversation(Row):
     preview: str | None = None
 
 
+HowItWent = Literal["finished", "progress", "missed"]
+
+
+class CheckIn(Out):
+    """Planned work whose time is over, and nobody has said how it went."""
+
+    block_id: UUID
+    task_id: UUID
+    title: str
+    starts_at: datetime
+    ends_at: datetime
+
+
+class CheckInIn(In):
+    how: HowItWent
+
+
 class Question(Row):
     """Something ALITA would like to know. Answered in chat, by tapping or in the user's words."""
 
@@ -934,6 +951,7 @@ class Today(Out):
     approvals: list[Approval]
     suggestion: Insight | None
     questions: list[Question]
+    check_ins: list[CheckIn]
     pending_approvals: int
     unread_notifications: int
     free_minutes: int

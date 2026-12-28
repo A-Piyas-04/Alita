@@ -52,13 +52,13 @@ def test_weekly():
             "commitments_kept": 2,
             "postponed": [{"title": "Blog"}],
             "stale_goals": [{"title": "Rust"}],
-            "lowered_kinds": ["block_check_in"],
+            "lowered_kinds": ["contact_due"],
             "estimate": {"samples": 8, "multiplier": 1.4},
             "next_focus": [{"title": "Thesis"}],
         }
     )
     assert "7 tasks" in out["body"] and "2 promises kept" in out["body"]
-    assert "block check in reminders" in out["body"]
+    assert "keep-in-touch reminders" in out["body"]
     assert out["patterns"] == [
         "Things take you about 40% longer than you expect (8 finished tasks)."
     ]

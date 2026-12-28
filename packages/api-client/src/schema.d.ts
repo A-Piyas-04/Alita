@@ -279,6 +279,26 @@ export interface paths {
         patch: operations["update_block"];
         trace?: never;
     };
+    "/v1/blocks/{block_id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check In
+         * @description How planned work went, in one tap. She answers in the conversation.
+         */
+        post: operations["check_in"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/chat": {
         parameters: {
             query?: never;
@@ -1890,6 +1910,42 @@ export interface components {
             conversation_id: string;
             reply: components["schemas"]["Message"] | null;
             user_message: components["schemas"]["Message"];
+        };
+        /**
+         * CheckIn
+         * @description Planned work whose time is over, and nobody has said how it went.
+         */
+        CheckIn: {
+            /**
+             * Block Id
+             * Format: uuid
+             */
+            block_id: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Task Id
+             * Format: uuid
+             */
+            task_id: string;
+            /** Title */
+            title: string;
+        };
+        /** CheckInIn */
+        CheckInIn: {
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "finished" | "progress" | "missed";
         };
         /** Clash */
         Clash: {
@@ -4269,6 +4325,8 @@ export interface components {
             /** Attention */
             attention: components["schemas"]["Insight"][];
             brief: components["schemas"]["Review"] | null;
+            /** Check Ins */
+            check_ins: components["schemas"]["CheckIn"][];
             /**
              * Day
              * Format: date
@@ -4964,6 +5022,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Block"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_in: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                block_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Message"];
                 };
             };
             /** @description Validation Error */

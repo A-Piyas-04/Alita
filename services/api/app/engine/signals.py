@@ -9,7 +9,7 @@ from typing import Literal
 
 from .availability import Capacity, day_capacity, days_between
 from .conflicts import find_conflicts
-from .dates import clock_text, day_text, minutes_text, to_local, user_day, when_text
+from .dates import day_text, minutes_text, to_local, user_day, when_text
 from .priority import Priority, dependants, rank
 from .types import World
 
@@ -17,7 +17,6 @@ Severity = Literal["low", "normal", "urgent"]
 KINDS = (
     *("deadline_soon", "deadline_at_risk", "commitment_overdue", "follow_up_due", "conflict"),
     *("overload", "postponed", "blocking", "stale_goal", "contact_due", "area_neglected"),
-    "block_check_in",
 )
 AGENT_OF = {
     "deadline_soon": "monitoring",
@@ -31,7 +30,6 @@ AGENT_OF = {
     "stale_goal": "goal",
     "contact_due": "personal_life",
     "area_neglected": "personal_life",
-    "block_check_in": "planning",
 }
 
 
@@ -340,36 +338,12 @@ def week_start(today: date, weekend: frozenset[int]) -> date:
     return _week_end(today, weekend) - timedelta(days=6)
 
 
-def check_in_signals(s: Snapshot, now: datetime) -> list[Signal]:
-    out = []
-    for b in s.world.blocks:
-        if b.status != "planned" or b.task_id is None:
-            continue
-        task = s.world.task(b.task_id)
-        since = now - b.ends_at
-        if task and task.is_open and timedelta(minutes=15) <= since <= timedelta(hours=12):
-            out.append(
-                Signal(
-                    "block_check_in",
-                    "low",
-                    f"How did {b.title} go?",
-                    f"It was planned until {clock_text(b.ends_at, s.world.prefs.tz)}.",
-                    f"block_check_in:{b.id}",
-                    "block",
-                    b.id,
-                    (action("block_done", "Got it done"), action("recover", "Didn't happen")),
-                )
-            )
-    return out
-
-
 DETECTORS: Sequence[Callable[[Snapshot, datetime], list[Signal]]] = (
     commitment_signals,
     deadline_signals,
     conflict_signals,
     overload_signals,
     task_pattern_signals,
-    check_in_signals,
     life_signals,
 )
 ORDER = {"urgent": 0, "normal": 1, "low": 2}

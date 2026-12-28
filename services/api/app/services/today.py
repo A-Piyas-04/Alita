@@ -10,7 +10,7 @@ from ..engine.availability import day_capacity
 from ..engine.dates import clock_text, day_text, minutes_text, to_local, user_day, when_text
 from ..engine.priority import explain, rank
 from ..engine.types import World
-from . import approvals, briefs, insights, questions, world
+from . import approvals, briefs, followup, insights, questions, world
 from .chat import ai_status
 
 NEXT = 5
@@ -113,6 +113,7 @@ def load(tx: Tx, now: datetime) -> m.Today:
         approvals=[approvals.model(tx, a) for a in waiting[:3]],
         suggestion=m.Insight(**quiet[0]) if quiet else None,
         questions=questions.listing(tx, now),
+        check_ins=followup.waiting(w, now)[:3],
         pending_approvals=len(waiting),
         unread_notifications=unread,
         free_minutes=capacity["open"],

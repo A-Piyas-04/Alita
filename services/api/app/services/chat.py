@@ -54,7 +54,17 @@ def next_try(now: datetime) -> datetime:
     return ledger.resets_at(now) + timedelta(minutes=2)
 
 
-CardState = Literal["undone", "approved", "rejected", "expired", "answered", "skipped"]
+CardState = Literal[
+    "undone",
+    "approved",
+    "rejected",
+    "expired",
+    "answered",
+    "skipped",
+    "done",
+    "missed",
+    "moved",
+]
 SETTLED: dict[str, CardState] = {
     "executed": "approved",
     "approved": "approved",
@@ -99,6 +109,7 @@ def message_models(tx: Tx, rows: Sequence[Row]) -> list[m.Message]:
             else []
         )
     }
+    went = _went(tx, [c.entity_id for c in cards if c.type == "check_in" and c.entity_id])
     gone = {r["id"] for r in undone}
     now = clock.now()
     state: dict[UUID, CardState] = {
@@ -114,6 +125,30 @@ def message_models(tx: Tx, rows: Sequence[Row]) -> list[m.Message]:
         elif c.type == "question" and c.entity_id in replies:
             settled_now = replies[c.entity_id]
             c.state, c.answer, c.actions = settled_now["status"], settled_now["answer"], []
+        elif c.type == "check_in" and c.entity_id:
+            c.state = went.get(c.entity_id, "expired")
+            c.actions = c.actions if c.state is None else []
+    return out
+
+
+def _went(tx: Tx, blocks: list[UUID]) -> dict[UUID, CardState | None]:
+    """What became of planned work. None: she still doesn't know."""
+    if not blocks:
+        return {}
+    rows = tx.all(
+        """select b.id, b.told, b.ends_at, b.status, t.status as task from time_blocks b
+           join tasks t on t.id = b.task_id
+           where b.user_id = %(uid)s and b.id = any(%(ids)s)""",
+        {"ids": blocks},
+    )
+    out: dict[UUID, CardState | None] = {}
+    for r in rows:
+        if r["told"] and r["status"] in ("done", "missed"):
+            out[r["id"]] = r["status"]
+        elif r["task"] not in ("todo", "in_progress"):
+            out[r["id"]] = "expired"
+        else:
+            out[r["id"]] = "moved" if r["ends_at"] > clock.now() else None
     return out
 
 
@@ -329,6 +364,7 @@ def _unknown_handles(r: TurnResult, handles: context.Handles) -> str:
     used += [(x.id, "event") for x in r.events_update]
     used += [(x.id, "commitment") for x in r.commitments_update]
     used += [(x.replaces, "memory") for x in r.memories if x.replaces]
+    used += [(x.id, "block") for x in r.check_ins]
     bad = [f"{h} is not a {kind} in CONTEXT" for h, kind in used if not handles.find(h, kind)]
     return "; ".join(bad)
 

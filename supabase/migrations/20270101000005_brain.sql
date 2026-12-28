@@ -28,6 +28,10 @@ alter table public.projects add column responsibility_id uuid references public.
 alter table public.profiles
   add column follow_up text not null default 'close' check (follow_up in ('light','steady','close'));
 
+-- Whether the user said how it went. Without it, "missed" is only what the silence suggests.
+alter table public.time_blocks add column told boolean not null default false;
+update public.time_blocks set told = true where status = 'done';
+
 -- ---------------------------------------------------------------- what ALITA doesn't know yet, and asked
 create table public.questions (
   id uuid primary key default gen_random_uuid(),

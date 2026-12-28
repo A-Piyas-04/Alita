@@ -12,7 +12,17 @@ from .. import models as m
 from ..auth import CurrentUser
 from ..db import user_tx
 from ..errors import ApiError
-from ..services import calendar, clock, commitments, entities, planner, recovery, tasks
+from ..services import (
+    calendar,
+    chat,
+    clock,
+    commitments,
+    entities,
+    followup,
+    planner,
+    recovery,
+    tasks,
+)
 from .common import Cursor, IdempotencyKey, Limit, create_once, decode_cursor, encode_cursor
 
 router = APIRouter(tags=["planner"])
@@ -204,6 +214,13 @@ def create_block(
 def update_block(block_id: UUID, body: m.BlockPatch, user: CurrentUser) -> m.Block:
     with user_tx(user.id) as tx:
         return m.Block(**planner.change_block(tx, block_id, body, clock.now()))
+
+
+@router.post("/blocks/{block_id}/check-in")
+def check_in(block_id: UUID, body: m.CheckInIn, user: CurrentUser) -> m.Message:
+    """How planned work went, in one tap. She answers in the conversation."""
+    with user_tx(user.id) as tx:
+        return chat.message_model(tx, followup.answer(tx, block_id, body.how, clock.now()))
 
 
 @router.delete("/blocks/{block_id}")

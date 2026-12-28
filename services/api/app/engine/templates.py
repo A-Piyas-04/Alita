@@ -7,6 +7,20 @@ from typing import Any
 
 from .dates import minutes_text
 
+KIND_WORDS = {
+    "deadline_soon": "deadline",
+    "deadline_at_risk": "deadline",
+    "commitment_overdue": "promise",
+    "follow_up_due": "follow-up",
+    "conflict": "clash",
+    "overload": "full day",
+    "postponed": "postponed task",
+    "blocking": "blocked task",
+    "stale_goal": "goal",
+    "contact_due": "keep-in-touch",
+    "area_neglected": "balance",
+}
+
 
 def trim(text: str, limit: int) -> str:
     return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
@@ -98,7 +112,7 @@ def weekly(facts: Mapping[str, Any]) -> dict[str, Any]:
     if lowered:
         parts.append(
             "You kept dismissing "
-            + _names([k.replace("_", " ") for k in lowered])
+            + _names(list(dict.fromkeys(KIND_WORDS.get(k, k) for k in lowered)))
             + " reminders, so I'll raise those less."
         )
     patterns = []

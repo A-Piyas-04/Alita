@@ -220,6 +220,15 @@ class Answered(M):
     answer: str
 
 
+class CheckIn(M):
+    """How a piece of planned work went, when they say so in their own words."""
+
+    id: str = Field(description="B-handle from the work you're waiting to hear about")
+    how: Literal["finished", "progress", "missed"] = Field(
+        description="finished: the task is done. progress: worked on it, more to do. missed: not done"
+    )
+
+
 class SettingsChange(M):
     """Only what the user asked for in this message."""
 
@@ -285,6 +294,9 @@ class TurnResult(M):
     agents: list[AgentNote] = Field(default_factory=list, max_length=6)
     answered: list[Answered] = Field(
         default_factory=list, max_length=6, description="Your open questions this message answers"
+    )
+    check_ins: list[CheckIn] = Field(
+        default_factory=list, max_length=8, description="Planned work this message reports on"
     )
     questions: list[Ask] = Field(
         default_factory=list,

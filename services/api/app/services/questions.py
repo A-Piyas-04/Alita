@@ -46,7 +46,8 @@ def known(tx: Tx, w: World) -> Known:
     slipped = tx.all(
         """select t.id, t.title, count(*)::int as times from time_blocks b
            join tasks t on t.id = b.task_id
-           where b.user_id = %(uid)s and b.status = 'missed' and t.status in ('todo','in_progress')
+           where b.user_id = %(uid)s and b.status = 'missed' and b.told
+             and t.status in ('todo','in_progress')
            group by t.id, t.title having count(*) >= 2 order by t.id"""
     )
     return Known(

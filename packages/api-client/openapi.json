@@ -1555,6 +1555,63 @@
         "title": "ChatOut",
         "type": "object"
       },
+      "CheckIn": {
+        "description": "Planned work whose time is over, and nobody has said how it went.",
+        "properties": {
+          "block_id": {
+            "format": "uuid",
+            "title": "Block Id",
+            "type": "string"
+          },
+          "ends_at": {
+            "format": "date-time",
+            "title": "Ends At",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "block_id",
+          "task_id",
+          "title",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "CheckIn",
+        "type": "object"
+      },
+      "CheckInIn": {
+        "additionalProperties": false,
+        "properties": {
+          "how": {
+            "enum": [
+              "finished",
+              "progress",
+              "missed"
+            ],
+            "title": "How",
+            "type": "string"
+          }
+        },
+        "required": [
+          "how"
+        ],
+        "title": "CheckInIn",
+        "type": "object"
+      },
       "Clash": {
         "properties": {
           "ends_at": {
@@ -7733,6 +7790,13 @@
               }
             ]
           },
+          "check_ins": {
+            "items": {
+              "$ref": "#/components/schemas/CheckIn"
+            },
+            "title": "Check Ins",
+            "type": "array"
+          },
           "day": {
             "format": "date",
             "title": "Day",
@@ -7797,6 +7861,7 @@
           "approvals",
           "suggestion",
           "questions",
+          "check_ins",
           "pending_approvals",
           "unread_notifications",
           "free_minutes",
@@ -9184,6 +9249,76 @@
           }
         },
         "summary": "Update Block",
+        "tags": [
+          "planner"
+        ]
+      }
+    },
+    "/v1/blocks/{block_id}/check-in": {
+      "post": {
+        "description": "How planned work went, in one tap. She answers in the conversation.",
+        "operationId": "check_in",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "block_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Block Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckInIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Message"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check In",
         "tags": [
           "planner"
         ]

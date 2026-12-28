@@ -15,6 +15,10 @@ SAME_SUBJECT = timedelta(hours=12)
 BATCH_WINDOW = timedelta(minutes=10)
 BRIEF_WAIT = 120  # minutes
 BRIEF_DONE = 5
+# "Time for X" and "how did it go?" were asked for by planning the day. They have their own
+# allowance, so a full day doesn't use up the room for real news, and the other way round.
+FOLLOW_UPS = frozenset({"work_reminder", "check_in"})
+FOLLOW_UP_MAX = {"light": 4, "steady": 8, "close": 20}
 LOWER = {"urgent": "normal", "normal": "low", "low": "low"}
 
 
@@ -28,6 +32,7 @@ class NudgePrefs:
     off_kinds: frozenset[str] = frozenset()
     off_agents: frozenset[str] = frozenset()
     after_brief: time | None = None  # the morning brief speaks first
+    follow_up: str = "close"
 
 
 @dataclass(frozen=True, slots=True)
@@ -46,6 +51,7 @@ class Sent:
     at: datetime
     urgent: bool
     subject: str | None
+    kind: str = ""
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,6 +97,11 @@ def judge(c: Candidate, prefs: NudgePrefs, sent_today: Collection[Sent], now: da
         told = next_occurrence(prefs.after_brief, prefs.tz, now)
         if not (urgent and c.acts_before is not None and now < c.acts_before <= told):
             return Ruling("hold", "brief_first", told)
+    if c.kind in FOLLOW_UPS:
+        used = sum(s.kind in FOLLOW_UPS for s in sent_today)
+        full = used >= FOLLOW_UP_MAX[prefs.follow_up]
+        return Ruling("drop", "daily_cap") if full else Ruling("send")
+    sent_today = [s for s in sent_today if s.kind not in FOLLOW_UPS]
     if c.subject and any(s.subject == c.subject and now - s.at < SAME_SUBJECT for s in sent_today):
         return Ruling("drop", "same_subject")
     extras = max(0, len(sent_today) - prefs.max_daily)

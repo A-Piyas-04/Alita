@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -13,6 +14,7 @@ import pytest
 from app.ai.fake import FakeProvider
 from app.ai.gateway import QuotaError, TemporaryError
 from app.delivery import push
+from app.engine.nudges import FOLLOW_UP_MAX, FOLLOW_UPS
 from app.jobs import handlers, worker
 from tests.conftest import MONDAY, Person, dhaka
 
@@ -129,7 +131,7 @@ def test_what_the_brief_said_isnt_said_again(ready: Person, at: Callable[..., An
         at(days=1, hours=hour, minutes=minute)
         worker.run_due()
     told = [n["title"] for n in ready.get("/notifications")["items"]]
-    assert told == ["You promised Farhan Slides"]
+    assert [t for t in told if "Slides" in t or "Farhan" in t] == ["You promised Farhan Slides"]
 
 
 def test_a_brief_with_an_invented_time_is_thrown_out(
@@ -293,12 +295,19 @@ def test_fourteen_quiet_days(
         """select title, urgent, data->>'kind' as kind,
              sent_at at time zone 'Asia/Dhaka' as at from notifications where status = 'sent'"""
     ).fetchall()
-    per_day: dict[Any, int] = {}
+    news: Counter[Any] = Counter()
+    follow_ups: Counter[Any] = Counter()
     for n in sent:
         minutes = n["at"].hour * 60 + n["at"].minute
         assert 8 * 60 <= minutes < 22 * 60 + 30, n
-        if not str(n["kind"]).startswith(("brief", "review")):
-            per_day[n["at"].date()] = per_day.get(n["at"].date(), 0) + 1
-    assert max(per_day.values()) <= 5
+        if n["kind"] in FOLLOW_UPS:
+            follow_ups[n["at"].date()] += 1
+        elif not str(n["kind"]).startswith(("brief", "review")):
+            news[n["at"].date()] += 1
+    assert max(news.values()) <= 5
+    assert max(follow_ups.values()) <= FOLLOW_UP_MAX["close"]
+    asked = Counter(n["at"].date() for n in sent if n["kind"] == "check_in")
+    assert max(asked.values()) <= 3, "nobody answers, so she stops asking for the day"
+    assert sum(asked.values()) <= 27, "and leaves whole days in between"
     calls = sql.execute("select count(*) as n from llm_usage").fetchone()
     assert calls and wakes < 14 * 40  # a handful of short wake-ups an hour, not a busy server

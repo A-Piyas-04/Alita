@@ -9,7 +9,7 @@
   "scripts": {
     "setup": "node scripts/setup-secrets.mjs && node scripts/check-env.mjs",
     "check-env": "node scripts/check-env.mjs",
-    "dev": "turbo run dev --filter=web --filter=api --concurrency=10",
+    "dev": "node scripts/local-cron.mjs --quiet && turbo run dev --filter=web --filter=api --concurrency=10",
     "mobile": "pnpm --filter mobile start",
     "apk": "node scripts/build-apk.mjs",
     "phone": "node scripts/phone.mjs",

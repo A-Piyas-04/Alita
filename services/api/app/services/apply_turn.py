@@ -43,6 +43,7 @@ from . import (
     planner,
     questions,
     queue,
+    replan,
     research,
     runs,
     tasks,
@@ -99,7 +100,7 @@ class Turn:
     run_ids: dict[str, UUID] = field(default_factory=dict)
     new_events: list[str] = field(default_factory=list)
     needs_plan: bool = False
-    week_changed: bool = False
+    plan_week: bool = False
     asked: int = 0
     repeats: int = 0  # asked for again while already there
     bulk: list[dict[str, Any]] | None = None  # collects changes when there are too many at once
@@ -1015,52 +1016,31 @@ def _conflicts(t: Turn) -> bool:
 
 
 def _replan(t: Turn, scope: str) -> None:
-    proposal = planner.propose(t.tx, scope, t.now)  # type: ignore[arg-type]
-    changes = [*proposal.add, *proposal.move, *proposal.remove]
-    lines = [m.CardLine(**x) for x in approvals.plan_lines(t.tx, proposal, t.now)]
-    lines += [
-        m.CardLine(label=u.title, before=None, after=None if not u.reason else u.reason)
-        for u in proposal.unplaced[:3]
-    ]
-    for u in proposal.unplaced[:1]:
+    p = planner.propose(t.tx, scope, t.now)  # type: ignore[arg-type]
+    changes = replan.changes(p)
+    for u in p.unplaced[:1]:
         t.note(f"{u.title} doesn't fully fit. {u.reason}")
-    if not changes and not proposal.unplaced:
+    if not changes and not p.unplaced:
         return
-    title = {"today": "Today's plan", "tomorrow": "Plan up to tomorrow", "week": "This week's plan"}
-    if not changes:
-        t.card(
-            "plan_proposal",
-            title[scope],
-            proposal.summary,
-            lines=lines,
-            actions=[m.CardAction(kind="open_planner", label="See the plan")],
-        )
-        return
-    if proposal.move and decide(Op.BLOCKS_MOVE, t.autonomy) != "auto":
+    if changes and replan.needs_ok(p, t.autonomy):
         t.by("planning")
         t.ask(
             agent="planning",
             action_type="plan.apply",
-            title=title[scope],
-            why=proposal.summary,
+            title=replan.TITLES[p.scope],
+            why=p.summary,
             payload={
-                "proposal_id": str(proposal.id),
-                "lines": approvals.plan_lines(t.tx, proposal, t.now),
+                "proposal_id": str(p.id),
+                "lines": approvals.plan_lines(t.tx, p, t.now),
             },
             card_type="plan_proposal",
         )
         return
-    activity = planner.commit(t.tx, proposal, t.by("planning"), t.now)
-    t.did_it("planning", f"planned {len(changes)} block{'s' if len(changes) != 1 else ''}")
-    t.card(
-        "plan_proposal",
-        title[scope],
-        proposal.summary,
-        entity_id=proposal.id,
-        lines=lines,
-        actions=[m.CardAction(kind="open_planner", label="See the plan")],
-        undo_activity_id=activity,
-    )
+    activity = None
+    if changes:
+        activity = planner.commit(t.tx, p, t.by("planning"), t.now)
+        t.did_it("planning", f"planned {len(changes)} block{'s' if len(changes) != 1 else ''}")
+    t.cards.append(replan.plan_card(t.tx, p, t.now, activity).model_dump(mode="json"))
 
 
 # ---------------------------------------------------------------- everything together
@@ -1113,6 +1093,7 @@ def apply(t: Turn, result: TurnResult) -> Result:
     turn_life.profile(t, result.profile_changes)
     turn_life.week(t, result.week)
     turn_life.settings(t, result.settings)
+    turn_life.check_ins(t, result.check_ins)
     _create_tasks(t, result.tasks_create)
     _create_events(t, result.events_create)
     _create_commitments(t, result.commitments_create)
@@ -1138,7 +1119,7 @@ def apply(t: Turn, result: TurnResult) -> Result:
     _decision(t, result.decision)
     _research(t, result.research_question)
     clash = _conflicts(t)
-    if t.week_changed:
+    if t.plan_week:
         _replan(t, "week")
     elif result.replan != "none" or clash:
         _replan(t, result.replan if result.replan != "none" else "week")

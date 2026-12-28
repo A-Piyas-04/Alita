@@ -98,6 +98,32 @@
       "title": "Ask",
       "type": "object"
     },
+    "CheckIn": {
+      "description": "How a piece of planned work went, when they say so in their own words.",
+      "properties": {
+        "id": {
+          "description": "B-handle from the work you're waiting to hear about",
+          "title": "Id",
+          "type": "string"
+        },
+        "how": {
+          "description": "finished: the task is done. progress: worked on it, more to do. missed: not done",
+          "enum": [
+            "finished",
+            "progress",
+            "missed"
+          ],
+          "title": "How",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "how"
+      ],
+      "title": "CheckIn",
+      "type": "object"
+    },
     "CommitmentCreate": {
       "properties": {
         "title": {
@@ -1262,6 +1288,15 @@
       },
       "maxItems": 6,
       "title": "Answered",
+      "type": "array"
+    },
+    "check_ins": {
+      "description": "Planned work this message reports on",
+      "items": {
+        "$ref": "#/$defs/CheckIn"
+      },
+      "maxItems": 8,
+      "title": "Check Ins",
       "type": "array"
     },
     "questions": {

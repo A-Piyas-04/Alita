@@ -6,6 +6,7 @@ const quiet = { stdout: "ignore", stderr: "pipe", reuseExistingServer: !process.
 /** Runs against the local Supabase (`pnpm db:start`), with its own API and the demo brain. */
 export default defineConfig({
   testDir: "./e2e",
+  globalTeardown: "./e2e/clean.ts",
   timeout: 60_000,
   expect: { timeout: 10_000 },
   workers: 2,

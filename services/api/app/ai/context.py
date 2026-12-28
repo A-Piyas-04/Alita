@@ -16,7 +16,7 @@ from ..engine.effort import estimate, remaining
 from ..engine.priority import Priority, rank
 from ..engine.recovery import Recovery, recover
 from ..engine.types import Task, World
-from ..services import approvals, memories, questions, world
+from ..services import approvals, followup, memories, questions, world
 
 MAX_CHARS = 24_000
 HELD_UP = timedelta(minutes=30)
@@ -172,6 +172,24 @@ class _Builder:
             "now. Its today, tonight, tomorrow and weekdays count from then. "
             "If that has passed, say so and leave the date out.]\n"
         )
+
+    def unheard(self) -> None:
+        """Planned work that is over, or under way, so "I finished it" has something to point at."""
+        tz = self.prefs.tz
+        under_way = [
+            b
+            for b in self.world.blocks
+            if b.task_id and b.status == "planned" and b.starts_at <= self.now < b.ends_at
+        ]
+        lines = []
+        for b in [*followup.over(self.world, self.now)[-6:], *under_way]:
+            end = to_local(b.ends_at, tz).strftime("%H:%M")
+            lines.append(
+                f"{self.handles.give('B', 'block', b.id)} | {_local(b.starts_at, tz)}-{end} | "
+                f"{_one_line(b.title, 120)} {self.handles.give('T', 'task', b.task_id)}"
+                + (" | happening now" if b.ends_at > self.now else "")
+            )
+        self.sections.append(("Waiting to hear how these went", lines))
 
     def schedule(self) -> None:
         tz = self.prefs.tz
@@ -365,11 +383,7 @@ class _Builder:
 
     def monitoring(self) -> None:
         snapshot = signals.Snapshot(world=self.world, ranks=self.ranks)
-        facts = [
-            f"{s.title}. {s.body}"
-            for s in signals.detect(snapshot, self.now)
-            if s.kind != "block_check_in"
-        ]
+        facts = [f"{s.title}. {s.body}" for s in signals.detect(snapshot, self.now)]
         lines = [f"- {_one_line(f, 260)}" for f in facts[:7]]
         for c in self.world.commitments:
             if len(self.recoveries) >= 3 or not c.task_id or c.direction != "i_owe":
@@ -407,7 +421,7 @@ def _history(tx: Tx, conversation_id: Any, before_message: Any) -> tuple[str, li
     lines = []
     for r in reversed(rows):
         said = _one_line(r["content"], 600)
-        asked = [c["title"] for c in r["cards"] or [] if c.get("type") in ("question", "check_in")]
+        asked = [c["title"] for c in r["cards"] or [] if c.get("type") == "question"]
         said += "".join(f" [You asked: {_one_line(q, 200)}]" for q in asked)
         lines.append(f"{'User' if r['role'] == 'user' else 'ALITA'}: {said}")
     return summary or "", lines
@@ -426,6 +440,7 @@ def build(
 ) -> Context:
     b = _Builder(tx, now)
     b.week()
+    b.unheard()
     b.schedule()
     b.tasks()
     b.today()

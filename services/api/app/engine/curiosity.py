@@ -78,6 +78,7 @@ def gaps(k: Known, now: datetime) -> list[Gap]:
                 ("One job", "More than one job", "I'm studying", "I study and work"),
                 100,
             ),
+            *(g for g in _tasks(k, now) if g.topic.startswith("missed:")),
             *_life(k),
         ]
     out = [*_week(k), *_life(k), *_tasks(k, now)]

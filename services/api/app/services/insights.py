@@ -28,7 +28,7 @@ def nudge_prefs(tx: Tx, profile: Row) -> NudgePrefs:
     enabled = runs.enabled_agents(tx)
     off = {k for k, on in profile["notification_prefs"].items() if not on}
     if profile["autonomy"].get("send_reminders") == "ask":
-        off |= {"event_reminder", "work_reminder"}
+        off |= {"event_reminder", *nudges.FOLLOW_UPS}
     return NudgePrefs(
         tz=profile["timezone"],
         quiet_start=profile["quiet_start"],
@@ -40,6 +40,7 @@ def nudge_prefs(tx: Tx, profile: Row) -> NudgePrefs:
         after_brief=None
         if "brief.morning" in off
         else nudges.after_brief(profile["quiet_end"], profile["briefing_time"]),
+        follow_up=profile["follow_up"],
     )
 
 
@@ -129,7 +130,10 @@ def _sent_today(tx: Tx, prefs: Prefs, now: datetime) -> list[Sent]:
            and coalesce(data->>'kind', '') <> all(%(briefs)s)""",
         {"from": start, "now": now, "briefs": list(BRIEFS)},
     )
-    return [Sent(r["sent_at"], r["urgent"], r["data"].get("subject")) for r in rows]
+    return [
+        Sent(r["sent_at"], r["urgent"], r["data"].get("subject"), r["data"].get("kind") or "")
+        for r in rows
+    ]
 
 
 def _notify(
@@ -311,8 +315,20 @@ def remind(tx: Tx, now: datetime, r: Reminder) -> Row | None:
             "subject": r.entity_id,
             "route": r.route,
             "task_id": r.task_id,
+            "block_id": r.entity_id if r.kind in nudges.FOLLOW_UPS else None,
         },
     )
+
+
+def reroute(tx: Tx, notification_id: Any, route: str) -> Row:
+    """Where a tap on it leads, known only once the conversation has it."""
+    row = tx.one(
+        """update notifications set data = data || jsonb_build_object('route', %(route)s::text)
+           where id = %(id)s and user_id = %(uid)s returning *""",
+        {"id": notification_id, "route": route},
+    )
+    assert row is not None
+    return row
 
 
 def may_notify(tx: Tx, kind: str, agent: str, now: datetime) -> bool:
@@ -344,8 +360,13 @@ def notify_question(tx: Tx, now: datetime, row: Row, conversation_id: Any) -> Ro
     )
 
 
+def notify_plan(tx: Tx, now: datetime, title: str, body: str, conversation_id: Any) -> Row:
+    route = f"/chat?conversation={conversation_id}"
+    return _notify(tx, now, title=title, body=body, data={"kind": "plan_changed", "route": route})
+
+
 def _payload(r: Reminder) -> dict[str, Any]:
-    if r.key.startswith(("event:", "block:")):
+    if r.key.startswith(("event:", "block:", "checkin:")):
         return {"key": r.key}
     return {"kind": r.kind, "title": r.title, "body": r.body, "route": r.route}
 
@@ -427,9 +448,6 @@ def _act(tx: Tx, row: Row, action: str, entity: UUID, now: datetime) -> m.ActOut
     if action == "contacted":
         entities.update(tx, "person", entity, {"last_contact_at": now})
         return m.ActOut(message="Noted.")
-    if action == "block_done":
-        planner.settle_block(tx, entities.get(tx, "block", entity), "done", entities.USER)
-        return m.ActOut(message="Nice. I've counted that time.")
     if action == "recover":
         return _recover(tx, row, entity, now)
     if action == "draft":
@@ -438,12 +456,7 @@ def _act(tx: Tx, row: Row, action: str, entity: UUID, now: datetime) -> m.ActOut
 
 
 def _recover(tx: Tx, row: Row, entity: UUID, now: datetime) -> m.ActOut:
-    if row["entity_type"] == "block":
-        block = entities.get(tx, "block", entity)
-        planner.settle_block(tx, block, "missed", entities.USER)
-        found = recovery.for_task(tx, block["task_id"], now)
-    else:
-        found = recovery.for_commitment(tx, entity, now)
+    found = recovery.for_commitment(tx, entity, now)
     return m.ActOut(message=found.message, proposal=found.proposal, approval_id=found.approval_id)
 
 

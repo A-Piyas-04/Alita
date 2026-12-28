@@ -14,9 +14,10 @@ from .. import models as m
 from ..db import Row, Tx, system, user_tx
 from ..engine import reminders
 from ..engine.dates import next_occurrence, user_day
+from ..engine.nudges import FOLLOW_UPS
 from ..errors import ApiError
 from ..jobs import schedule
-from . import audit, connections, insights, questions, world
+from . import audit, connections, followup, insights, questions, world
 
 HOURS = {
     *("timezone", "briefing_time", "evening_review_time", "weekly_review_dow"),
@@ -186,7 +187,7 @@ def upcoming(tx: Tx, now: datetime) -> m.Reminders:
             profile["weekly_review_time"], w.prefs.tz, now, profile["weekly_review_dow"]
         ),
     )
-    found = [r for r in reminders.of_plan(w, now, HORIZON) if r.at > now]
+    found = [r for r in followup.upcoming(tx, w, now, HORIZON) if r.at > now]
     found += reminders.of_briefs(w.prefs, times, now, HORIZON)
     fired = tx.all(
         """select * from notifications where user_id = %(uid)s and status = 'sent'
@@ -195,7 +196,7 @@ def upcoming(tx: Tx, now: datetime) -> m.Reminders:
         {
             "since": now - timedelta(hours=12),
             # These are in the list already, at their own time.
-            "own": ["event_reminder", "work_reminder", *insights.BRIEFS],
+            "own": ["event_reminder", *FOLLOW_UPS, *insights.BRIEFS],
         },
     )
     kept = reminders.allowed(found, prefs, len(fired), str(user_day(now, w.prefs)))

@@ -19,7 +19,7 @@ from ..engine.effort import remaining
 from ..engine.recovery import Recovery, recover
 from ..engine.types import Prefs, World
 from ..errors import ApiError, not_found
-from . import audit, entities, world
+from . import audit, entities, queue, world
 from .entities import USER, By
 
 
@@ -195,6 +195,7 @@ def commit(tx: Tx, p: m.Proposal, by: By, now: datetime) -> UUID | None:
         )
     if not old and not ids:
         return None
+    queue.scan_soon(tx)  # the reminders belong to the plan, so they follow it
     return audit.record(
         tx,
         actor=by.actor,
@@ -333,17 +334,27 @@ def change_block(tx: Tx, block_id: UUID, body: m.BlockPatch, now: datetime, by: 
 
 
 def settle_block(tx: Tx, row: Row, status: str, by: By) -> Row:
-    """A planned stretch of work happened, or it didn't."""
-    if row["status"] == status:
-        return row
-    tables = {"time_blocks": [row["id"]], "tasks": [row["task_id"]] if row["task_id"] else []}
+    return settle_blocks(tx, [row], status, by)[0]
+
+
+def settle_blocks(tx: Tx, rows: list[Row], status: str, by: By, told: bool = True) -> list[Row]:
+    """One sitting of planned work happened, or it didn't. `told`: the user said so."""
+    row = rows[-1]
+    if all(r["status"] == status and r["told"] >= told for r in rows):
+        return rows
+    tables = {
+        "time_blocks": [r["id"] for r in rows],
+        "tasks": [row["task_id"]] if row["task_id"] else [],
+    }
     before = audit.join(*(audit.snapshot(tx, t, ids) for t, ids in tables.items()))
-    changed = entities.write(tx, "block", row["id"], {"status": status})
-    if status == "missed" and row["task_id"]:
+    changed = [entities.write(tx, "block", r["id"], {"status": status, "told": told}) for r in rows]
+    was_missed = any(r["status"] == "missed" for r in rows)
+    step = (status == "missed") - was_missed
+    if step and row["task_id"]:
         tx.run(
-            """update tasks set postponed_count = postponed_count + 1
+            """update tasks set postponed_count = greatest(0, postponed_count + %(step)s)
                where id = %(id)s and user_id = %(uid)s and status in ('todo','in_progress')""",
-            {"id": row["task_id"]},
+            {"id": row["task_id"], "step": step},
         )
     if status == "done" and row["task_id"]:
         tx.run(
