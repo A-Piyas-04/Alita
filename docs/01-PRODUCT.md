@@ -35,6 +35,10 @@ Principles: personal, proactive, adaptive, agentic, context-aware, voice-first, 
 | F17 | **Same everywhere** P0 | A change on the phone appears on the web within 3 seconds, and the reverse |
 | F18 | **Calendar** P1 | Google Calendar two-way if OAuth keys exist; otherwise read-only by private ICS link |
 | F19 | **Research** P1 | Background look-ups with sources. Quality depends on the optional search key |
+| F21 | **The ordinary week** P0 | Several jobs, studies and free times, each with its own days and hours, told in chat or set by hand. Work stays in the hours of the job it is for |
+| F22 | **Curiosity** P0 | ALITA asks what she needs to know, one thing at a time, and stops once she knows. Every question can be skipped |
+| F23 | **Following up** P0 | She says when planned work starts, asks how it went, and changes the plan with a one-tap answer. The user chooses how closely |
+| F24 | **A team that thinks at once** P0 | For a whole day or week, a hard choice or an overwhelmed person, several specialists look at the same time. The chat shows who is thinking and what each saw |
 | F20 | **Out-of-quota mode** P0 | With Gemini unavailable: planner, reminders and briefs still work; chat messages are saved and answered later, and the UI says so |
 
 ## Sections
@@ -44,7 +48,7 @@ Principles: personal, proactive, adaptive, agentic, context-aware, voice-first, 
 | Chat | Voice and text with ALITA | The Orbit in the middle of the dock | Sidebar, plus a side panel on every page |
 | Planner | Calendar, tasks, deadlines | Tab | Sidebar |
 | Agents | What agents are doing, settings, direct threads | In More | Sidebar |
-| Life Hub | Areas, goals, projects, people, habits, decisions | Tab | Sidebar |
+| Life Hub | The ordinary week, areas, goals, projects, people, habits, decisions | Tab | Sidebar |
 | Memory | Everything ALITA knows | In More | Sidebar |
 | Activity | Actions, notifications, approvals | In More, plus a bell on Today | Sidebar |
 
@@ -55,7 +59,7 @@ Build and polish these first; they are the product.
 3. **The nudge that's right.** A morning notification that names the one thing deciding today, using facts the user forgot they mentioned.
 
 ## Onboarding (under 60 seconds)
-Name (prefill from sign-up) · time zone (detected) · working hours and weekend · privacy notice with acknowledgement · then straight into chat: "Tell me what's on your plate right now." Everything else is learned. Notification and microphone permission are asked for at first use, with a reason, never on launch.
+Name (prefill from sign-up) · time zone (detected) · sleep · privacy notice with acknowledgement · then straight into chat, where ALITA speaks first: "What fills your days? Tell me about every job, study or side work you have." No working hours on a form, because one pair of hours is nobody's life. Everything else is asked or learned. Notification and microphone permission are asked for at first use, with a reason, never on launch.
 
 ## Not in V1
 Natural AI voice, real-time two-way voice, wake word, sending email or messages, custom agent creation, several AI providers, location, local models, iOS store release, payments, sharing between users. Leave clean seams (`ai/gateway.py`, `tools/`, `delivery/`) and build nothing for them.

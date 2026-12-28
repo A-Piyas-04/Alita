@@ -19,7 +19,7 @@ Build V1 completely and autonomously from this repository. The owner makes no de
 
 ## Non-negotiables
 1. **$0.** No paid API, no card, no trial that expires into billing. Never use multiple Google projects or keys to multiply quota.
-2. **One LLM call per chat turn**, two at most. Free quota is about 500 requests/day on Flash-Lite and 20/day on Flash. Agents are code plus prompt fragments, not separate model calls. See `docs/03-AI-AND-AGENTS.md`.
+2. **One LLM call for a plain message.** What deserves more than one look (a whole day or week, a hard choice, someone overwhelmed) goes to up to four specialists at the same time, then ALITA decides: five or six calls. Free quota is about 500 requests/day on each Flash-Lite model and 20/day on Flash, and the last fifth is kept for plain messages. See `docs/12-BRAIN.md`.
 3. **Code computes, the model converses.** Dates, conflicts, free time, priorities, permissions and quotas are deterministic Python with tests. The LLM extracts, explains and drafts.
 4. **Never act externally without approval.** V1 cannot send messages at all: it drafts, the user sends.
 5. **Moving work time is not changing a promise.** `commitments.promised_due_at` changes only when the user confirms the other person agreed. A database trigger enforces it.
@@ -68,3 +68,4 @@ docs/     product and engineering spec
 | `docs/09-DEPLOYMENT.md` | Accounts, env, deploy, APK |
 | `docs/10-IMPLEMENTATION-PLAN.md` | Phases and exit checks |
 | `docs/11-TESTING.md` | Test strategy, evals, definition of done |
+| `docs/12-BRAIN.md` | Knowing a life, asking, following up, the team, thinking on her own. Wins over older docs |

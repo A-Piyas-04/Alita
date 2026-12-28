@@ -101,13 +101,13 @@ ALITA suggests
 
  Today   Planner   (ORBIT)   Life   More
 ```
-Before 04:00 it still belongs to yesterday. Evening: the brief becomes the review. Empty: "Nothing planned. Tell me what's on your plate."
+Before 04:00 it still belongs to yesterday. Evening: the brief becomes the review. Empty: "Nothing planned. Tell me what's on your plate." Work that is over asks "How did it go?" at the top, and one open question stands under "I'd like to know".
 
-**Chat.** Conversation with result cards under ALITA's message, on the engraved table. While listening, a sheet shows the live transcript in large type. On stop, the text lands in the composer to edit; a setting enables "send straight away". While she works, a thinking row stands where the answer will be, with a moving Orbit and the seconds so far. "Think harder" is a labelled button under the box that says it is slower. Cards: one line of what, one line of detail, at most two actions, Undo. Long-press a message: copy, read aloud, "remember this".
+**Chat.** Conversation with result cards under ALITA's message, on the engraved table. While listening, a sheet shows the live transcript in large type. On stop, the text lands in the composer to edit; a setting enables "send straight away". While she works, a thinking row stands where the answer will be, with a moving Orbit and the seconds so far. When the team was asked, a chip for each specialist gets its tick as they finish, and "How I got there" under the answer opens what each one saw. A question is a card with answers to tap and Skip, and typing works too. "Think harder" is a labelled button under the box that says it is slower. Cards: one line of what, one line of detail, at most two actions (a question or "How did it go?" shows all its answers), Undo. Long-press a message: copy, read aloud, "remember this".
 
 **Planner.** Tabs: Calendar, Tasks, Promises. One **Plan for me** button asks which days. Phone: day timeline with a week strip. Web: week grid with a task rail on the left; drag tasks onto the grid; drag blocks to move them. Capacity shows as "3 h free of 5 h", not a gauge. A replan is shown as a before/after list with **Apply**.
 
-**Life.** Tabs: Now, Decisions, Chapters. Now starts with habits, because they are touched daily. Areas are folds that say what is inside ("2 goals, 3 people"); the first is open. Areas with nothing in them are small buttons at the end. Proposed changes come first, with their evidence. "Chapters" shows archived roles on a timeline.
+**Life.** Tabs: Now, Week, Decisions, Chapters. Week draws seven bars: a job is solid, open time a frame, free time hatched, sleep a shade, with the same times as a list below. Now starts with habits, because they are touched daily. Areas are folds that say what is inside ("2 goals, 3 people"); the first is open. Areas with nothing in them are small buttons at the end. Proposed changes come first, with their evidence. "Chapters" shows archived roles on a timeline.
 
 **Agents.** Nine rows: name, what it did last, when, switch. Detail: history, extra instructions, "Talk to Planning". No avatars, no fake "thinking" states: show only real runs.
 
@@ -115,7 +115,7 @@ Before 04:00 it still belongs to yesterday. Evening: the brief becomes the revie
 
 **Activity.** Tabs: Needs you, Everything, Notifications. Each entry: who, what, why, Undo. An approval shows the full message or the exact before and after.
 
-**Settings.** Light, Dark or Auto first. Then a list of subjects, each saying where it stands ("Reads aloud, English"), and one opens at a time: Profile and time · Voice (language, read-aloud, voice picker with preview) · Notifications · Autonomy · Calendar · AI status (requests used today, reset time) · Privacy (export, sign out, delete).
+**Settings.** Light, Dark or Auto first. Then a list of subjects, each saying where it stands ("Reads aloud, English"), and one opens at a time: Profile and time · Voice (language, read-aloud, voice picker with preview) · Notifications (how closely to follow up, show them on this device) · Autonomy · Calendar · AI status (requests used today, reset time) · Privacy (export, sign out, delete).
 
 ## Voice
 **Input, mobile:** `expo-speech-recognition` with interim results. Continuous mode needs Android 13+; on older versions, restart on end until the user taps stop. After 3 s of silence offer to finish; don't cut people off. Languages: English (US, India, UK) and Bangla (`bn-BD`), checked against `getSupportedLocales()`. Pass names from People and Projects as contextual strings where supported.

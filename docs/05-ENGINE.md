@@ -11,6 +11,8 @@ Pure Python in `services/api/app/engine/`. No database, network, clock or LLM: e
 Working window minus events, locked and planned blocks, habits and protected areas, with 10 minutes' buffer around events that have a location or other people. Sleep is never available. On weekend days the working window is empty unless the user opted in, or the item is personal.
 **Usable capacity = 80% of free time.** The other 20% absorbs reality.
 
+Once the user's ordinary week is known it replaces the working window: each task may use the hours of the job it is for, open time, or a little borrowed time, and never another job's. See "The ordinary week" in `docs/12-BRAIN.md`.
+
 ## Effort
 Missing estimate: 30 min, or 60 when the title suggests creation (write, build, prepare, implement, study); mark `estimate_source = 'default'`.
 `adjusted = estimate * estimate_multiplier`. The multiplier is the median of actual/estimate over the last 20 tasks with real numbers, clamped to 1.0 to 2.0, used only from 5 samples up.
@@ -35,7 +37,7 @@ A task inherits the highest urgency of what depends on it. `explain(task)` retur
 
 1. Keep fixed events, locked blocks, and blocks starting within 60 minutes.
 2. Order open tasks topologically by dependency, then by hard deadline at risk, then by score.
-3. Place each in the earliest suitable slot before its deadline. Split into chunks of 25 to 120 minutes (at least 45 for work of two hours or more, unless it's pressing), 10 minutes apart, and at most 4 hours of one task a day. Prefer the time of day in preference memory when it doesn't threaten a deadline.
+3. Place each in the earliest suitable slot before its deadline. Split into chunks of 25 to 120 minutes (at least 45 for work of two hours or more, unless it's pressing), 10 minutes apart, and at most 4 hours of one task a day, or its own pace. Prefer the time of day in preference memory when it doesn't threaten a deadline.
 4. **Change as little as possible:** an existing block that still works stays where it is.
 5. Whatever doesn't fit goes to `unplaced` with minutes needed, minutes available and options: shorten, move something named, renegotiate, drop.
 6. Return `{keep, add, move, remove, unplaced, conflicts, reasons}`. Nothing is written here.
@@ -53,9 +55,9 @@ Guarantees to property-test: no overlaps; nothing in sleep, fixed events or prot
 
 | Level | Operations |
 |---|---|
-| **Automatic** | Create tasks, events, commitments or memories the user just stated; mark done what the user said is done; tag, link, log |
+| **Automatic** | Create tasks, events, commitments or memories the user just stated; add a role, goal, person or stretch of their week they told her about themselves; mark done what the user said is done; tag, link, log |
 | **Configurable** (default) | Move flexible blocks (auto) · send reminders (auto) · write to Google Calendar (ask) |
-| **Approval always** | Life-profile changes · cancel an event with other people · cancel or renegotiate a commitment · any message draft · change a memory the user edited or pinned · move or cancel a fixed event the user didn't name in this message · more than 5 updates or any bulk cancel in one turn |
+| **Approval always** | Any other life-profile or week change · cancel an event with other people · cancel or renegotiate a commitment · any message draft · change a memory the user edited or pinned · move or cancel a fixed event the user didn't name in this message · more than 5 updates or any bulk cancel in one turn |
 | **Never in V1** | Send messages, spend money, delete history, change permissions |
 
 Unknown operation: approval. The LLM can't influence this table. Approvals expire after 7 days. On approval, re-validate against the present state before executing; if things have changed, make a fresh proposal instead.
@@ -76,10 +78,11 @@ Pure functions over a snapshot. Each returns an insight with a stable `dedupe_ke
 | `stale_goal` | Active goal with no linked activity for 21 days | low |
 | `contact_due` | `desired_contact_days` exceeded | low |
 | `area_neglected` | Under 25% of an area's weekly target by its last two days | low |
-| `block_check_in` | Planned block ended 15+ min ago, status unknown | low |
 
 ## Notifications (`delivery/`)
 Insight -> filter -> notification. Checks in order: agent and type enabled, not paused, quiet hours (hold until morning, except urgent and due before quiet hours end), daily cap (urgent ones ignore the cap, maximum 3 more), the morning brief speaks first when it comes within 2 h of waking (and what it named isn't told again), same subject within 12 h, batching (2+ within 10 min become one). Low severity never pushes: it appears on Today and in the brief. Dismissing the same kind three times running lowers it one level and tells the user in the weekly review.
+
+Work reminders and check-ins have a limit of their own, set by how closely the user wants to be followed up (`docs/12-BRAIN.md`). In the web app they appear on whatever screen is open, and as desktop notifications if the user allows them there. On Android a check-in has its three answers as buttons.
 
 Tone: name the thing, offer the next step. "Client feature was due yesterday. I found a slot at 7 PM tonight." Never guilt.
 
@@ -88,7 +91,9 @@ Tone: name the thing, offer the next step. "Client feature was due yesterday. I 
 ## Jobs
 | Type | When | LLM |
 |---|---|---|
-| `brief.morning` | `briefing_time` daily | 1 |
+| `brief.morning` | `briefing_time` daily | 1, and 5 or 6 to think first |
+| `team.think` | A minute after a day goes off course | 5 to 6 |
+| `plan.adapt` | 30 s after the ordinary week changes | 0 |
 | `review.evening` | `evening_review_time` daily | 1 |
 | `review.weekly` | Weekly slot | 1 (SMART) |
 | `signals.scan` | Hourly while awake, and after relevant changes (debounced 2 min) | 0 |

@@ -204,6 +204,7 @@ Do these once, on the deployed system. Nothing here could be tested before deplo
    curl -H "Authorization: <the copied value>" https://alita-api.vercel.app/health/deep
    ```
    `ok` should be `true`, with every model listed as available and `late_jobs` at 0.
+9. **She follows up, and the team thinks.** Plan a task for a few minutes from now and choose **Closely** in Settings > Notifications. She should say when it starts, and ask how it went after it ends. Then send *"Look at my whole week and tell me what to change."* You should see the names of the specialists while they think, and get an answer in about 20 seconds.
 
 ## 7. Changing things later
 | You changed | Do this |

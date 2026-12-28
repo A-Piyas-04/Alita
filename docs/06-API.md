@@ -15,8 +15,9 @@ Database: `user_tx` runs `set local role authenticated` and `set_config('request
 | `GET /health` · `GET /health/deep` | Liveness (public) · database, models, quota (authenticated) |
 | `GET /me` · `PATCH /me` | Profile and settings |
 | `GET /today` | Everything Today needs in one call: brief, next items, attention, suggestion, pending counts, AI status |
-| `POST /chat` | `{conversation_id?, client_message_id, text, input_mode, agent?, think_harder?, written_at?}` -> ALITA's message with cards |
+| `POST /chat` | `{conversation_id?, client_message_id, text, input_mode, agent?, think_harder?, written_at?, answering?}` -> ALITA's message with cards |
 | `GET /conversations` · `GET /conversations/{id}/messages?before=` | History |
+| `GET /questions` · `POST /questions/{id}/skip` | What ALITA has asked. An answer goes through `POST /chat` with `answering` |
 | `POST /voice/transcribe` | Fallback for browsers without speech recognition. 60 s, 4 MB maximum. Counts as an LLM request. Audio is not stored |
 | `GET/POST /tasks` · `GET/PATCH/DELETE /tasks/{id}` | Filters: status, area, project, due range. Includes `why` |
 | `POST /tasks/{id}/complete` · `/postpone` · `/recover` | Recover finds the next realistic place after a missed deadline |
@@ -26,15 +27,18 @@ Database: `user_tx` runs `set local role authenticated` and `set_config('request
 | `POST /planner/replan` | `{scope}` -> proposal, writes nothing |
 | `POST /planner/apply` | `{proposal_id}`: re-checked, then applied |
 | `POST /blocks` · `PATCH/DELETE /blocks/{id}` | Place by hand, move, lock, mark done or missed |
+| `POST /blocks/{id}/check-in` | `{how: finished, progress or missed}` -> what ALITA says to it, with the changed plan |
 | `GET/POST /commitments` · `PATCH /commitments/{id}` | Can't change the promised date |
 | `POST /commitments/{id}/confirm-new-date` | The user says the other person agreed. The only way to move a promise |
 | `POST /commitments/{id}/declined` · `/recover` | They said no: the old promise stands · options for a promise at risk |
 | `GET /life` | Life Hub overview |
 | `CRUD /areas /responsibilities /goals /projects /people /habits` | Archive rather than delete by default |
+| `GET/POST /rhythms` · `PATCH/DELETE /rhythms/{id}` | The ordinary week. `role` names the job, and makes it if it's new |
 | `POST /habits/{id}/log` | |
 | `GET/POST /decisions` · `PATCH /decisions/{id}` | |
 | `GET /memories?q=&kind=` · `POST` · `GET/PATCH/DELETE /memories/{id}` | `q` uses vector and text search. Delete is permanent |
 | `GET /agents` · `PATCH /agents/{slug}` · `GET /agents/{slug}/runs` | |
+| `GET /agents/working` | Who is thinking right now |
 | `GET /approvals?status=` · `GET /approvals/{id}` · `POST /approvals/{id}/approve` · `/reject` | Approve accepts an edited payload |
 | `GET /drafts` · `PATCH /drafts/{id}` · `POST /drafts/{id}/sent` | |
 | `GET /activity?actor=&entity=` · `POST /activity/{id}/undo` | |

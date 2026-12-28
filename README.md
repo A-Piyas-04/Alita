@@ -1,6 +1,6 @@
 # ALITA
 
-**A**utonomous **L**ayer of **I**ntelligent **T**hinking **A**gents: a personal AI chief of staff. Say what's on your mind, by voice or text, and it becomes an organised day. ALITA keeps track of what you promised to whom, moves work when plans change, speaks up when something matters, and asks before anything that touches other people.
+**A**utonomous **L**ayer of **I**ntelligent **T**hinking **A**gents: a personal AI chief of staff. Say what's on your mind, by voice or text, and it becomes an organised day. ALITA gets to know your life by asking, plans each job in its own hours, checks how it went, keeps track of what you promised to whom, moves work when plans change, speaks up when something matters, and asks before anything that touches other people.
 
 One shared brain, two apps: a web app and an Android app. Designed to run at $0.
 
@@ -25,7 +25,7 @@ Open http://localhost:3000 and create an account. Any email works locally.
 
 With `GEMINI_API_KEY` in `.env` ALITA really thinks. Without it, or with `LLM_MODE=fake`, she runs on a small demo brain and says so.
 
-`pnpm db:cron` plays the scheduler: it wakes the API when a job is due, as Supabase does once deployed. Keep it running in a second terminal to get briefs and nudges locally.
+`pnpm dev` also points the local database's scheduler at your API, so briefs, check-ins and nudges arrive as they will once deployed. If you started the database after `pnpm dev`, run `pnpm db:cron` once.
 
 ### The phone app, locally
 1. On the phone, open Settings > About phone and tap **Build number** seven times. Then switch on **USB debugging** in Settings > System > Developer options. Some brands put these elsewhere: search the settings for "build number".
@@ -43,7 +43,7 @@ Keep the cable in: this copy of the app talks to the ALITA on your computer thro
 | `pnpm dev` | Web and API, restarting on changes |
 | `pnpm check` | Lint, types and all tests. Needs Docker for the test database |
 | `pnpm e2e` | Browser tests against the local Supabase |
-| `pnpm eval` | 16 conversations with the real model, about one request each. Use sparingly |
+| `pnpm eval` | 20 conversations with the real model, about 35 requests. Use sparingly |
 | `pnpm apk` | An Android APK built here |
 | `pnpm phone` | Puts that APK on the phone on your USB cable, and connects it |
 | `pnpm gen:api` | Regenerates the TypeScript client after an API change |
@@ -61,7 +61,7 @@ supabase/              Migrations and database tests
 spec/                  Prompts, AI contract, evals. Written by scripts/sync-spec.mjs, except evals and design
 ```
 The rules that shape it:
-- **Code computes, the model converses.** Dates, free time, conflicts, priorities and permissions are plain Python with tests. The model extracts, explains and drafts, in one call per message.
+- **Code computes, the model converses.** Dates, free time, conflicts, priorities and permissions are plain Python with tests. The model extracts, explains and drafts, in one call for a plain message. For a whole week or a hard choice, several specialists think at the same time and ALITA decides ([docs/12-BRAIN.md](docs/12-BRAIN.md)).
 - **Nothing happens to other people without a yes.** ALITA can't send messages at all. She drafts, you send.
 - **Moving your work doesn't change your promise.** A promised date changes only when you say the other person agreed. The database itself refuses anything else.
 - **It works without AI.** When the free allowance runs out, the planner, reminders and briefs carry on, and messages are answered later.

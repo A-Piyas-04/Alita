@@ -6,7 +6,8 @@ The SQL in `supabase/migrations/` is the source of truth. It has been run agains
 | Group | Tables |
 |---|---|
 | Person | `profiles` `life_areas` `responsibilities` `people` `goals` `projects` `habits` `habit_logs` |
-| Conversation | `conversations` `messages` |
+| Their week | `rhythms` |
+| Conversation | `conversations` `messages` `questions` |
 | Planner | `tasks` `task_dependencies` `events` `time_blocks` `commitments` |
 | Mind | `memories` `decisions` `reviews` `research_items` |
 | Agents | `agent_settings` `agent_runs` `approvals` `drafts` `activity_log` |
@@ -20,6 +21,8 @@ The SQL in `supabase/migrations/` is the source of truth. It has been run agains
 | Task | `tasks` | Work to be done |
 | Time block | `time_blocks` | When you plan to do that work. Cheap to move |
 | Commitment | `commitments` | What you promised someone, and when. Expensive to move |
+
+Added in migrations 05 and 06, explained in `docs/12-BRAIN.md`: `rhythms` (the ordinary week), `questions` (asked, answered, skipped), `responsibility_id` on tasks and projects (whose work it is), `tasks.daily_minutes` and `tasks.part_of_day` (work done bit by bit), `time_blocks.told` (the user said how it went) and `profiles.follow_up` (how closely to check in).
 
 ## Invariants
 Enforced by the database:
