@@ -42,6 +42,9 @@ def _agents(tx: Tx) -> list[m.Agent]:
                 enabled=mine["enabled"] if mine else True,
                 can_disable=a.can_disable,
                 extra_instructions=mine["extra_instructions"] if mine else None,
+                kept_to=list(wishes.read(mine["extra_instructions"]).lines)
+                if mine and a.slug == "planning"
+                else [],
                 last_run_at=run["started_at"] if run else None,
                 last_summary=run["summary"] if run else None,
             )
@@ -89,6 +92,8 @@ def update_agent(slug: m.AgentSlug, body: m.AgentPatch, user: CurrentUser) -> m.
                 else f"Changed your instructions for {agent.name}"
             )
             audit.record(tx, actor="user", action="agent.update", summary=what)
+            if slug == "planning":
+                replan.soon(tx)
         return next(a for a in _agents(tx) if a.slug == slug)
 
 

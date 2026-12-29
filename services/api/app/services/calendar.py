@@ -26,7 +26,7 @@ def push_soon(tx: Tx, row: Row) -> None:
 
 def change_event(tx: Tx, event_id: UUID, values: Mapping[str, Any]) -> Row:
     row = entities.get(tx, "event", event_id)
-    if row["source"] == "ics" and SYNCED & set(values):
+    if (row["source"] == "ics" or row["read_only"]) and SYNCED & set(values):
         raise READ_ONLY
     data = {k: v for k, v in values.items() if v is not None or k not in ("starts_at", "ends_at")}
     if "starts_at" in data and "ends_at" not in data:
@@ -43,7 +43,7 @@ def change_event(tx: Tx, event_id: UUID, values: Mapping[str, Any]) -> Row:
 def remove_event(tx: Tx, event_id: UUID) -> UUID | None:
     """Events that exist elsewhere are cancelled, so the next sync doesn't bring them back."""
     row = entities.get(tx, "event", event_id)
-    if row["source"] == "ics":
+    if row["source"] == "ics" or row["read_only"]:
         raise READ_ONLY
     if row["external_id"]:
         changed, activity = entities.update(

@@ -100,6 +100,7 @@ def load(tx: Tx, now: datetime) -> m.Today:
     quiet = [i for i in open_insights if i["severity"] == "low"]
     capacity = day_capacity(day, w, now)
     brief = briefs.latest(tx, now, w.prefs)
+    weekly = briefs.latest_week(tx, now)
     unread = tx.value(
         f"select count(*)::int from notifications where user_id = %(uid)s and {PENDING}"
     )
@@ -108,6 +109,7 @@ def load(tx: Tx, now: datetime) -> m.Today:
         greeting=greeting(now, w.prefs.tz),
         name=profile["display_name"],
         brief=briefs.model(brief) if brief else None,
+        weekly=briefs.model(weekly) if weekly else None,
         next=next_items(tx, w, now),
         attention=[m.Insight(**i) for i in attention[:6]],
         approvals=[approvals.model(tx, a) for a in waiting[:3]],

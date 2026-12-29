@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import secrets
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
 from urllib.parse import quote, urlencode
@@ -18,11 +19,22 @@ from .ics import CalendarEvent
 AUTH = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN = "https://oauth2.googleapis.com/token"
 REVOKE = "https://oauth2.googleapis.com/revoke"
-EVENTS = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
+API = "https://www.googleapis.com/calendar/v3"
+PRIMARY = "primary"
+# Birthdays and public holidays are kept by Google itself. They would only fill the day.
+SYSTEM = "group.v.calendar.google.com"
 SCOPES = (
     "https://www.googleapis.com/auth/calendar.events",
     "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
 )
+
+
+@dataclass(frozen=True, slots=True)
+class Calendar:
+    id: str  # `primary` for the main one
+    label: str
+    shown: bool  # whether the user shows it in Google Calendar
+    writable: bool
 
 
 class NeedsReauth(Exception):
@@ -126,8 +138,43 @@ def _call(http: httpx.Client, method: str, url: str, token: str, **kwargs: Any) 
     return r
 
 
+def _events(calendar: str | None) -> str:
+    return f"{API}/calendars/{quote(calendar or PRIMARY, safe='')}/events"
+
+
+def calendars(http: httpx.Client, token: str) -> list[Calendar]:
+    """Every calendar whose details the user may see, the main one first."""
+    out: list[Calendar] = []
+    params: dict[str, Any] = {"minAccessRole": "reader", "maxResults": 250}
+    while True:
+        r = _call(http, "GET", f"{API}/users/me/calendarList", token, params=params)
+        if r.status_code != 200:
+            raise GoogleDown
+        body = r.json()
+        for c in body.get("items", []):
+            main = bool(c.get("primary"))
+            if not main and str(c["id"]).endswith(SYSTEM):
+                continue
+            out.append(
+                Calendar(
+                    PRIMARY if main else str(c["id"]),
+                    str(c.get("summaryOverride") or c.get("summary") or c["id"])[:200],
+                    main or bool(c.get("selected")),
+                    c.get("accessRole") in ("owner", "writer"),
+                )
+            )
+        if not body.get("nextPageToken"):
+            return sorted(out, key=lambda c: (c.id != PRIMARY, c.label.lower()))
+        params["pageToken"] = body["nextPageToken"]
+
+
 def changes(
-    http: httpx.Client, token: str, sync_token: str | None, start: datetime, end: datetime
+    http: httpx.Client,
+    token: str,
+    sync_token: str | None,
+    start: datetime,
+    end: datetime,
+    calendar: str | None = None,
 ) -> tuple[list[dict[str, Any]], str | None]:
     """Everything in the window, or only what changed since `sync_token`."""
     params: dict[str, Any] = {"singleEvents": "true", "maxResults": 250}
@@ -137,7 +184,7 @@ def changes(
         params |= {"timeMin": start.isoformat(), "timeMax": end.isoformat()}
     items: list[dict[str, Any]] = []
     while True:
-        r = _call(http, "GET", EVENTS, token, params=params)
+        r = _call(http, "GET", _events(calendar), token, params=params)
         if r.status_code != 200:
             raise GoogleDown
         body = r.json()
@@ -201,20 +248,26 @@ def body_of(row: dict[str, Any], tz: str) -> dict[str, Any]:
 
 
 def save(
-    http: httpx.Client, token: str, event_id: str, body: dict[str, Any], known: bool
+    http: httpx.Client,
+    token: str,
+    event_id: str,
+    body: dict[str, Any],
+    known: bool,
+    calendar: str | None = None,
 ) -> tuple[str, str | None]:
     """(id, etag). The id is ours, so repeating a create updates instead of adding a twin."""
+    events = _events(calendar)
     if not known:
-        r = _call(http, "POST", EVENTS, token, json={**body, "id": event_id})
+        r = _call(http, "POST", events, token, json={**body, "id": event_id})
         if r.status_code == 200:
             return event_id, r.json().get("etag")
         if r.status_code != 409:
             raise GoogleDown
-    r = _call(http, "PATCH", f"{EVENTS}/{quote(event_id, safe='')}", token, json=body)
+    r = _call(http, "PATCH", f"{events}/{quote(event_id, safe='')}", token, json=body)
     if r.status_code != 200:
         raise GoogleDown
     return event_id, r.json().get("etag")
 
 
-def remove(http: httpx.Client, token: str, event_id: str) -> None:
-    _call(http, "DELETE", f"{EVENTS}/{quote(event_id, safe='')}", token)
+def remove(http: httpx.Client, token: str, event_id: str, calendar: str | None = None) -> None:
+    _call(http, "DELETE", f"{_events(calendar)}/{quote(event_id, safe='')}", token)

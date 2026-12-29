@@ -104,8 +104,29 @@ def share(prefs: Prefs, lane: Lane) -> float:
     return BORROWED_SHARE if borrowed(prefs, lane) else USABLE_SHARE
 
 
+def allowed(day: date, prefs: Prefs, hours: Iterable[Interval]) -> list[Interval]:
+    """What is left of `hours` once the user's own limits for planning are kept to."""
+    rules = prefs.rules
+    if day.isoweekday() in rules.free_days:
+        return []
+    start = at(day, rules.not_before, prefs.tz) if rules.not_before else None
+    late = rules.not_after
+    # "Nothing after 1 AM" is about the night that follows this day.
+    end = at(day + timedelta(days=late.hour < 4), late, prefs.tz) if late else None
+    return [
+        iv
+        for h in hours
+        if (iv := clip(h, max(h.start, start or h.start), min(h.end, end or h.end)))
+    ]
+
+
 def windows(day: date, prefs: Prefs, lane: Lane = WORK) -> list[Interval]:
     """The hours of `day` this kind of work may use. One job never lands in another job's hours."""
+    hours = _windows(day, prefs, lane)
+    return hours if lane.personal else allowed(day, prefs, hours)
+
+
+def _windows(day: date, prefs: Prefs, lane: Lane) -> list[Interval]:
     if not prefs.frames:
         usual = window(day, prefs, lane.personal)
         return [usual] if usual else []
@@ -142,7 +163,8 @@ def working_time(day: date, prefs: Prefs) -> list[Interval]:
     if not prefs.frames:
         return windows(day, prefs)
     offered = [iv for _, iv in _frames(day, prefs, "own", "any")]
-    return subtract(merge(offered), [iv for _, iv in _frames(day, prefs, "none")])
+    kept = [iv for _, iv in _frames(day, prefs, "none")]
+    return allowed(day, prefs, subtract(merge(offered), kept))
 
 
 def event_busy(events: Iterable[Event]) -> list[Interval]:

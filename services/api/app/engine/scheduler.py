@@ -128,12 +128,20 @@ class _Board:
         lo, hi = slots[0].start, slots[-1].end
         mine = windows(day, self.world.prefs, lane)
         frozen = [b.interval for b in self.fixed if b.task_id and not b.locked]
+        most = self.world.prefs.rules.most_a_day
         used = sum(
             iv.minutes
             for iv in [*frozen, *self.taken()]
             if lo <= iv.start < hi and any(w.start <= iv.start < w.end for w in mine)
         )
-        return int(total(slots) * share(self.world.prefs, lane)) - used
+        left = int(total(slots) * share(self.world.prefs, lane)) - used
+        return left if most is None or lane.personal else min(left, most - self.worked(day))
+
+    def worked(self, day: date) -> int:
+        """All planned work on `day`, whichever job it is for."""
+        spans = [b.interval for b in [*self.fixed, *self.movable.values()] if b.task_id]
+        spans += [p.interval for p in self.placed]
+        return sum(iv.minutes for iv in spans if user_day(iv.start, self.world.prefs) == day)
 
     def minutes_on(self, task_id: str, day: date) -> int:
         tz = self.world.prefs.tz
@@ -226,11 +234,11 @@ def order(tasks: Sequence[Task], ranks: dict[str, Priority]) -> list[Task]:
     return out
 
 
-def _chunk(left: int, room: int, least: int = MIN_CHUNK) -> int:
+def _chunk(left: int, room: int, least: int = MIN_CHUNK, most: int = MAX_CHUNK) -> int:
     """How much of `left` minutes to put into `room` without leaving a useless crumb."""
-    if left <= room and left <= MAX_CHUNK:
+    if left <= room and left <= most:
         return left
-    size = min(left, room, MAX_CHUNK)
+    size = min(left, room, most)
     if 0 < left - size < least:
         size = left - least
     size -= size % GRID
@@ -276,6 +284,10 @@ def _place(
     deep = remaining(task, board.world.prefs) >= DEEP_WORK and not use_reserve
     pace = task.daily_minutes
     least = min(MIN_CHUNK, pace) if pace else DEEP_CHUNK if deep else MIN_CHUNK
+    rules = board.world.prefs.rules
+    most = rules.longest or MAX_CHUNK
+    least = min(least, most)
+    gap = timedelta(minutes=rules.gap) if rules.gap else GAP
     done: list[Placement] = []
     left = minutes
     for day in board.days:
@@ -286,7 +298,7 @@ def _place(
             room_today = min(room_today, board.budget_left(day, lane))
         while left > 0 and room_today >= min(least, left):
             work = board.taken() + [b.interval for b in board.fixed if b.task_id]
-            busy = [Interval(iv.start - GAP, iv.end + GAP) for iv in work]
+            busy = [Interval(iv.start - gap, iv.end + gap) for iv in work]
             slots = subtract(board.open_slots(day, lane), busy)
             slots = _cut(slots, board.world, day, part, only)
             spot = None
@@ -294,7 +306,7 @@ def _place(
                 start = _ceil(max(s.start, earliest))
                 end = min(s.end, latest) if latest else s.end
                 room = min(int((end - start).total_seconds() // 60), room_today)
-                size = _chunk(left, room, least)
+                size = _chunk(left, room, least, most)
                 if size > 0:
                     spot = Placement(
                         task.id,

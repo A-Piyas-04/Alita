@@ -11,6 +11,8 @@ from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstra
 from .engine.dates import is_timezone
 
 Text = Annotated[str, StringConstraints(strip_whitespace=True, max_length=5000)]
+# Long enough for a dictated hour's worth of thoughts. Clients split what is longer still.
+MESSAGE_CHARS = 20_000
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 Weekday = Annotated[int, Field(ge=1, le=7)]
 
@@ -683,7 +685,9 @@ class Message(Out):
 class ChatIn(In):
     conversation_id: UUID | None = None
     client_message_id: UUID
-    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    text: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MESSAGE_CHARS)
+    ]
     input_mode: Literal["text", "voice"] = "text"
     agent: AgentSlug | None = None
     think_harder: bool = False
@@ -755,6 +759,8 @@ class Agent(Out):
     enabled: bool
     can_disable: bool
     extra_instructions: str | None
+    kept_to: list[str]
+    """Which of the instructions code itself holds to, in words."""
     last_run_at: datetime | None
     last_summary: str | None
 
@@ -954,6 +960,8 @@ class Today(Out):
     greeting: str
     name: str
     brief: Review | None
+    weekly: Review | None
+    """The review of the week, for the two days after it was written."""
     next: list[NextItem]
     attention: list[Insight]
     approvals: list[Approval]
@@ -1004,12 +1012,24 @@ class Research(Row):
     limited: bool = False
 
 
+class CalendarChoice(Out):
+    id: str
+    label: str
+    on: bool
+    writable: bool
+
+
+class CalendarsIn(In):
+    ids: Annotated[list[str], Field(max_length=250)]
+
+
 class Integration(Out):
     provider: Literal["google_calendar", "ics"]
     status: Literal["connected", "needs_reauth", "disconnected", "unavailable"]
     last_synced_at: datetime | None = None
     last_error: str | None = None
     label: str | None = None
+    calendars: list[CalendarChoice] = []
 
 
 class IcsIn(In):

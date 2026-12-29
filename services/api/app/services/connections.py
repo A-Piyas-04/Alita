@@ -56,13 +56,19 @@ def listing(tx: Tx) -> list[m.Integration]:
     for provider in ("google_calendar", "ics"):
         row = _load(tx, provider)
         if row is not None:
-            out.append(m.Integration(**{**row, "label": row["settings"].get("label")}))
+            out.append(_model(row))
         else:
             ready = provider == "ics" or get_settings().google_enabled
             out.append(
                 m.Integration(provider=provider, status="disconnected" if ready else "unavailable")
             )
     return out
+
+
+def _model(row: Row) -> m.Integration:
+    settings = row["settings"]
+    found = [m.CalendarChoice(**c) for c in settings.get("calendars", [])]
+    return m.Integration(**{**row, "label": settings.get("label"), "calendars": found})
 
 
 def connected(tx: Tx) -> bool:
@@ -107,7 +113,7 @@ def connect_ics(user_id: UUID, url: str) -> m.Integration:
         _keep_syncing(tx, now)
         row = _load(tx, "ics")
     assert row is not None
-    return m.Integration(**{**row, "label": host})
+    return _model(row)
 
 
 def _keep_syncing(tx: Tx, now: datetime) -> None:
@@ -158,7 +164,6 @@ def google_finish(state: str, code: str) -> UUID:
             "google_calendar",
             credentials_enc=crypto.seal(token),
             status="connected",
-            sync_token=None,
             last_error=None,
             settings=Jsonb({"label": "Google Calendar"}),
         )
@@ -210,36 +215,90 @@ def _sync_ics(user_id: UUID, row: Row, tz: str, now: datetime) -> int:
         return count
 
 
+def choose_calendars(tx: Tx, ids: Sequence[str]) -> m.Integration:
+    """Which calendars of the account count. The next sync brings them in or takes them out."""
+    row = _load(tx, "google_calendar")
+    if row is None:
+        raise ApiError("conflict", "Connect Google Calendar first.")
+    known = row["settings"].get("calendars", [])
+    if set(ids) - {c["id"] for c in known}:
+        raise ApiError("invalid", "I don't know that calendar.")
+    chosen = [{**c, "on": c["id"] in ids} for c in known]
+    settings = {**row["settings"], "calendars": chosen, "full_sync_at": None}
+    _store(tx, "google_calendar", settings=Jsonb(settings))
+    names = [c["label"] for c in chosen if c["on"]]
+    _log(tx, "integration.update", f"Reads {', '.join(names) or 'none'} from Google Calendar")
+    queue.enqueue(tx, "calendar.sync", clock.now(), {"once": True}, "calendar.sync:soon")
+    fresh = _load(tx, "google_calendar")
+    assert fresh is not None
+    return _model(fresh)
+
+
+def _choices(
+    known: Sequence[dict[str, Any]], found: Sequence[google_calendar.Calendar]
+) -> list[dict[str, Any]]:
+    """What Google has now, with the user's own choices kept. New ones start as Google shows
+    them."""
+    on = {c["id"]: c["on"] for c in known}
+    return [
+        {"id": c.id, "label": c.label, "on": on.get(c.id, c.shown), "writable": c.writable}
+        for c in found
+    ]
+
+
 def _sync_google(user_id: UUID, row: Row, tz: str, now: datetime) -> int:
     settings = row["settings"]
     full_at = settings.get("full_sync_at")
     stale = full_at is None or now - datetime.fromisoformat(full_at) > FULL_EVERY
-    token = None if stale else row["sync_token"]
+    window = (now - PAST, now + AHEAD)
+    tokens: dict[str, str | None] = {} if stale else dict(settings.get("tokens", {}))
+    read: list[tuple[dict[str, Any], list[CalendarEvent], list[str], bool]] = []
+    seen: set[str] = set()  # an invitation in two calendars is one event
     with google_calendar.client() as http:
         access = google_calendar.access_token(http, crypto.unseal(row["credentials_enc"]))
-        window = (now - PAST, now + AHEAD)
-        try:
-            items, next_token = google_calendar.changes(http, access, token, *window)
-        except google_calendar.FullSyncNeeded:
-            token = None
-            items, next_token = google_calendar.changes(http, access, None, *window)
-    whole = token is None
-    found = {i["id"]: google_calendar.read(i, tz) for i in items if "id" in i}
-    events = [e for e in found.values() if e is not None]
-    gone = [i for i, e in found.items() if e is None]
-    if whole:
-        settings = {**settings, "full_sync_at": now.isoformat()}
+        calendars = settings.get("calendars", [])
+        if stale or not calendars:
+            calendars = _choices(calendars, google_calendar.calendars(http, access))
+        for c in (c for c in calendars if c["on"]):
+            token = tokens.get(c["id"])
+            try:
+                items, following = google_calendar.changes(http, access, token, *window, c["id"])
+            except google_calendar.FullSyncNeeded:
+                token = None
+                items, following = google_calendar.changes(http, access, None, *window, c["id"])
+            tokens[c["id"]] = following
+            found = {i["id"]: google_calendar.read(i, tz) for i in items if "id" in i}
+            events = [e for i, e in found.items() if e is not None and i not in seen]
+            seen |= {e.external_id for e in events}
+            read.append((c, events, [i for i, e in found.items() if e is None], token is None))
+    on = [c["id"] for c in calendars if c["on"]]
+    settings = {
+        **settings,
+        "calendars": calendars,
+        "tokens": {k: v for k, v in tokens.items() if k in on},
+        "full_sync_at": now.isoformat() if stale else full_at,
+    }
     with user_tx(user_id) as tx:
-        count = _write(tx, "google_calendar", events, now, whole, gone)
+        count = _forget_calendars(tx, on)
+        for c, events, gone, whole in read:
+            count += _write(tx, "google_calendar", events, now, whole, gone, c)
         _store(
             tx,
             "google_calendar",
-            sync_token=next_token,
             last_synced_at=now,
             last_error=None,
             settings=Jsonb(settings),
         )
         return count
+
+
+def _forget_calendars(tx: Tx, on: Sequence[str]) -> int:
+    """Events of calendars the user switched off. What she made herself stays."""
+    return tx.run(
+        """delete from events where user_id = %(uid)s and source = 'google'
+           and coalesce(external_calendar, 'primary') <> all(%(on)s)""",
+        {"on": list(on)},
+    )
 
 
 def _write(
@@ -249,9 +308,12 @@ def _write(
     now: datetime,
     whole: bool,
     gone: Sequence[str] = (),
+    calendar: dict[str, Any] | None = None,
 ) -> int:
     """Bring our copies in line. `whole` means anything missing from `events` was deleted."""
     source = SOURCE[provider]
+    main = calendar is None or calendar["id"] == google_calendar.PRIMARY
+    of = {"cal": None if main or calendar is None else calendar["id"]}
     changed = 0
     for e in events:
         values = {
@@ -266,6 +328,8 @@ def _write(
             "status": "tentative" if e.tentative else "confirmed",
             "source": source,
             "flex": "flexible" if e.free else "fixed",
+            "read_only": bool(calendar) and not (calendar or {}).get("writable", True),
+            **of,
         }
         known = tx.run(
             """update events set title = %(title)s, starts_at = %(starts)s, ends_at = %(ends)s,
@@ -282,9 +346,10 @@ def _write(
             continue
         changed += tx.run(
             """insert into events (user_id, title, starts_at, ends_at, all_day, location, notes,
-                 external_etag, status, source, external_id, flexibility)
+                 external_etag, status, source, external_id, flexibility, external_calendar,
+                 read_only)
                select %(uid)s, %(title)s, %(starts)s, %(ends)s, %(all_day)s, %(location)s,
-                 %(notes)s, %(etag)s, %(status)s, %(source)s, %(ext)s, %(flex)s
+                 %(notes)s, %(etag)s, %(status)s, %(source)s, %(ext)s, %(flex)s, %(cal)s, %(read_only)s
                where not exists (select 1 from events where user_id = %(uid)s
                  and external_id = %(ext)s and source = any(array[%(source)s, 'alita']))""",
             values,
@@ -292,14 +357,15 @@ def _write(
     if whole:
         changed += tx.run(
             """delete from events where user_id = %(uid)s and source = %(source)s
+               and external_calendar is not distinct from %(cal)s
                and ends_at > %(from)s and external_id <> all(%(ids)s)""",
-            {"source": source, "from": now - PAST, "ids": [e.external_id for e in events]},
+            {"source": source, "from": now - PAST, "ids": [e.external_id for e in events], **of},
         )
     if gone:
         changed += tx.run(
             """delete from events where user_id = %(uid)s and source = %(source)s
-               and external_id = any(%(ids)s)""",
-            {"source": source, "ids": list(gone)},
+               and external_calendar is not distinct from %(cal)s and external_id = any(%(ids)s)""",
+            {"source": source, "ids": list(gone), **of},
         )
         changed += tx.run(
             """update events set status = 'cancelled' where user_id = %(uid)s
@@ -323,8 +389,9 @@ def push(user_id: UUID, event_id: str, now: datetime) -> None:
         )
     if event is None or connection is None or connection["status"] != "connected":
         return
-    if event["source"] == "ics":
+    if event["source"] == "ics" or event["read_only"]:
         return
+    home = event["external_calendar"]
     known = event["external_id"] is not None
     remote_id = event["external_id"] or UUID(str(event["id"])).hex
     try:
@@ -334,10 +401,10 @@ def push(user_id: UUID, event_id: str, now: datetime) -> None:
             )
             if event["status"] == "cancelled":
                 if known:
-                    google_calendar.remove(http, access, remote_id)
+                    google_calendar.remove(http, access, remote_id, home)
                 return
             body = google_calendar.body_of(event, tz)
-            _, etag = google_calendar.save(http, access, remote_id, body, known)
+            _, etag = google_calendar.save(http, access, remote_id, body, known, home)
     except google_calendar.NeedsReauth:
         _mark(user_id, "google_calendar", "needs_reauth", "Google needs you to connect again.")
         return

@@ -46,6 +46,12 @@ def google_start(user: CurrentUser) -> m.AuthStart:
         return m.AuthStart(url=connections.google_start(tx))
 
 
+@router.put("/integrations/google/calendars")
+def google_calendars(body: m.CalendarsIn, user: CurrentUser) -> m.Integration:
+    with user_tx(user.id) as tx:
+        return connections.choose_calendars(tx, body.ids)
+
+
 @router.get("/integrations/google/callback", include_in_schema=False)
 def google_callback(
     state: Annotated[str, Query(max_length=200)] = "",

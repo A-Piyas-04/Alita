@@ -50,6 +50,18 @@ class Frame:
 
 
 @dataclass(frozen=True, slots=True)
+class PlanRules:
+    """Limits the user set for planning in their own words. `engine/wishes.py` reads them."""
+
+    not_before: time | None = None
+    not_after: time | None = None
+    longest: int | None = None  # minutes of one sitting
+    most_a_day: int | None = None  # minutes of planned work
+    gap: int | None = None  # minutes between two sittings
+    free_days: frozenset[int] = frozenset()
+
+
+@dataclass(frozen=True, slots=True)
 class Prefs:
     tz: str = "Asia/Dhaka"
     work_start: time = time(9)
@@ -64,6 +76,7 @@ class Prefs:
     frames: tuple[Frame, ...] = ()
     # When each role's work really gets done, learned from finished and missed blocks.
     best_parts: tuple[tuple[str | None, PartOfDay], ...] = ()
+    rules: PlanRules = PlanRules()
 
     def part_for(self, role: str | None) -> PartOfDay | None:
         """What this job's own history says, else what the user said, else history in general."""

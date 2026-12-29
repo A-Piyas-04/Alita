@@ -396,6 +396,15 @@ def latest(tx: Tx, now: datetime, prefs: Prefs) -> Row | None:
     return find(tx, "evening", day) or find(tx, "morning", day)
 
 
+def latest_week(tx: Tx, now: datetime) -> Row | None:
+    """The review of the week stays in sight for two days. After that it is in the archive."""
+    return tx.one(
+        """select * from reviews where user_id = %(uid)s and kind = 'weekly'
+             and created_at > %(since)s order by created_at desc limit 1""",
+        {"since": now - timedelta(days=2)},
+    )
+
+
 def listing(tx: Tx, kind: str | None, limit: int = 30) -> list[Row]:
     return tx.all(
         """select * from reviews where user_id = %(uid)s

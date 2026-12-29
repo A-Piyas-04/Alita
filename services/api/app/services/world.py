@@ -3,14 +3,26 @@
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 from datetime import datetime, timedelta
 from typing import Any
 
 from ..db import Row, Tx
-from ..engine import patterns, signals
+from ..engine import patterns, signals, wishes
 from ..engine.dates import at, user_day
 from ..engine.patterns import Sitting
-from ..engine.types import Block, Commitment, Event, Frame, Habit, PartOfDay, Prefs, Task, World
+from ..engine.types import (
+    Block,
+    Commitment,
+    Event,
+    Frame,
+    Habit,
+    PartOfDay,
+    PlanRules,
+    Prefs,
+    Task,
+    World,
+)
 from ..errors import ApiError
 from . import clock
 
@@ -120,7 +132,16 @@ def history(tx: Tx, days: int = 60) -> list[Sitting]:
 def load_prefs(tx: Tx) -> Prefs:
     p = profile(tx)
     learned = patterns.best_parts(history(tx), p["timezone"])
-    return prefs_of(p, _preferred_part(tx), frames(tx), learned)
+    return replace(prefs_of(p, _preferred_part(tx), frames(tx), learned), rules=plan_rules(tx))
+
+
+def plan_rules(tx: Tx) -> PlanRules:
+    """What the user told the planning agent, as far as it is a limit code can keep to."""
+    said = tx.value(
+        """select extra_instructions from agent_settings
+           where user_id = %(uid)s and agent = 'planning' and enabled"""
+    )
+    return wishes.read(said).rules
 
 
 def task_of(r: Row) -> Task:

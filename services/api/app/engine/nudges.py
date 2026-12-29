@@ -19,6 +19,13 @@ BRIEF_DONE = 5
 # allowance, so a full day doesn't use up the room for real news, and the other way round.
 FOLLOW_UPS = frozenset({"work_reminder", "check_in"})
 FOLLOW_UP_MAX = {"light": 4, "steady": 8, "close": 20}
+# Things the user asked for by name or by asking a question. A limit on interruptions is about
+# what she brings up herself, so it never swallows one of these, and they don't use it up.
+REQUESTED = frozenset(
+    {"reminder", "event_reminder", "decision_reminder", "chat_reply", "research_done"}
+)
+# "Remind me at eleven" names its own moment. Quiet hours and pauses are for everything else.
+EXACT = frozenset({"reminder"})
 LOWER = {"urgent": "normal", "normal": "low", "low": "low"}
 
 
@@ -79,6 +86,8 @@ def after_brief(quiet_end: time, briefing: time) -> time | None:
 
 
 def judge(c: Candidate, prefs: NudgePrefs, sent_today: Collection[Sent], now: datetime) -> Ruling:
+    if c.kind in EXACT:
+        return Ruling("send")
     if c.agent in prefs.off_agents:
         return Ruling("drop", "agent_off")
     if c.kind in prefs.off_kinds:
@@ -101,7 +110,9 @@ def judge(c: Candidate, prefs: NudgePrefs, sent_today: Collection[Sent], now: da
         used = sum(s.kind in FOLLOW_UPS for s in sent_today)
         full = used >= FOLLOW_UP_MAX[prefs.follow_up]
         return Ruling("drop", "daily_cap") if full else Ruling("send")
-    sent_today = [s for s in sent_today if s.kind not in FOLLOW_UPS]
+    if c.kind in REQUESTED:
+        return Ruling("send")
+    sent_today = [s for s in sent_today if s.kind not in FOLLOW_UPS | REQUESTED]
     if c.subject and any(s.subject == c.subject and now - s.at < SAME_SUBJECT for s in sent_today):
         return Ruling("drop", "same_subject")
     extras = max(0, len(sent_today) - prefs.max_daily)

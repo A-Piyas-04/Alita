@@ -113,4 +113,4 @@ def transcribe(
         raise ApiError(
             "ai_unavailable", "I can't listen to recordings right now. Typing still works."
         ) from exc
-    return m.Transcript(text=text[:4000])
+    return m.Transcript(text=text[: m.MESSAGE_CHARS])
