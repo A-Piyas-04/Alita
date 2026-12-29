@@ -44,3 +44,4 @@ credentials.json
 .android-sdk/
 .cxx/
 .gradle-home/
+/temp/
