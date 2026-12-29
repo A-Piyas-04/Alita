@@ -40,6 +40,7 @@ class NudgePrefs:
     off_agents: frozenset[str] = frozenset()
     after_brief: time | None = None  # the morning brief speaks first
     follow_up: str = "close"
+    focus_until: datetime | None = None  # only what can't wait, and what they asked for
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +98,9 @@ def judge(c: Candidate, prefs: NudgePrefs, sent_today: Collection[Sent], now: da
     if prefs.paused_until is not None and now < prefs.paused_until:
         return Ruling("hold", "paused", prefs.paused_until)
     urgent = c.severity == "urgent"
+    focused = prefs.focus_until is not None and now < prefs.focus_until
+    if focused and not urgent and c.kind not in REQUESTED:
+        return Ruling("hold", "focus", prefs.focus_until)
     if in_daily_window(now, prefs.quiet_start, prefs.quiet_end, prefs.tz):
         morning = next_occurrence(prefs.quiet_end, prefs.tz, now)
         cannot_wait = urgent and c.acts_before is not None and now < c.acts_before <= morning

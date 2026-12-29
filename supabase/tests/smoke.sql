@@ -89,7 +89,7 @@ reset role;
 -- a visitor who isn't signed in gets nothing at all
 set local role anon;
 do $$ declare t text; begin
-  foreach t in array array['tasks','memories','messages','profiles','plan_proposals','idempotency_keys'] loop
+  foreach t in array array['tasks','memories','messages','profiles','plan_proposals','idempotency_keys','reminders'] loop
     begin
       execute format('select 1 from public.%I', t);
       raise exception '% readable by anon', t;

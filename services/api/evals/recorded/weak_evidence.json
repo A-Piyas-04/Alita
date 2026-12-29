@@ -1,4 +1,6 @@
 {
+ "intent": "talk",
+ "topic": "feeling like quitting research",
  "tasks_create": [],
  "tasks_update": [],
  "events_create": [],
@@ -8,20 +10,16 @@
  "memories": [],
  "profile_changes": [],
  "week": [],
- "settings": {},
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": null,
- "research_question": null,
  "moves": [],
  "replan": "none",
  "answered": [],
  "check_ins": [],
- "questions": [
-  {
-   "question": "Is it a particular project that's wearing you down right now?",
-   "why": "To understand what's making research feel heavy today."
-  }
- ],
+ "questions": [],
  "needs_team": false,
- "reply": "Some days it just gets heavy. Do you want to vent about what's dragging it down, or shall we set it aside for a bit?"
+ "show": [],
+ "reply": "It can be exhausting when it drags. Is it a particular project that's wearing you down, or just the whole thing?"
 }

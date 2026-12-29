@@ -1,4 +1,6 @@
 {
+ "intent": "question",
+ "topic": "Evaluating two job offers",
  "tasks_create": [],
  "tasks_update": [],
  "events_create": [],
@@ -8,23 +10,25 @@
  "memories": [
   {
    "kind": "goal",
-   "content": "The user is deciding between Offer A (60 hours a week, higher pay) and Offer B (lower pay, leaves time for research).",
+   "content": "The user received two job offers: Offer A pays more for 60 hours a week, and Offer B pays less but leaves time for research.",
    "importance": 5,
    "confidence": 1.0
   }
  ],
  "profile_changes": [],
  "week": [],
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": {
-  "title": "Choosing between Offer A and Offer B",
+  "title": "Choosing between Offer A (higher pay, 60 hours) and Offer B (lower pay, leaves time for research)",
   "options": [
-   "Offer A - Higher pay - Consumes 60 hours a week, leaving no room for research or personal life - Risk of burnout and abandoning research goals",
-   "Offer B - Leaves time for research, lower pay - Requires defining exact hours to protect research - Risk of lower immediate income"
+   "Offer A - Higher income - Burns all free time and likely kills research - High burnout risk",
+   "Offer B - Protects research time - Lower income - Moderate career growth in other directions"
   ],
-  "recommendation": "I'd choose Offer B because 60 hours a week in Offer A would completely crowd out your research and personal life.",
+  "recommendation": "I'd lean toward Offer B if your research is what truly matters to you, because a 60-hour week leaves no room for anything else and usually leads to burnout within a month.",
   "confidence": "medium",
-  "what_would_change_it": "If the financial need from Offer A is urgent and unavoidable.",
+  "what_would_change_it": "If financial urgency outweighs your commitment to the research.",
   "user_asked_to_choose": true
  },
  "research_question": null,
@@ -34,12 +38,17 @@
  "check_ins": [],
  "questions": [
   {
-   "about": null,
-   "question": "How many hours a week does Offer B require, and what are the exact hours like?",
-   "why": "To see how well it fits around your research and rest.",
-   "options": []
+   "about": "Q1",
+   "question": "Which of the two offers do you lean toward before looking at the pay?",
+   "why": "To understand what you value most right now.",
+   "options": [
+    "Offer A",
+    "Offer B",
+    "Not sure yet"
+   ]
   }
  ],
  "needs_team": false,
- "reply": "I'd lean toward Offer B because sixty hours a week on Offer A would swallow your research and leave nothing for yourself. Money matters, but so does having a life outside of work. Which of the two do you actually want to wake up and do every day?"
+ "show": [],
+ "reply": "I would lean toward Offer B if your research matters to you, because a sixty-hour week leaves no room for anything else and usually burns you out fast. Money is important, but buying it with all your time rarely works out. Which of the two do you lean toward before looking at the pay?"
 }

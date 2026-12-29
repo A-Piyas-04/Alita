@@ -1,4 +1,6 @@
 {
+ "intent": "report",
+ "topic": "Backend integration progress",
  "tasks_create": [],
  "tasks_update": [
   {
@@ -15,7 +17,7 @@
    "not_before": null,
    "work_at": null,
    "user_confirmed": true,
-   "reason": "User said they did an hour on the backend."
+   "reason": "User worked on the backend integration for an hour"
   }
  ],
  "events_create": [],
@@ -25,6 +27,8 @@
  "memories": [],
  "profile_changes": [],
  "week": [],
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": null,
  "research_question": null,
@@ -41,5 +45,6 @@
   }
  ],
  "needs_team": false,
- "reply": "Good start on the backend. When you have a moment, tell me what fills your days—any jobs, studies, or side work you're juggling?"
+ "show": [],
+ "reply": "Good job getting started on the backend integration. Since we've just met, could you tell me about what fills your days, like your jobs or studies, so I can plan around them properly?"
 }

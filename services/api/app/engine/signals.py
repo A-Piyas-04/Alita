@@ -241,7 +241,7 @@ def task_pattern_signals(s: Snapshot, now: datetime) -> list[Signal]:
                     f"postponed:{t.id}:{t.postponed_count}",
                     "task",
                     t.id,
-                    (action("drop", "Drop it"), action("open", "Make it smaller")),
+                    (action("talk", "Make it smaller"), action("drop", "Drop it")),
                 )
             )
         blocked = waiting.get(t.id, [])
@@ -283,7 +283,7 @@ def life_signals(s: Snapshot, now: datetime) -> list[Signal]:
                     f"stale_goal:{g.id}:{quiet // 21}",
                     "goal",
                     g.id,
-                    (action("open", "Look at it"),),
+                    (action("talk", "Talk it through"), action("open", "Look at it")),
                 )
             )
     for p in s.people:
@@ -319,7 +319,7 @@ def life_signals(s: Snapshot, now: datetime) -> list[Signal]:
                         f"area_neglected:{a.id}:{last_day}",
                         "area",
                         a.id,
-                        (action("open", "Make room"),),
+                        (action("talk", "Make room"), action("open", "Open it")),
                     )
                 )
     return out

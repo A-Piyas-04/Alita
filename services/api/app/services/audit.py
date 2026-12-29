@@ -16,7 +16,7 @@ from ..errors import ApiError, not_found
 UNDO_ORDER = (
     *("life_areas", "goals", "projects", "people", "responsibilities", "habits", "habit_logs"),
     *("rhythms", "tasks", "task_dependencies", "events", "time_blocks", "commitments", "decisions"),
-    *("memories", "drafts"),
+    *("reminders", "memories", "drafts"),
 )
 NOT_RESTORED = {"id", "user_id", "created_at", "updated_at", "embedding"}
 Rows = dict[str, list[dict[str, Any]]]

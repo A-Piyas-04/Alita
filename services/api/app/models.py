@@ -67,6 +67,14 @@ class Autonomy(BaseModel):
     create_calendar_events: AutonomyLevel = "ask"
 
 
+class Style(BaseModel):
+    """How the user likes to be talked to."""
+
+    answers: Literal["short", "normal", "full"] = "normal"
+    tone: Literal["warm", "plain", "playful"] = "warm"
+    pushback: Literal["gentle", "honest", "tough"] = "honest"
+
+
 class ProfileFields(BaseModel):
     display_name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)] = ""
     timezone: Annotated[str, AfterValidator(_zone)] = "Asia/Dhaka"
@@ -94,6 +102,8 @@ class ProfileFields(BaseModel):
     lock_screen_detail: bool = True
     notification_prefs: dict[str, bool] = {}
     follow_up: Literal["light", "steady", "close"] = "close"
+    style: Style = Style()
+    focus_until: Moment | None = None
 
 
 class Profile(ProfileFields, Out):
@@ -626,6 +636,7 @@ CardType = Literal[
     "memory_saved",
     "decision",
     "research_queued",
+    "reminder",
     "team",
     "notice",
 ]
@@ -670,11 +681,66 @@ class Card(Out):
     answer: str | None = None
 
 
+EntityKind = Literal[
+    "task", "event", "block", "commitment", "goal", "project", "person", "reminder"
+]
+ScreenName = Literal[
+    "today", "chat", "planner", "tasks", "life", "memory", "approvals", "activity", "settings"
+]
+
+
+class PanelRow(Out):
+    title: str
+    detail: str | None = None
+    at: datetime | None = None
+    ends_at: datetime | None = None
+    entity_type: EntityKind | None = None
+    entity_id: UUID | None = None
+    share: Annotated[float, Field(ge=0, le=1)] | None = None
+    """How full or how far, for a bar."""
+    tone: Literal["plain", "free", "late", "done"] = "plain"
+
+
+class Panel(Out):
+    """Something to look at beside the words. Always built by code from what is stored."""
+
+    kind: Literal["timeline", "list", "progress"]
+    title: str
+    rows: list[PanelRow] = []
+    note: str | None = None
+    screen: ScreenName | None = None
+    """Where the whole of it lives."""
+
+
+class UiAction(Out):
+    """What the app may do on its own. It never changes anything but the view."""
+
+    type: Literal["navigate", "open_entity", "highlight"]
+    screen: ScreenName | None = None
+    entity_type: EntityKind | None = None
+    entity_id: UUID | None = None
+    day: date | None = None
+
+
+class Where(In):
+    """What the user has in front of them while they talk."""
+
+    device: Literal["web", "android", "desktop"] = "web"
+    screen: ScreenName | None = None
+    day: date | None = None
+    entity_type: EntityKind | None = None
+    entity_id: UUID | None = None
+    voice_mode: Literal["quick", "live", "dump"] | None = None
+
+
 class Message(Out):
     id: UUID
     conversation_id: UUID
     role: Literal["user", "alita"]
     content: str
+    speech: str | None = None
+    """What to say aloud, when that isn't the text."""
+    panels: list[Panel] = []
     input_mode: Literal["text", "voice", "proactive"]
     cards: list[Card]
     status: Literal["complete", "queued", "processing", "failed"]
@@ -696,6 +762,7 @@ class ChatIn(In):
     """The question this message answers, when one was tapped."""
     written_at: datetime | None = None
     """When the user pressed send, if the device had to hold on to it."""
+    where: Where | None = None
 
 
 class AiStatus(Out):
@@ -709,6 +776,27 @@ class ChatOut(Out):
     user_message: Message
     reply: Message | None
     ai: AiStatus
+    ui: list[UiAction] = []
+
+
+class ChatStep(Out):
+    """One line of the stream while she works on an answer. Every one of them really happened."""
+
+    step: Literal["heard", "thinking", "asking", "using", "doing"]
+    detail: str | None = None
+
+
+class Trouble(Out):
+    code: str
+    message: str
+
+
+class ChatEvent(Out):
+    """One event of the stream: a step on the way, and at the end the answer or what went wrong."""
+
+    step: ChatStep | None = None
+    done: ChatOut | None = None
+    error: Trouble | None = None
 
 
 class Conversation(Row):
@@ -729,6 +817,32 @@ class CheckIn(Out):
     title: str
     starts_at: datetime
     ends_at: datetime
+
+
+Repeats = Literal["none", "daily", "weekdays", "weekly"]
+
+
+class OwnReminderIn(In):
+    title: Title
+    at: Moment
+    repeats: Repeats = "none"
+    task_id: UUID | None = None
+
+
+class OwnReminderPatch(In):
+    title: Title = ""
+    at: Moment | None = None
+    repeats: Repeats = "none"
+
+
+class OwnReminder(Row):
+    """Something the user asked to be told at a set time."""
+
+    title: str
+    at: datetime
+    repeats: Repeats
+    status: Literal["active", "done", "cancelled"]
+    task_id: UUID | None
 
 
 class CheckInIn(In):
@@ -947,7 +1061,7 @@ class Review(Out):
 
 
 class NextItem(Out):
-    kind: Literal["event", "block", "due", "habit"]
+    kind: Literal["event", "block", "due", "habit", "reminder"]
     id: UUID
     task_id: UUID | None = None
     title: str

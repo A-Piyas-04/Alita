@@ -1,39 +1,65 @@
 {
+ "intent": "report",
+ "topic": "exhaustion and lack of sleep",
  "tasks_create": [],
- "tasks_update": [],
+ "tasks_update": [
+  {
+   "id": "T1",
+   "user_confirmed": false,
+   "reason": "Prioritizing the urgent quarterly report due today while keeping the rest light."
+  }
+ ],
  "events_create": [],
  "events_update": [],
  "commitments_create": [],
  "commitments_update": [],
- "memories": [],
+ "memories": [
+  {
+   "kind": "preference",
+   "content": "Sam is starting the week exhausted and sleep-deprived.",
+   "importance": 4,
+   "confidence": 1.0
+  }
+ ],
  "profile_changes": [],
  "week": [],
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": null,
  "research_question": null,
  "moves": [
   {
    "id": "T2",
-   "reason": "Clearing schedule for rest"
+   "to": "2027-01-18T09:00",
+   "reason": "Pushing non-urgent tasks to next week to allow for recovery."
   },
   {
    "id": "T3",
-   "reason": "Clearing schedule for rest"
+   "to": "2027-01-18T09:00",
+   "reason": "Pushing non-urgent tasks to next week to allow for recovery."
   }
  ],
- "replan": "week",
+ "replan": "today",
  "answered": [],
  "check_ins": [],
  "questions": [
   {
+   "about": "Q1",
    "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "So I can help you balance your time better."
-  },
-  {
-   "question": "What would you love to have changed a few months from now?",
-   "why": "To make sure we're working toward what matters to you."
+   "why": "Each of them gets its own hours, instead of one box for everything."
   }
  ],
  "needs_team": false,
- "reply": "I hear you. Let's focus only on the report due today and clear everything else off your plate. I'll move the website and photo tasks to later in the week so you can get some proper rest tonight."
+ "show": [
+  {
+   "what": "day",
+   "day": "2027-01-11"
+  }
+ ],
+ "go": {
+  "to": "today"
+ },
+ "speech": "I'll keep today clear for the quarterly report and push everything else out so you can rest.",
+ "reply": "I'm sorry you're running on empty. Let's drop everything else for today so you can just get the quarterly report done and then rest. I've moved the website and photo tasks to next week. Take it as easy as you can."
 }

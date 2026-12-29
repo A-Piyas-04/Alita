@@ -443,6 +443,57 @@
       "title": "EventUpdate",
       "type": "object"
     },
+    "Go": {
+      "description": "Take them to a screen, only when they ask to see or open something.",
+      "properties": {
+        "to": {
+          "enum": [
+            "today",
+            "chat",
+            "planner",
+            "tasks",
+            "life",
+            "memory",
+            "approvals",
+            "activity",
+            "settings"
+          ],
+          "title": "To",
+          "type": "string"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Handle of the one thing to open there",
+          "title": "Id"
+        },
+        "day": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "YYYY-MM-DD, for the planner",
+          "title": "Day"
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "title": "Go",
+      "type": "object"
+    },
     "MemoryWrite": {
       "properties": {
         "kind": {
@@ -659,6 +710,69 @@
       "title": "ProfileChange",
       "type": "object"
     },
+    "ReminderSet": {
+      "description": "A moment to be told something. Not work to plan, and not a deadline.",
+      "properties": {
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "L-handle, to change or cancel one that is there",
+          "title": "Id"
+        },
+        "text": {
+          "default": "",
+          "description": "What to say then, short: 'Call the bank'",
+          "maxLength": 300,
+          "title": "Text",
+          "type": "string"
+        },
+        "at": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "At"
+        },
+        "repeat": {
+          "anyOf": [
+            {
+              "enum": [
+                "none",
+                "daily",
+                "weekdays",
+                "weekly"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Repeat"
+        },
+        "cancel": {
+          "default": false,
+          "title": "Cancel",
+          "type": "boolean"
+        }
+      },
+      "title": "ReminderSet",
+      "type": "object"
+    },
     "SettingsChange": {
       "description": "Only what the user asked for in this message.",
       "properties": {
@@ -744,9 +858,127 @@
           ],
           "default": null,
           "title": "Briefing Time"
+        },
+        "answers": {
+          "anyOf": [
+            {
+              "enum": [
+                "short",
+                "normal",
+                "full"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How long your answers should be",
+          "title": "Answers"
+        },
+        "tone": {
+          "anyOf": [
+            {
+              "enum": [
+                "warm",
+                "plain",
+                "playful"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Tone"
+        },
+        "pushback": {
+          "anyOf": [
+            {
+              "enum": [
+                "gentle",
+                "honest",
+                "tough"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "How hard to disagree with them",
+          "title": "Pushback"
+        },
+        "focus_until": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "They want to be left alone until then: only what can't wait gets through. The present moment ends it",
+          "title": "Focus Until"
         }
       },
       "title": "SettingsChange",
+      "type": "object"
+    },
+    "Show": {
+      "description": "Something to put on their screen beside your words. Code fills in what is true.",
+      "properties": {
+        "what": {
+          "enum": [
+            "day",
+            "week",
+            "tasks",
+            "promises",
+            "goals",
+            "projects",
+            "people",
+            "reminders",
+            "free_time"
+          ],
+          "title": "What",
+          "type": "string"
+        },
+        "day": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "YYYY-MM-DD, for day",
+          "title": "Day"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "P- or G-handle, for the tasks of one project or goal",
+          "title": "Id"
+        }
+      },
+      "required": [
+        "what"
+      ],
+      "title": "Show",
       "type": "object"
     },
     "TaskCreate": {
@@ -1232,6 +1464,25 @@
     }
   },
   "properties": {
+    "intent": {
+      "default": "request",
+      "description": "request: they want something done. question: they want to know. report: news about their life or work. talk: thinking aloud or venting, nothing to put on a list. hypothetical: what if, so nothing may change",
+      "enum": [
+        "request",
+        "question",
+        "report",
+        "talk",
+        "hypothetical"
+      ],
+      "title": "Intent",
+      "type": "string"
+    },
+    "topic": {
+      "default": "",
+      "description": "What this is about, 2 to 5 words. The same words while it's the same thing",
+      "title": "Topic",
+      "type": "string"
+    },
     "tasks_create": {
       "items": {
         "$ref": "#/$defs/TaskCreate"
@@ -1315,6 +1566,15 @@
         }
       ],
       "default": null
+    },
+    "reminders": {
+      "description": "Only when they ask to be reminded",
+      "items": {
+        "$ref": "#/$defs/ReminderSet"
+      },
+      "maxItems": 6,
+      "title": "Reminders",
+      "type": "array"
     },
     "drafts": {
       "items": {
@@ -1401,6 +1661,32 @@
       "description": "True when this deserves your specialists: a whole day or week, a hard choice, being overwhelmed or stuck. Then leave the lists empty and give a first answer in reply",
       "title": "Needs Team",
       "type": "boolean"
+    },
+    "show": {
+      "description": "What helps to see beside your answer",
+      "items": {
+        "$ref": "#/$defs/Show"
+      },
+      "maxItems": 3,
+      "title": "Show",
+      "type": "array"
+    },
+    "go": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Go"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "speech": {
+      "default": "",
+      "description": "Only for a long reply: the heart of it in one to three sentences, for the ear",
+      "title": "Speech",
+      "type": "string"
     },
     "reply": {
       "description": "What ALITA says. Spoken-friendly. No claims that something external was sent or agreed.",

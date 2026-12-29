@@ -83,6 +83,7 @@ ENTITIES = {
             "promise",
             refs={"person_id": "people", "task_id": "tasks"},
         ),
+        Entity("reminder", "reminders", "reminder", refs={"task_id": "tasks"}),
         Entity(
             "decision",
             "decisions",

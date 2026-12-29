@@ -10,8 +10,7 @@ from ..engine.availability import day_capacity
 from ..engine.dates import clock_text, day_text, minutes_text, to_local, user_day, when_text
 from ..engine.priority import explain, rank
 from ..engine.types import World
-from . import approvals, briefs, followup, insights, questions, world
-from .chat import ai_status
+from . import approvals, briefs, followup, insights, questions, reminding, status, world
 
 NEXT = 5
 PENDING = "status in ('sent','failed') and read_at is null"
@@ -75,6 +74,18 @@ def next_items(tx: Tx, w: World, now: datetime) -> list[m.NextItem]:
                     note=f"Due {when_text(t.due_at, now, w.prefs)}",
                 )
             )
+    for r in reminding.listing(tx, NEXT):
+        if now < r["at"] <= until:
+            out.append(
+                m.NextItem(
+                    kind="reminder",
+                    id=r["id"],
+                    task_id=r["task_id"],
+                    title=r["title"],
+                    starts_at=r["at"],
+                    note=f"Reminder, {when_text(r['at'], now, w.prefs)}",
+                )
+            )
     return sorted(out, key=lambda i: (i.starts_at, str(i.id)))[:NEXT]
 
 
@@ -120,5 +131,5 @@ def load(tx: Tx, now: datetime) -> m.Today:
         unread_notifications=unread,
         free_minutes=capacity["open"],
         usable_minutes=capacity["usable"],
-        ai=ai_status(w.prefs.tz),
+        ai=status.of(w.prefs.tz),
     )

@@ -11,7 +11,7 @@ from .. import models as m
 from ..db import Row, Tx
 from ..engine.dates import days_text, when_text
 from ..engine.types import Prefs
-from . import audit, calendar, clock, queue, world
+from . import audit, calendar, clock, queue, reminding, world
 
 SHOWN = {
     "title": "Title",
@@ -36,12 +36,22 @@ SHOWN = {
     "choice": "Choice",
     "sensitivity": "Privacy",
     "location": "Place",
+    "at": "Time",
+    "repeats": "Repeats",
     "days": "Days",
     "starts": "From",
     "ends": "Until",
     "takes": "Used for",
 }
-MOMENTS = {"due_at", "not_before", "starts_at", "ends_at", "promised_due_at", "proposed_due_at"}
+MOMENTS = {
+    "at",
+    "due_at",
+    "not_before",
+    "starts_at",
+    "ends_at",
+    "promised_due_at",
+    "proposed_due_at",
+}
 WORDS = {
     "todo": "to do",
     "in_progress": "in progress",
@@ -137,6 +147,8 @@ def undo(tx: Tx, activity_id: UUID) -> Row:
         )
         if event:
             calendar.push_soon(tx, event)
+    if "reminders" in touched and entry["entity_id"]:
+        reminding.restored(tx, entry["entity_id"])
     if {"tasks", "events", "time_blocks", "commitments"} & set(touched):
         queue.scan_soon(tx)
     return entry

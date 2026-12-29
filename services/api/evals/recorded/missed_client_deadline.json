@@ -1,11 +1,23 @@
 {
+ "intent": "report",
+ "topic": "Authentication feature delayed",
  "tasks_create": [],
  "tasks_update": [
   {
    "id": "T1",
-   "status": "in_progress",
-   "user_confirmed": true,
-   "reason": "User confirmed the task is not yet finished."
+   "status": null,
+   "title": null,
+   "due": null,
+   "importance": null,
+   "estimate_minutes": null,
+   "actual_minutes": null,
+   "daily_minutes": null,
+   "part_of_day": null,
+   "role": null,
+   "not_before": "2027-01-11T10:00",
+   "work_at": null,
+   "user_confirmed": false,
+   "reason": "Task not finished yesterday, rescheduled to today"
   }
  ],
  "events_create": [],
@@ -16,20 +28,22 @@
    "id": "C1",
    "status": "renegotiating",
    "proposed_due": "2027-01-11T10:00",
-   "reason": "Missed deadline, proposing new time to client for completion today at 10:00 AM instead of yesterday 6 PM."
+   "reason": "Missed deadline, proposing new time"
   }
  ],
  "memories": [],
  "profile_changes": [],
  "week": [],
+ "settings": null,
+ "reminders": [],
  "drafts": [
   {
    "recipient": "Client",
    "channel": "email",
-   "subject": "Update on Authentication feature",
-   "body": "Hi, I'm sorry for the delay on the authentication feature. I'm working on it now and will have it to you by 10:00 AM today. Thanks for your patience.",
+   "subject": "Authentication feature update",
+   "body": "Hi, I apologize for the delay. I'm finishing the authentication feature and will have it to you by 10 AM today.",
    "commitment": "C1",
-   "why": "Renegotiating overdue commitment."
+   "why": "Notify client about the delayed feature delivery"
   }
  ],
  "decision": null,
@@ -37,19 +51,17 @@
  "moves": [],
  "replan": "today",
  "answered": [],
- "check_ins": [],
- "questions": [
+ "check_ins": [
   {
-   "about": "Q1",
-   "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "To help me understand your schedule and protect your time."
-  },
-  {
-   "about": "Q2",
-   "question": "What would you love to have done or changed a few months from now?",
-   "why": "To make sure we're making progress on what matters to you."
+   "id": "T1",
+   "how": "missed"
   }
  ],
+ "questions": [],
  "needs_team": false,
- "reply": "I understand. I've kept the authentication feature in progress and drafted a note to your client proposing 10:00 AM today to get it to them—does that work for you? To help me support you better, could you tell me a bit about what fills your days?"
+ "show": [],
+ "go": {
+  "to": "today"
+ },
+ "reply": "No problem at all. I've drafted a note to your client proposing 10 AM today, and we can get it finished right away this morning."
 }

@@ -172,6 +172,13 @@ def judge(s: Scenario, r: TurnResult, reply: str, cards: Sequence[dict[str, Any]
             need(asked >= want, f"asks {asked} questions")
         elif key == "acts":
             need(_acts(r), "only kind words")
+        elif key == "intent":
+            need(r.intent == want, f"took it for {r.intent}")
+        elif key == "reminders":
+            need([x.at for x in r.reminders] == want, f"reminders {[x.at for x in r.reminders]}")
+        elif key == "settings":
+            got = r.settings.model_dump(exclude_none=True) if r.settings else {}
+            need(got.items() >= want.items(), f"settings {got}")
         elif key == "task_pace":
             for t, pace in want.items():
                 found = [x.daily_minutes for x in r.tasks_create if _like(x.title, t)]

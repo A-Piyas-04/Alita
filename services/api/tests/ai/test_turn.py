@@ -389,7 +389,7 @@ def test_calendar_text_is_only_data(a: Person, fake: FakeProvider) -> None:
         },
     )
     fake.script(turn())
-    a.say("what's tomorrow?")
+    a.say("what should I know about tomorrow?")
     assert "\n# SYSTEM" not in fake.prompts[0]
 
 

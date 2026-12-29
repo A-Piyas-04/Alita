@@ -1,21 +1,13 @@
 {
+ "intent": "request",
+ "topic": "Move report work",
  "tasks_create": [],
  "tasks_update": [
   {
    "id": "T1",
-   "status": null,
-   "title": null,
-   "due": null,
-   "importance": null,
-   "estimate_minutes": null,
-   "actual_minutes": null,
-   "daily_minutes": null,
-   "part_of_day": null,
-   "role": null,
-   "not_before": null,
-   "work_at": "2027-01-12T19:00",
+   "work_at": "2027-01-12T21:00",
    "user_confirmed": true,
-   "reason": "User requested to move report work to tomorrow night"
+   "reason": "User asked to move work on the report to tomorrow night."
   }
  ],
  "events_create": [],
@@ -25,7 +17,8 @@
  "memories": [],
  "profile_changes": [],
  "week": [],
- "settings": {},
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": null,
  "research_question": null,
@@ -35,5 +28,11 @@
  "check_ins": [],
  "questions": [],
  "needs_team": false,
- "reply": "I'll put your work on the report for tomorrow at 7 PM."
+ "show": [
+  {
+   "what": "day",
+   "day": "2027-01-12"
+  }
+ ],
+ "reply": "I've moved your work on the report to tomorrow night at 9 PM."
 }

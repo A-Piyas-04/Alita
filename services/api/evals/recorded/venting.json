@@ -1,0 +1,33 @@
+{
+ "intent": "talk",
+ "topic": "Boss changed the brief",
+ "tasks_create": [],
+ "tasks_update": [],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [
+  {
+   "kind": "preference",
+   "content": "Sam has considered opening a bakery due to frustration with work.",
+   "importance": 2,
+   "confidence": 0.8
+  }
+ ],
+ "profile_changes": [],
+ "week": [],
+ "settings": null,
+ "reminders": [],
+ "drafts": [],
+ "decision": null,
+ "research_question": null,
+ "moves": [],
+ "replan": "none",
+ "answered": [],
+ "check_ins": [],
+ "questions": [],
+ "needs_team": false,
+ "show": [],
+ "reply": "Three times in a month is brutal. It is no wonder you are ready to trade spreadsheets for sourdough. Do you want to vent about what changed, or just drop work for a minute and catch your breath?"
+}

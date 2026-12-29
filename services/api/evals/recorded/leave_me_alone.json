@@ -1,0 +1,26 @@
+{
+ "intent": "request",
+ "tasks_create": [],
+ "tasks_update": [],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [],
+ "profile_changes": [],
+ "week": [],
+ "settings": {
+  "answers": "short",
+  "focus_until": "2027-01-11T15:00"
+ },
+ "reminders": [],
+ "drafts": [],
+ "decision": null,
+ "moves": [],
+ "replan": "none",
+ "answered": [],
+ "check_ins": [],
+ "questions": [],
+ "show": [],
+ "reply": "Understood. I'll keep things brief and won't disturb you until 3 PM."
+}

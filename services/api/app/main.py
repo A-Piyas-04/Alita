@@ -10,7 +10,18 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from . import db, errors, log
 from .config import get_settings
-from .routes import chat, connect, life, me, mind, planner, proactive, system, trust
+from .routes import (
+    chat,
+    connect,
+    life,
+    me,
+    mind,
+    planner,
+    proactive,
+    reminders,
+    system,
+    trust,
+)
 
 LOCAL = r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
 
@@ -46,7 +57,7 @@ def create_app() -> FastAPI:
     app.add_middleware(log.RequestLog)
     app.include_router(system.public)
     app.include_router(system.internal)
-    for module in (me, chat, planner, life, mind, trust, proactive, connect):
+    for module in (me, chat, planner, reminders, life, mind, trust, proactive, connect):
         app.include_router(module.router, prefix="/v1")
     return app
 

@@ -1383,6 +1383,7 @@
               "memory_saved",
               "decision",
               "research_queued",
+              "reminder",
               "team",
               "notice"
             ],
@@ -1483,6 +1484,48 @@
         "title": "CardLine",
         "type": "object"
       },
+      "ChatEvent": {
+        "description": "One event of the stream: a step on the way, and at the end the answer or what went wrong.",
+        "properties": {
+          "done": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Trouble"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "step": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatStep"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "step",
+          "done",
+          "error"
+        ],
+        "title": "ChatEvent",
+        "type": "object"
+      },
       "ChatIn": {
         "additionalProperties": false,
         "properties": {
@@ -1557,6 +1600,16 @@
             "title": "Think Harder",
             "type": "boolean"
           },
+          "where": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Where"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "written_at": {
             "anyOf": [
               {
@@ -1597,6 +1650,14 @@
               }
             ]
           },
+          "ui": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/UiAction"
+            },
+            "title": "Ui",
+            "type": "array"
+          },
           "user_message": {
             "$ref": "#/components/schemas/Message"
           }
@@ -1605,9 +1666,43 @@
           "conversation_id",
           "user_message",
           "reply",
-          "ai"
+          "ai",
+          "ui"
         ],
         "title": "ChatOut",
+        "type": "object"
+      },
+      "ChatStep": {
+        "description": "One line of the stream while she works on an answer. Every one of them really happened.",
+        "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "step": {
+            "enum": [
+              "heard",
+              "thinking",
+              "asking",
+              "using",
+              "doing"
+            ],
+            "title": "Step",
+            "type": "string"
+          }
+        },
+        "required": [
+          "step",
+          "detail"
+        ],
+        "title": "ChatStep",
         "type": "object"
       },
       "CheckIn": {
@@ -4391,6 +4486,14 @@
             "title": "Input Mode",
             "type": "string"
           },
+          "panels": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Panel"
+            },
+            "title": "Panels",
+            "type": "array"
+          },
           "reply_to": {
             "anyOf": [
               {
@@ -4411,6 +4514,17 @@
             "title": "Role",
             "type": "string"
           },
+          "speech": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Speech"
+          },
           "status": {
             "enum": [
               "complete",
@@ -4427,6 +4541,8 @@
           "conversation_id",
           "role",
           "content",
+          "speech",
+          "panels",
           "input_mode",
           "cards",
           "status",
@@ -4499,7 +4615,8 @@
               "event",
               "block",
               "due",
-              "habit"
+              "habit",
+              "reminder"
             ],
             "title": "Kind",
             "type": "string"
@@ -4631,6 +4748,160 @@
           "created_at"
         ],
         "title": "Notification",
+        "type": "object"
+      },
+      "OwnReminder": {
+        "description": "Something the user asked to be told at a set time.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "repeats": {
+            "enum": [
+              "none",
+              "daily",
+              "weekdays",
+              "weekly"
+            ],
+            "title": "Repeats",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "active",
+              "done",
+              "cancelled"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "created_at",
+          "updated_at",
+          "title",
+          "at",
+          "repeats",
+          "status",
+          "task_id"
+        ],
+        "title": "OwnReminder",
+        "type": "object"
+      },
+      "OwnReminderIn": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "repeats": {
+            "default": "none",
+            "enum": [
+              "none",
+              "daily",
+              "weekdays",
+              "weekly"
+            ],
+            "title": "Repeats",
+            "type": "string"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "at"
+        ],
+        "title": "OwnReminderIn",
+        "type": "object"
+      },
+      "OwnReminderPatch": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "repeats": {
+            "default": "none",
+            "enum": [
+              "none",
+              "daily",
+              "weekdays",
+              "weekly"
+            ],
+            "title": "Repeats",
+            "type": "string"
+          },
+          "title": {
+            "default": "",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "title": "OwnReminderPatch",
         "type": "object"
       },
       "Page_Activity_": {
@@ -4827,6 +5098,186 @@
           "next_cursor"
         ],
         "title": "Page[Task]",
+        "type": "object"
+      },
+      "Panel": {
+        "description": "Something to look at beside the words. Always built by code from what is stored.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "timeline",
+              "list",
+              "progress"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "rows": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/PanelRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "today",
+                  "chat",
+                  "planner",
+                  "tasks",
+                  "life",
+                  "memory",
+                  "approvals",
+                  "activity",
+                  "settings"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screen"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "title",
+          "rows",
+          "note",
+          "screen"
+        ],
+        "title": "Panel",
+        "type": "object"
+      },
+      "PanelRow": {
+        "properties": {
+          "at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "At"
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detail"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "entity_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "task",
+                  "event",
+                  "block",
+                  "commitment",
+                  "goal",
+                  "project",
+                  "person",
+                  "reminder"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Type"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Share"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tone": {
+            "default": "plain",
+            "enum": [
+              "plain",
+              "free",
+              "late",
+              "done"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "detail",
+          "at",
+          "ends_at",
+          "entity_type",
+          "entity_id",
+          "share",
+          "tone"
+        ],
+        "title": "PanelRow",
         "type": "object"
       },
       "Person": {
@@ -5341,6 +5792,18 @@
             "title": "Evening Review Time",
             "type": "string"
           },
+          "focus_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus Until"
+          },
           "follow_up": {
             "default": "close",
             "enum": [
@@ -5436,6 +5899,14 @@
             "format": "time",
             "title": "Sleep Start",
             "type": "string"
+          },
+          "style": {
+            "$ref": "#/components/schemas/Style",
+            "default": {
+              "answers": "normal",
+              "pushback": "honest",
+              "tone": "warm"
+            }
           },
           "theme": {
             "default": "dark",
@@ -5555,6 +6026,8 @@
           "lock_screen_detail",
           "notification_prefs",
           "follow_up",
+          "style",
+          "focus_until",
           "user_id",
           "email",
           "estimate_multiplier",
@@ -5592,6 +6065,18 @@
             "format": "time",
             "title": "Evening Review Time",
             "type": "string"
+          },
+          "focus_until": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus Until"
           },
           "follow_up": {
             "default": "close",
@@ -5674,6 +6159,14 @@
             "format": "time",
             "title": "Sleep Start",
             "type": "string"
+          },
+          "style": {
+            "$ref": "#/components/schemas/Style",
+            "default": {
+              "answers": "normal",
+              "pushback": "honest",
+              "tone": "warm"
+            }
           },
           "theme": {
             "default": "dark",
@@ -7209,6 +7702,43 @@
         "title": "Source",
         "type": "object"
       },
+      "Style": {
+        "description": "How the user likes to be talked to.",
+        "properties": {
+          "answers": {
+            "default": "normal",
+            "enum": [
+              "short",
+              "normal",
+              "full"
+            ],
+            "title": "Answers",
+            "type": "string"
+          },
+          "pushback": {
+            "default": "honest",
+            "enum": [
+              "gentle",
+              "honest",
+              "tough"
+            ],
+            "title": "Pushback",
+            "type": "string"
+          },
+          "tone": {
+            "default": "warm",
+            "enum": [
+              "warm",
+              "plain",
+              "playful"
+            ],
+            "title": "Tone",
+            "type": "string"
+          }
+        },
+        "title": "Style",
+        "type": "object"
+      },
       "Task": {
         "properties": {
           "actual_minutes": {
@@ -8092,6 +8622,114 @@
         "title": "Transcript",
         "type": "object"
       },
+      "Trouble": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "Trouble",
+        "type": "object"
+      },
+      "UiAction": {
+        "description": "What the app may do on its own. It never changes anything but the view.",
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "entity_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "task",
+                  "event",
+                  "block",
+                  "commitment",
+                  "goal",
+                  "project",
+                  "person",
+                  "reminder"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Type"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "today",
+                  "chat",
+                  "planner",
+                  "tasks",
+                  "life",
+                  "memory",
+                  "approvals",
+                  "activity",
+                  "settings"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screen"
+          },
+          "type": {
+            "enum": [
+              "navigate",
+              "open_entity",
+              "highlight"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "screen",
+          "entity_type",
+          "entity_id",
+          "day"
+        ],
+        "title": "UiAction",
+        "type": "object"
+      },
       "Unplaced": {
         "properties": {
           "available": {
@@ -8172,6 +8810,107 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "Where": {
+        "additionalProperties": false,
+        "description": "What the user has in front of them while they talk.",
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Day"
+          },
+          "device": {
+            "default": "web",
+            "enum": [
+              "web",
+              "android",
+              "desktop"
+            ],
+            "title": "Device",
+            "type": "string"
+          },
+          "entity_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Id"
+          },
+          "entity_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "task",
+                  "event",
+                  "block",
+                  "commitment",
+                  "goal",
+                  "project",
+                  "person",
+                  "reminder"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity Type"
+          },
+          "screen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "today",
+                  "chat",
+                  "planner",
+                  "tasks",
+                  "life",
+                  "memory",
+                  "approvals",
+                  "activity",
+                  "settings"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Screen"
+          },
+          "voice_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "quick",
+                  "live",
+                  "dump"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Mode"
+          }
+        },
+        "title": "Where",
         "type": "object"
       }
     }
@@ -9640,6 +10379,66 @@
           }
         },
         "summary": "Send",
+        "tags": [
+          "chat"
+        ]
+      }
+    },
+    "/v1/chat/stream": {
+      "post": {
+        "description": "The same as /chat, and says on the way what she is doing.",
+        "operationId": "send_and_watch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatEvent"
+                }
+              }
+            },
+            "description": "Server-sent events"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Send And Watch",
         "tags": [
           "chat"
         ]
@@ -13013,6 +13812,260 @@
         "summary": "Read",
         "tags": [
           "proactive"
+        ]
+      }
+    },
+    "/v1/own-reminders": {
+      "get": {
+        "operationId": "list_own_reminders",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OwnReminder"
+                  },
+                  "title": "Response List Own Reminders",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Own Reminders",
+        "tags": [
+          "reminders"
+        ]
+      },
+      "post": {
+        "operationId": "create_own_reminder",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "minLength": 8,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnReminderIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnReminder"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Own Reminder",
+        "tags": [
+          "reminders"
+        ]
+      }
+    },
+    "/v1/own-reminders/{reminder_id}": {
+      "delete": {
+        "operationId": "cancel_own_reminder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reminder_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reminder Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Done"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Own Reminder",
+        "tags": [
+          "reminders"
+        ]
+      },
+      "patch": {
+        "operationId": "update_own_reminder",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reminder_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Reminder Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OwnReminderPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnReminder"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Own Reminder",
+        "tags": [
+          "reminders"
         ]
       }
     },

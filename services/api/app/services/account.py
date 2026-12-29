@@ -17,7 +17,7 @@ from ..engine.dates import next_occurrence, user_day
 from ..engine.nudges import FOLLOW_UPS
 from ..errors import ApiError
 from ..jobs import schedule
-from . import audit, connections, followup, insights, questions, world
+from . import audit, connections, followup, insights, questions, reminding, world
 
 HOURS = {
     *("timezone", "briefing_time", "evening_review_time", "weekly_review_dow"),
@@ -40,6 +40,8 @@ LABELS = {
     "max_daily_nudges": "the daily nudge limit",
     "proactive_paused_until": "the pause",
     "autonomy": "what I may do on my own",
+    "style": "how I talk to you",
+    "focus_until": "focus time",
     "notification_prefs": "which nudges you get",
     "tts_enabled": "read-aloud",
     "tts_voice": "read-aloud",
@@ -52,6 +54,7 @@ EXPORTED = (
     "responsibilities",
     "rhythms",
     "questions",
+    "reminders",
     "people",
     "goals",
     "projects",
@@ -90,8 +93,8 @@ def update(tx: Tx, body: m.ProfilePatch, now: datetime) -> Row:
     )
     if values.get("weekend_days") and len(set(values["weekend_days"])) > 6:
         raise ApiError("invalid", "Leave at least one working day.")
-    if "autonomy" in values:
-        values["autonomy"] = {**world.profile(tx)["autonomy"], **values["autonomy"]}
+    for nested in {"autonomy", "style"} & set(values):
+        values[nested] = {**world.profile(tx)[nested], **values[nested]}
     current = world.profile(tx)
     changed = {k: v for k, v in values.items() if current[k] != v}
     if body.privacy_acknowledged and current["privacy_ack_at"] is None:
@@ -189,6 +192,7 @@ def upcoming(tx: Tx, now: datetime) -> m.Reminders:
     )
     found = [r for r in followup.upcoming(tx, w, now, HORIZON) if r.at > now]
     found += reminders.of_briefs(w.prefs, times, now, HORIZON)
+    found += reminding.ahead(tx, now, HORIZON, w.prefs)
     fired = tx.all(
         """select * from notifications where user_id = %(uid)s and status = 'sent'
              and read_at is null and created_at > %(since)s
@@ -196,7 +200,7 @@ def upcoming(tx: Tx, now: datetime) -> m.Reminders:
         {
             "since": now - timedelta(hours=12),
             # These are in the list already, at their own time.
-            "own": ["event_reminder", *FOLLOW_UPS, *insights.BRIEFS],
+            "own": ["reminder", "event_reminder", *FOLLOW_UPS, *insights.BRIEFS],
         },
     )
     kept = reminders.allowed(found, prefs, len(fired), str(user_day(now, w.prefs)))

@@ -1,4 +1,6 @@
 {
+ "intent": "request",
+ "topic": "Client call scheduling",
  "tasks_create": [],
  "tasks_update": [],
  "events_create": [
@@ -19,6 +21,8 @@
  "memories": [],
  "profile_changes": [],
  "week": [],
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": null,
  "research_question": null,
@@ -26,14 +30,13 @@
  "replan": "tomorrow",
  "answered": [],
  "check_ins": [],
- "questions": [
+ "questions": [],
+ "needs_team": false,
+ "show": [
   {
-   "about": "Q1",
-   "question": "Apnar shob miliye day gulo kemon jay? Job ba study ki ki ache?",
-   "why": "So that each job gets its own hours.",
-   "options": []
+   "what": "day",
+   "day": "2027-01-12"
   }
  ],
- "needs_team": false,
- "reply": "Kal sokal 10 tay client er shathe call ta add kore dilam."
+ "reply": "Kal shokale 10 tay client er sathe call-ta add kore dilam. Agami kalke aro ki ki kaj ache, amake ektu janaben ki?"
 }

@@ -1,0 +1,52 @@
+{
+ "intent": "request",
+ "topic": "pick up daughter and slides",
+ "tasks_create": [
+  {
+   "ref": "N1",
+   "title": "Finish the slides",
+   "due": "2027-01-13T23:59",
+   "due_kind": "hard",
+   "importance": 4,
+   "consequence_level": 2,
+   "estimate_minutes": 120,
+   "estimate_is_from_user": false
+  }
+ ],
+ "tasks_update": [],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [],
+ "profile_changes": [],
+ "week": [],
+ "settings": null,
+ "reminders": [
+  {
+   "id": null,
+   "text": "Pick up my daughter",
+   "at": "2027-01-11T16:30",
+   "repeat": "none",
+   "cancel": false
+  }
+ ],
+ "drafts": [],
+ "decision": null,
+ "research_question": null,
+ "moves": [],
+ "replan": "today",
+ "answered": [],
+ "check_ins": [],
+ "questions": [
+  {
+   "about": "Q1",
+   "question": "What fills your days? Tell me about every job, study or side work you have.",
+   "why": "Each of them gets its own hours, instead of one box for everything.",
+   "options": []
+  }
+ ],
+ "needs_team": false,
+ "show": [],
+ "reply": "I've set a reminder to pick up your daughter at half past four today, and I'll schedule time for your slides so you can finish them by Wednesday."
+}

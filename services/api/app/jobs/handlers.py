@@ -27,6 +27,7 @@ from ..services import (
     questions,
     queue,
     reflect,
+    reminding,
     replan,
     research,
     runs,
@@ -111,6 +112,9 @@ def remind(job: Job, now: datetime) -> None:
 
 def _find(tx: Tx, job: Job, now: datetime) -> Reminder | None:
     p = job.payload
+    if "reminder_id" in p:
+        at = datetime.fromisoformat(p["at"])
+        return reminding.ring(tx, p["reminder_id"], at, now, world.load_prefs(tx))
     if "title" in p:
         if "decision_id" in p and not tx.one(
             """select 1 from decisions where id = %(id)s and user_id = %(uid)s

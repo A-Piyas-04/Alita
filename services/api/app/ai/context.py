@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from ..db import Row, Tx
-from ..engine import patterns, signals
+from ..engine import conversation, patterns, signals
 from ..engine.availability import Capacity, day_capacity
 from ..engine.curiosity import Familiarity, Gap
 from ..engine.dates import END_OF_DAY, at, days_text, minutes_text, to_local, user_day
@@ -17,18 +17,37 @@ from ..engine.effort import estimate, goes_on, sitting
 from ..engine.priority import Priority, rank
 from ..engine.recovery import Recovery, recover
 from ..engine.types import Task, World
-from ..services import approvals, followup, memories, questions, world
+from ..errors import ApiError
+from ..models import Where
+from ..services import approvals, entities, followup, memories, questions, reminding, world
 
 # How much a turn gets to see. The model could take far more. What limits it is the free tier's
 # tokens per minute, so a plain message stays small and a big question may look wider.
 MAX_CHARS = 24_000
 WIDE_CHARS = 60_000
 HELD_UP = timedelta(minutes=30)
+DUMP = (
+    "[They emptied their head in one go. Sort all of it: list every task, event, promise, worry "
+    "and idea where it belongs, miss nothing, and answer with what comes first. A half sentence "
+    "or a repetition is not a second item.]"
+)
 HISTORY = 48  # what is older is in the summary
 LATEST = 4  # the last few messages are shown nearly whole, so "the second one" can be found
 LATEST_CHARS = 3_000
 OLDER_CHARS = 600
 WEEKDAY = "%a %d %b"
+
+
+# The letter in front of each kind's handles.
+PREFIX = {
+    **{"task": "T", "event": "E", "block": "B", "commitment": "C", "reminder": "L"},
+    **{"goal": "G", "project": "P", "person": "W"},
+}
+STYLES = {
+    **{"short": "Answers in one or two sentences", "full": "Answers in full, with the reasons"},
+    **{"plain": "a plain, businesslike tone", "playful": "a light, playful tone"},
+    **{"gentle": "disagrees gently", "tough": "wants to hear it straight, even when it hurts"},
+}
 
 
 HANDLE = re.compile(
@@ -83,13 +102,16 @@ class Context:
     recoveries: dict[str, Recovery]
     familiarity: Familiarity = "known"
     gaps: dict[str, Gap] = field(default_factory=dict)
+    state: conversation.State = field(default_factory=conversation.State)
+    where: Where | None = None
 
     @property
     def text(self) -> str:
         return f"{self.data}\n{self.message}"
 
     def plain(self, text: str) -> str:
-        titles = {x.id: x.title for x in self.world.tasks}
+        titles = {x.id: x.title for x in self.state.things if x.title}
+        titles |= {x.id: x.title for x in self.world.tasks}
         titles |= {x.id: x.title for x in self.world.events}
         titles |= {x.id: x.title for x in self.world.blocks}
         return self.handles.plain(text, titles)
@@ -452,6 +474,61 @@ class _Builder:
             )
         )
 
+    def reminders(self) -> None:
+        lines = [
+            f"{self.handles.give('L', 'reminder', r['id'])} | {_local(r['at'], self.prefs.tz)} | "
+            f"{_one_line(r['title'], 120)}"
+            + (f" | {reminding.REPEATS[r['repeats']]}" if r["repeats"] != "none" else "")
+            for r in reminding.listing(self.tx, 15)
+        ]
+        self.sections.append(("Reminders they asked for", lines))
+
+    def style(self, profile: Row) -> None:
+        words = [STYLES[v] for v in profile["style"].values() if v in STYLES]
+        lines = [f"They like: {'; '.join(words)}."] if words else []
+        until = profile["focus_until"]
+        if until and until > self.now:
+            lines.append(
+                f"They're in focus time until {_local(until, self.prefs.tz)}. Be brief, "
+                "and bring up nothing that can wait."
+            )
+        self.sections.append(("How to talk to them", lines))
+
+    def _named(self, kind: str, row_id: Any) -> str | None:
+        """A handle and a title for something that still exists."""
+        if kind not in PREFIX:
+            return None
+        try:
+            row = entities.get(self.tx, kind, row_id)
+        except ApiError:
+            return None
+        title = row[entities.ENTITIES[kind].name_column]
+        return f"{self.handles.give(PREFIX[kind], kind, row_id)} {_one_line(title, 120)}"
+
+    def on_screen(self, where: Where | None) -> None:
+        """So "this", "that day" and "move it" mean what they are looking at."""
+        lines = []
+        if where and where.screen:
+            day = f", showing {where.day:%a %d %b} = {where.day}" if where.day else ""
+            lines.append(f"The {where.screen} screen{day}.")
+        if where and where.entity_type and where.entity_id:
+            named = self._named(where.entity_type, where.entity_id)
+            if named:
+                lines.append(f"Open in front of them: {named}. “This” means it.")
+        self.sections.append(("On their screen right now", lines))
+
+    def about(self, state: conversation.State) -> None:
+        """What the conversation is on, so it can be left and picked up again."""
+        lines = []
+        if state.topic:
+            lines.append(f"Now: {_one_line(state.topic, 80)}")
+        if state.left_open:
+            lines.append(f"Talked about before, may be picked up: {'; '.join(state.left_open)}")
+        named = [n for t in state.things if (n := self._named(t.kind, t.id))]
+        if named:
+            lines.append(f"Mentioned last, the latest first (“it”, “that one”): {'; '.join(named)}")
+        self.sections.append(("What this conversation is about", lines))
+
     def approvals(self) -> None:
         waiting = approvals.listing(self.tx, "pending", limit=6)
         self.sections.append(
@@ -521,8 +598,16 @@ def build(
     now: datetime,
     written_at: datetime | None = None,
     wide: bool = False,
+    where: Where | None = None,
 ) -> Context:
     b = _Builder(tx, now)
+    state = conversation.load(
+        tx.value(
+            "select state from conversations where id = %(id)s and user_id = %(uid)s",
+            {"id": conversation_id},
+        ),
+        now,
+    )
     b.week()
     b.unheard()
     b.schedule()
@@ -530,11 +615,15 @@ def build(
     b.today()
     b.adds_up()
     b.commitments()
+    b.reminders()
     b.life()
     b.memories(vector, message)
     b.approvals()
     b.monitoring()
     b.unknowns()
+    b.style(world.profile(tx))
+    b.about(state)
+    b.on_screen(where)
     summary, history = _history(tx, conversation_id, message_id)
     lead = b.waited(written_at or now) + _answering(tx, message_id)
     data = _assemble(b, summary, history, WIDE_CHARS if wide else MAX_CHARS)
@@ -544,8 +633,12 @@ def build(
             "# NEW MESSAGE (voice; voice may contain recognition errors, "
             "resolve names against People)"
         )
+    if where and where.voice_mode == "dump":
+        heading += f"\n{DUMP}"
     said = f"\n{heading}\n{lead}{message}"
-    return Context(data, said, b.handles, b.world, b.ranks, b.recoveries, b.familiarity, b.gaps)
+    return Context(
+        data, said, b.handles, b.world, b.ranks, b.recoveries, b.familiarity, b.gaps, state, where
+    )
 
 
 def _answering(tx: Tx, message_id: Any) -> str:

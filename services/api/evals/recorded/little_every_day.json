@@ -1,16 +1,18 @@
 {
+ "intent": "request",
+ "topic": "Anatomy exam preparation",
  "tasks_create": [
   {
    "ref": "N1",
-   "title": "Study for anatomy exam",
-   "due": "2027-02-08T00:00",
+   "title": "Study anatomy for exam",
+   "due": "2027-02-08T23:59",
    "due_kind": "hard",
    "importance": 5,
    "consequence_level": 3,
+   "miss_consequence": "Failing the anatomy exam",
    "estimate_minutes": 900,
    "estimate_is_from_user": true,
    "area": "Education",
-   "role": "Student",
    "daily_minutes": 30,
    "part_of_day": "evening"
   }
@@ -22,22 +24,17 @@
  "commitments_update": [],
  "memories": [
   {
-   "kind": "fact",
-   "content": "The user has an anatomy exam on 2027-02-08 and needs 15 hours of study time.",
-   "importance": 4,
-   "confidence": 1.0
+   "kind": "goal",
+   "content": "Sam has an anatomy exam on February 8, 2027.",
+   "importance": 5,
+   "confidence": 1.0,
+   "expires": "2027-02-08T23:59"
   }
  ],
- "profile_changes": [
-  {
-   "kind": "responsibility",
-   "change": "add",
-   "title": "Student",
-   "user_said": true,
-   "evidence": "I have an anatomy exam"
-  }
- ],
+ "profile_changes": [],
  "week": [],
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": null,
  "research_question": null,
@@ -49,14 +46,15 @@
   {
    "about": "Q1",
    "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "Each of them gets its own hours, instead of one box for everything."
-  },
-  {
-   "about": "Q2",
-   "question": "What would you love to have done or changed a few months from now?",
-   "why": "So there's always a little time for it, even in busy weeks."
+   "why": "Each of them gets its own hours, instead of one box for everything.",
+   "options": []
   }
  ],
  "needs_team": false,
- "reply": "I've set up your anatomy study for half an hour every evening until the exam on February 8. That gives you plenty of time to cover the 15 hours. Since we're just getting started, could you tell me a bit more about what fills your days, like your jobs or studies? I'd love to know what else is on your plate."
+ "show": [
+  {
+   "what": "tasks"
+  }
+ ],
+ "reply": "I've added thirty minutes of anatomy study to every evening until your exam on February 8. That will get the fifteen hours done nicely. What fills your days outside of your studies?"
 }

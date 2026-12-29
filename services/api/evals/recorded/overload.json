@@ -1,11 +1,13 @@
 {
+ "intent": "request",
+ "topic": "Prioritizing today's workload",
  "tasks_create": [],
  "tasks_update": [
   {
-   "id": "T2",
-   "due": "2027-01-12T23:59",
+   "id": "T3",
+   "not_before": "2027-01-12T09:00",
    "user_confirmed": false,
-   "reason": "Physically impossible to complete today due to classes."
+   "reason": "Deferring non-urgent work due to today's heavy load."
   }
  ],
  "events_create": [],
@@ -15,6 +17,8 @@
  "memories": [],
  "profile_changes": [],
  "week": [],
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": null,
  "moves": [],
@@ -23,14 +27,28 @@
  "check_ins": [],
  "questions": [
   {
-   "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "So each of them gets its own hours, instead of one box for everything."
+   "question": "Which is more critical to finish by midnight: the lab report or the slides?",
+   "why": "To help you prioritize your limited time.",
+   "options": [
+    "Lab report",
+    "Slides"
+   ]
   },
   {
-   "question": "Are the deadlines for your slides and lab report flexible, or are they strictly enforced?",
-   "why": "To know if I can safely move them or if we need to find another way."
+   "question": "What happens if you miss the deadline for the slides?",
+   "why": "To understand the consequences of delaying it."
+  },
+  {
+   "question": "What fills your days? Tell me about every job, study or side work you have.",
+   "why": "To help me plan your time better in the future."
   }
  ],
  "needs_team": false,
- "reply": "You have a very full day with classes from 10:00 to 21:00, leaving only 48 minutes of free time this morning. You cannot finish both the slides and the lab report today. I suggest you use the next 48 minutes to make a start on the slides, and I've moved the lab report to tomorrow when you have more space. The side project will have to wait for now."
+ "show": [
+  {
+   "what": "day",
+   "day": "2027-01-11"
+  }
+ ],
+ "reply": "You have a very long day with classes from 10:00 to 21:00, and only 48 minutes free right now. You cannot finish both the lab report and the slides today without burning out. I recommend focusing entirely on the lab report (T1) today; the slides (T2) will have to wait until tomorrow, and the side project (T3) should be set aside for now."
 }

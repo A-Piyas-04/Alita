@@ -154,7 +154,7 @@ function useCardAction(said?: string) {
         case "open_memory":
           return open({ kind: "memory", id });
         case "quick_add":
-          return open({ kind: "task", draft: { title: said?.slice(0, 300) ?? "" } });
+          return open({ kind: "task", draft: { title: (a.target ?? said ?? "").slice(0, 300) } });
         case "fulfil":
           await calls.updateCommitment(id!, { status: "fulfilled" });
           toast({ text: "Good. That promise is closed." });

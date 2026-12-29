@@ -267,6 +267,51 @@ class SettingsChange(M):
     quiet_start: ClockTime | None = None
     quiet_end: ClockTime | None = None
     briefing_time: ClockTime | None = None
+    answers: Literal["short", "normal", "full"] | None = Field(
+        None, description="How long your answers should be"
+    )
+    tone: Literal["warm", "plain", "playful"] | None = None
+    pushback: Literal["gentle", "honest", "tough"] | None = Field(
+        None, description="How hard to disagree with them"
+    )
+    focus_until: LocalTime | None = Field(
+        None,
+        description="They want to be left alone until then: only what can't wait gets through. "
+        "The present moment ends it",
+    )
+
+
+class ReminderSet(M):
+    """A moment to be told something. Not work to plan, and not a deadline."""
+
+    id: str | None = Field(None, description="L-handle, to change or cancel one that is there")
+    text: str = Field("", max_length=300, description="What to say then, short: 'Call the bank'")
+    at: LocalTime | None = None
+    repeat: Literal["none", "daily", "weekdays", "weekly"] | None = None
+    cancel: bool = False
+
+
+Screen = Literal[
+    "today", "chat", "planner", "tasks", "life", "memory", "approvals", "activity", "settings"
+]
+
+
+class Show(M):
+    """Something to put on their screen beside your words. Code fills in what is true."""
+
+    what: Literal[
+        "day", "week", "tasks", "promises", "goals", "projects", "people", "reminders", "free_time"
+    ]
+    day: str | None = Field(None, description="YYYY-MM-DD, for day")
+    id: str | None = Field(None, description="P- or G-handle, for the tasks of one project or goal")
+
+
+class Go(M):
+    """Take them to a screen, only when they ask to see or open something."""
+
+    to: Screen
+    id: str | None = Field(None, description="Handle of the one thing to open there")
+    day: str | None = Field(None, description="YYYY-MM-DD, for the planner")
 
 
 class Draft(M):
@@ -306,6 +351,15 @@ class Advice(M):
 
 class TurnResult(M):
     # `reply` comes last on purpose: the model writes in this order, so it says what it listed.
+    intent: Literal["request", "question", "report", "talk", "hypothetical"] = Field(
+        "request",
+        description="request: they want something done. question: they want to know. report: news "
+        "about their life or work. talk: thinking aloud or venting, nothing to put on a list. "
+        "hypothetical: what if, so nothing may change",
+    )
+    topic: str = Field(
+        "", description="What this is about, 2 to 5 words. The same words while it's the same thing"
+    )
     tasks_create: list[TaskCreate] = Field(default_factory=list, max_length=15)
     tasks_update: list[TaskUpdate] = Field(default_factory=list, max_length=15)
     events_create: list[EventCreate] = Field(default_factory=list, max_length=10)
@@ -318,6 +372,9 @@ class TurnResult(M):
         default_factory=list, max_length=12, description="Changes to their ordinary week"
     )
     settings: SettingsChange | None = None
+    reminders: list[ReminderSet] = Field(
+        default_factory=list, max_length=6, description="Only when they ask to be reminded"
+    )
     drafts: list[Draft] = Field(default_factory=list, max_length=3)
     decision: DecisionAnalysis | None = Field(
         None, description="Only when the user asks for help choosing between real options"
@@ -344,6 +401,14 @@ class TurnResult(M):
         False,
         description="True when this deserves your specialists: a whole day or week, a hard choice, "
         "being overwhelmed or stuck. Then leave the lists empty and give a first answer in reply",
+    )
+    show: list[Show] = Field(
+        default_factory=list, max_length=3, description="What helps to see beside your answer"
+    )
+    go: Go | None = None
+    speech: str = Field(
+        "",
+        description="Only for a long reply: the heart of it in one to three sentences, for the ear",
     )
     reply: str = Field(
         description="What ALITA says. Spoken-friendly. No claims that something external was sent or agreed."

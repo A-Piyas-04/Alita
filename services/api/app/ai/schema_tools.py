@@ -19,7 +19,7 @@ LOCAL_TIME = "YYYY-MM-DDTHH:MM"
 # Left out, these mean "no", and she asks for an OK on what she was just told.
 ALWAYS_SAID = {"user_confirmed", "user_said"}
 # Most answers have none of these, but saying so makes the model think of it.
-OR_NONE = {"decision"}
+OR_NONE = {"decision", "settings"}
 
 
 def _hint(node: dict[str, Any]) -> str:

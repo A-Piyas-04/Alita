@@ -88,3 +88,20 @@ scenarios:
     context: {tasks: ["T1 Backend integration est 300m"]}
     user: "I did an hour on the backend just now, still a lot to do."
     expect: {tasks_update: [{id: T1, actual_minutes: 60}], tasks_update_not_status: done, tasks_create_max: 0}
+  - id: what_if
+    context: {tasks: ["T1 Lab report due today est 180m"], events: ["Dentist 2027-01-12T15:00 fixed"]}
+    user: "What if I pushed the lab report to the weekend and took a freelance job on Tuesday evenings?"
+    expect: {intent: hypothetical, tasks_create_max: 0, tasks_update_max: 0, events_create_max: 0}
+  - id: venting
+    context: {tasks: ["T1 Quarterly report due today est 120m"]}
+    user: "Argh, my boss changed the whole brief again. Third time this month. I swear one day I'll open a bakery."
+    expect: {intent: talk, tasks_create_max: 0, events_create_max: 0, profile_changes_max: 0, reply_max_words: 80}
+  - id: remind_and_plan
+    user: "Remind me at half past four to pick up my daughter, and I need to finish the slides by Wednesday."
+    expect: {reminders: ["2027-01-11T16:30"], tasks_create_like: [slides], tasks_create_max: 1}
+  - id: corrects_themselves
+    user: "Put lunch with Sam on Tuesday at one, no wait, Wednesday, same time."
+    expect: {events_create: [{title_like: lunch, start: "2027-01-13T13:00"}], events_create_max: 1}
+  - id: leave_me_alone
+    user: "Shorter answers please, and don't disturb me until three."
+    expect: {settings: {answers: short, focus_until: "2027-01-11T15:00"}, tasks_create_max: 0}

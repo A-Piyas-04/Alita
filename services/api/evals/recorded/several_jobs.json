@@ -1,4 +1,6 @@
 {
+ "intent": "report",
+ "topic": "Three jobs schedule",
  "tasks_create": [],
  "tasks_update": [],
  "events_create": [],
@@ -8,8 +10,8 @@
  "memories": [
   {
    "kind": "fact",
-   "content": "They work at a bank Sunday to Thursday, 09:00 to 17:00. They also run an online shop and teach guitar.",
-   "importance": 5,
+   "content": "The user works at a bank from Sunday to Thursday, 09:00 to 17:00. They also run an online shop and teach guitar.",
+   "importance": 4,
    "confidence": 1
   }
  ],
@@ -17,34 +19,35 @@
   {
    "kind": "responsibility",
    "change": "add",
-   "title": "Bank",
+   "title": "Bank Job",
+   "details": "Sun-Thu 09:00-17:00",
    "user_said": true,
    "evidence": "The bank is 9 to 5, Sunday to Thursday."
   },
   {
    "kind": "responsibility",
    "change": "add",
-   "title": "Online shop",
+   "title": "Online Shop",
    "user_said": true,
    "evidence": "I also run a small online shop"
   },
   {
    "kind": "responsibility",
    "change": "add",
-   "title": "Guitar teaching",
+   "title": "Guitar Teaching",
    "user_said": true,
-   "evidence": "I teach guitar."
+   "evidence": "I teach guitar"
   }
  ],
  "week": [
   {
    "title": "Bank",
    "days": [
+    7,
     1,
     2,
     3,
-    4,
-    7
+    4
    ],
    "start": "09:00",
    "end": "17:00",
@@ -53,26 +56,39 @@
    "user_said": true
   }
  ],
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": null,
+ "research_question": null,
  "moves": [],
- "replan": "week",
- "answered": [],
+ "replan": "none",
+ "answered": [
+  {
+   "id": "Q1",
+   "answer": "Bank (Sun-Thu 9-5), online shop, guitar teaching"
+  }
+ ],
  "check_ins": [],
  "questions": [
   {
-   "question": "When do you usually work on your shop and teach guitar? Are those fixed hours or flexible?",
-   "why": "To fit them into your schedule without overlap."
+   "question": "Are your shop and teaching hours flexible, or do they have set times?",
+   "why": "To plan around your other two jobs."
   },
   {
    "question": "What would you love to have done or changed a few months from now?",
-   "why": "To ensure we have time for your goals."
+   "why": "To make sure we're making progress on what matters to you."
   },
   {
-   "question": "Is there something you do regularly that I should protect?",
-   "why": "To keep your important routines free."
+   "question": "Is there any personal time or routine I should protect?",
+   "why": "To keep your week balanced."
   }
  ],
  "needs_team": false,
- "reply": "That is a full schedule. I have set your bank hours for Sunday through Thursday, 9 to 5. To help me plan the rest of your week, could you tell me a bit more about when you usually handle your shop and teaching?"
+ "show": [
+  {
+   "what": "week"
+  }
+ ],
+ "reply": "Got it. I've set your bank hours for Sunday through Thursday. To help me fit in your shop work and guitar teaching, are those flexible, or do they have set times? Also, I'd love to know what you're aiming for in the next few months, and if there's any personal time I should protect for you."
 }

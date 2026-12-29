@@ -41,6 +41,7 @@ def nudge_prefs(tx: Tx, profile: Row) -> NudgePrefs:
         if "brief.morning" in off
         else nudges.after_brief(profile["quiet_end"], profile["briefing_time"]),
         follow_up=profile["follow_up"],
+        focus_until=profile["focus_until"],
     )
 
 
@@ -441,6 +442,8 @@ def _act(tx: Tx, row: Row, action: str, entity: UUID, now: datetime) -> m.ActOut
     prefs = world.load_prefs(tx)
     if action == "open":
         return m.ActOut(message="", route=route_of(row))
+    if action == "talk":
+        return m.ActOut(message="", prompt=PROMPTS.get(row["kind"], "{}").format(_subject(row)))
     if action == "replan":
         today = row["dedupe_key"].endswith(str(user_day(now, prefs)))
         proposal = planner.propose(
@@ -464,6 +467,22 @@ def _act(tx: Tx, row: Row, action: str, entity: UUID, now: datetime) -> m.ActOut
     if action == "draft":
         return _draft(tx, row, entity)
     return m.ActOut(message="All right, I'll leave it.")
+
+
+# What the button starts, in the user's own voice: they see it as their message.
+PROMPTS = {
+    "postponed": "I keep putting off “{}”. Help me make it smaller, or tell me to let it go.",
+    "stale_goal": "Let's talk about my goal “{}”. It has been quiet lately.",
+    "area_neglected": "Help me make some room for {} this week.",
+}
+ENDINGS = (" keeps slipping", " has been quiet", " this week")
+
+
+def _subject(row: Row) -> str:
+    title = str(row["title"]).removeprefix("Not much ")
+    for ending in ENDINGS:
+        title = title.removesuffix(ending)
+    return title
 
 
 def _recover(tx: Tx, row: Row, entity: UUID, now: datetime) -> m.ActOut:

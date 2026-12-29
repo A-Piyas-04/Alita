@@ -1,0 +1,54 @@
+{
+ "intent": "request",
+ "topic": "Lunch with Sam",
+ "tasks_create": [],
+ "tasks_update": [],
+ "events_create": [
+  {
+   "ref": "E1",
+   "title": "Lunch with Sam",
+   "start": "2027-01-13T13:00",
+   "flexibility": "fixed",
+   "area": "Social"
+  }
+ ],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [],
+ "profile_changes": [],
+ "week": [],
+ "settings": null,
+ "reminders": [],
+ "drafts": [],
+ "decision": null,
+ "research_question": null,
+ "moves": [],
+ "replan": "none",
+ "answered": [],
+ "check_ins": [],
+ "questions": [
+  {
+   "question": "What fills your days? Tell me about every job, study or side work you have.",
+   "why": "So that each of them gets its own hours, instead of one box for everything.",
+   "options": [
+    "Full-time job",
+    "Student",
+    "Freelance",
+    "Other"
+   ]
+  },
+  {
+   "question": "Who is Sam to you?",
+   "why": "To understand who you want to stay close to, so I can help protect that time."
+  }
+ ],
+ "needs_team": false,
+ "show": [
+  {
+   "what": "day",
+   "day": "2027-01-13"
+  }
+ ],
+ "reply": "I've put lunch with Sam on Wednesday at 1:00 PM. To help me get a better sense of your schedule and priorities, could you tell me a bit about what fills your days and who Sam is to you?"
+}

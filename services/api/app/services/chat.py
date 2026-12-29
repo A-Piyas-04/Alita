@@ -17,13 +17,25 @@ from .. import models as m
 from ..ai import context, gateway, ledger, prompt
 from ..ai.redact import redact
 from ..ai.schemas import CheckIn, PlanMove, TaskUpdate, TurnResult
-from ..config import get_settings
 from ..db import Row, Tx, user_tx
-from ..engine import routing
+from ..engine import conversation, routing
 from ..engine.dates import clock_text
 from ..engine.templates import OFFLINE_REPLY, queued_reply
 from ..errors import ApiError, not_found
-from . import apply_turn, clock, questions, queue, runs, team, world
+from . import (
+    apply_turn,
+    clock,
+    instant,
+    progress,
+    questions,
+    queue,
+    runs,
+    status,
+    team,
+    world,
+)
+from .turn_present import remember
+from .turn_present import save as save_state
 
 log = logging.getLogger("alita")
 PER_MINUTE = 20
@@ -37,24 +49,6 @@ CONFUSED = (
     "I got tangled up on that one and changed nothing. Could you say it another way, "
     "maybe one thing at a time?"
 )
-
-
-def ai_status(tz: str) -> m.AiStatus:
-    s = get_settings()
-    if s.llm_mode == "down":
-        return m.AiStatus(state="unavailable", message="My thinking is switched off right now.")
-    if s.use_fake_llm:
-        return m.AiStatus(state="demo", message="Demo brain. Real answers need a Gemini key.")
-    now = clock.now()
-    if any(ledger.usage(x).available for x in (s.gemini_model_main, s.gemini_model_backup)):
-        return m.AiStatus(state="ready")
-    reset = ledger.resets_at(now)
-    return m.AiStatus(
-        state="out_of_quota",
-        message=f"Out of thinking time until {clock_text(reset, tz)}. "
-        "Plans and reminders still work.",
-        resets_at=reset,
-    )
 
 
 def next_try(now: datetime) -> datetime:
@@ -230,7 +224,7 @@ def _repeat(tx: Tx, user_id: UUID, client_id: UUID) -> m.ChatOut | None:
         conversation_id=row["conversation_id"],
         user_message=message_model(tx, row),
         reply=message_model(tx, reply) if reply else None,
-        ai=ai_status(world.profile(tx)["timezone"]),
+        ai=status.of(world.profile(tx)["timezone"]),
     )
 
 
@@ -275,7 +269,9 @@ def send(user_id: UUID, body: m.ChatIn) -> m.ChatOut:
             {"id": conversation_id},
         )
     try:
-        reply = answer(user_id, row, think_harder=body.think_harder, agent=body.agent)
+        reply = answer(
+            user_id, row, think_harder=body.think_harder, agent=body.agent, where=body.where
+        )
     except gateway.AiUnavailable as exc:
         return _queue(user_id, row, exc.out_of_quota)
     except Exception:
@@ -301,7 +297,8 @@ def _out(tx: Tx, user_row: Row, reply: Row) -> m.ChatOut:
         conversation_id=user_row["conversation_id"],
         user_message=message_model(tx, fresh),
         reply=message_model(tx, reply),
-        ai=ai_status(world.profile(tx)["timezone"]),
+        ai=status.of(world.profile(tx)["timezone"]),
+        ui=reply.get("ui", []),
     )
 
 
@@ -345,6 +342,47 @@ def _insert_reply(tx: Tx, row: Row, text: str, cards: list[dict[str, Any]]) -> R
     )
     assert reply is not None
     return reply
+
+
+def _at_once(user_id: UUID, row: Row, now: datetime) -> Row | None:
+    """A plain look or a plain order is answered by code, in a blink."""
+    if row["written_at"] and now - row["written_at"] > context.HELD_UP:
+        return None  # "in ten minutes" was said a while ago
+    with user_tx(user_id) as tx:
+        thread = tx.value(
+            "select agent from conversations where id = %(id)s", {"id": row["conversation_id"]}
+        )
+        said = (
+            None
+            if thread
+            else instant.reply(tx, row["conversation_id"], row["id"], row["content"], now)
+        )
+        if said is None:
+            return None
+        reply = _insert_reply(tx, row, "", [])
+        cards = [c.model_dump(mode="json") for c in said.cards]
+        apply_turn.save_cards(tx, reply["id"], said.text, cards, None, said.panels)
+        _keep_in_mind(tx, row["conversation_id"], said, now)
+        _mark(tx, row["id"], "complete")
+        fresh = tx.one("select * from messages where id = %(id)s", {"id": reply["id"]})
+        return fresh
+
+
+def _keep_in_mind(tx: Tx, conversation_id: Any, said: instant.Answer, now: datetime) -> None:
+    raw = tx.value("select state from conversations where id = %(id)s", {"id": conversation_id})
+    touched = [
+        (str(r.entity_type), str(r.entity_id), r.title)
+        for panel in said.panels
+        for r in panel.rows
+        if r.entity_type and r.entity_id
+    ]
+    touched += [
+        ("reminder", str(c.entity_id), c.title)
+        for c in said.cards
+        if c.type == "reminder" and c.entity_id
+    ]
+    state = conversation.advance(conversation.load(raw, now), now, None, touched)
+    save_state(tx, conversation_id, state)
 
 
 def _think(
@@ -414,10 +452,16 @@ def answer(
     *,
     think_harder: bool = False,
     agent: str | None = None,
+    where: m.Where | None = None,
 ) -> Row:
     """Runs a turn for a saved user message. No transaction is open while the model thinks."""
     now = clock.now()
     text = row["content"]
+    progress.tell("heard")
+    if not agent and not think_harder:
+        ready = _at_once(user_id, row, now)
+        if ready is not None:
+            return ready
     vector = gateway.embed_query(text)
     path = routing.route(text, think_harder)
     with user_tx(user_id) as tx:
@@ -435,7 +479,8 @@ def answer(
             vector=vector,
             now=now,
             written_at=row["written_at"],
-            wide=path.wide,
+            wide=path.wide or (where is not None and where.voice_mode == "dump"),
+            where=where,
         )
     first = agent or (thread["agent"] if thread else None)
     parts = prompt.fragments(enabled, first)
@@ -449,15 +494,18 @@ def answer(
 
     def think(harder: bool) -> TurnResult | None:
         """One pass by ALITA herself, with whatever her team has said so far."""
+        progress.tell("thinking")
         text = ctx.heard(team.words(views)) if views else ctx.text
         return _think(prompt.chat(name, parts, text), ctx.handles, harder, hurry)
 
     def gather() -> None:
+        who = team.pick(row["content"], enabled, first)
+        progress.tell("asking", ", ".join(apply_turn.AGENT_NAMES[a] for a in who))
         views.extend(
             team.consult(
                 user_id,
                 ctx.text,
-                team.pick(row["content"], enabled, first),
+                who,
                 display_name=name,
                 extra=enabled,
                 plain=ctx.plain,
@@ -489,15 +537,17 @@ def answer(
             enabled=enabled,
             autonomy=profile["autonomy"],
         )
+        progress.tell("doing")
         done = apply_turn.apply(turn, result)
+        remember(turn, result.topic, result.reply, row["conversation_id"])
         if views:
             done.cards.append(team.card(views).model_dump(mode="json"))
-        apply_turn.save_cards(tx, reply_row["id"], done.reply, done.cards)
+        apply_turn.save_cards(tx, reply_row["id"], done.reply, done.cards, done.speech, done.panels)
         _mark(tx, row["id"], "complete")
         _maybe_summarise(tx, row["conversation_id"])
         fresh = tx.one("select * from messages where id = %(id)s", {"id": reply_row["id"]})
         assert fresh is not None
-        return fresh
+        return {**fresh, "ui": done.ui}
 
 
 def _maybe_summarise(tx: Tx, conversation_id: Any) -> None:

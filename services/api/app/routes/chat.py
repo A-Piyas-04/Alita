@@ -6,13 +6,14 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, File, Form, UploadFile
+from fastapi.responses import StreamingResponse
 
 from .. import models as m
 from ..ai import gateway
 from ..auth import CurrentUser
 from ..db import user_tx
 from ..errors import ApiError, not_found
-from ..services import chat, clock, questions
+from ..services import chat, clock, live, questions
 from .common import Cursor, Limit, decode_cursor, next_cursor
 
 router = APIRouter(tags=["chat"])
@@ -26,6 +27,20 @@ AUDIO = {
 @router.post("/chat")
 def send(body: m.ChatIn, user: CurrentUser) -> m.ChatOut:
     return chat.send(user.id, body)
+
+
+@router.post(
+    "/chat/stream",
+    response_class=StreamingResponse,
+    responses={200: {"model": m.ChatEvent, "description": "Server-sent events"}},
+)
+def send_and_watch(body: m.ChatIn, user: CurrentUser) -> StreamingResponse:
+    """The same as /chat, and says on the way what she is doing."""
+    return StreamingResponse(
+        live.events(lambda: chat.send(user.id, body)),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
 
 
 @router.get("/conversations")

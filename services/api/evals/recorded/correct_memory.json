@@ -1,4 +1,6 @@
 {
+ "intent": "report",
+ "topic": "Job change to BrightSoft",
  "tasks_create": [],
  "tasks_update": [],
  "events_create": [],
@@ -8,7 +10,9 @@
  "memories": [
   {
    "kind": "fact",
-   "content": "They work at BrightSoft.",
+   "content": "Works at BrightSoft.",
+   "importance": 5,
+   "confidence": 1,
    "replaces": "M1"
   }
  ],
@@ -17,19 +21,13 @@
    "kind": "responsibility",
    "change": "add",
    "title": "BrightSoft",
-   "details": "New employment",
    "user_said": true,
-   "evidence": "I moved to BrightSoft"
-  },
-  {
-   "kind": "responsibility",
-   "change": "archive",
-   "title": "Nexa Labs",
-   "user_said": true,
-   "evidence": "I don't work at Nexa any more"
+   "evidence": "I moved to BrightSoft."
   }
  ],
  "week": [],
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": null,
  "research_question": null,
@@ -39,12 +37,12 @@
  "check_ins": [],
  "questions": [
   {
-   "question": "What are your typical working hours at BrightSoft?",
-   "why": "To set up your weekly schedule correctly."
+   "question": "What fills your days besides BrightSoft? Tell me about every job, study or side work you have.",
+   "why": "So each gets its own hours."
   },
   {
    "question": "What would you love to have done or changed a few months from now?",
-   "why": "So there's always a little time for it, even in busy weeks."
+   "why": "So there's always a little time for it."
   },
   {
    "question": "Is there something you do regularly that I should protect?",
@@ -52,5 +50,6 @@
   }
  ],
  "needs_team": false,
- "reply": "Congratulations on the new role at BrightSoft. I've updated your profile to reflect the change. To make sure I'm planning your time well, what are your typical working hours there?"
+ "show": [],
+ "reply": "Got it, I've updated that. How are things at BrightSoft so far? To help me get a better sense of your schedule, could you tell me what else fills your days, what you're aiming for in the next few months, and if there are any regular activities I should protect for you?"
 }

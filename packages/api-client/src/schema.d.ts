@@ -336,6 +336,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/chat/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send And Watch
+         * @description The same as /chat, and says on the way what she is doing.
+         */
+        post: operations["send_and_watch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/commitments": {
         parameters: {
             query?: never;
@@ -984,6 +1004,42 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/own-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Own Reminders */
+        get: operations["list_own_reminders"];
+        put?: never;
+        /** Create Own Reminder */
+        post: operations["create_own_reminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/own-reminders/{reminder_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel Own Reminder */
+        delete: operations["cancel_own_reminder"];
+        options?: never;
+        head?: never;
+        /** Update Own Reminder */
+        patch: operations["update_own_reminder"];
         trace?: never;
     };
     "/v1/people": {
@@ -1904,7 +1960,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "question" | "check_in" | "week" | "profile" | "settings" | "task_created" | "task_updated" | "event_created" | "event_updated" | "commitment" | "plan_proposal" | "conflict" | "approval" | "draft" | "memory_saved" | "decision" | "research_queued" | "team" | "notice";
+            type: "question" | "check_in" | "week" | "profile" | "settings" | "task_created" | "task_updated" | "event_created" | "event_updated" | "commitment" | "plan_proposal" | "conflict" | "approval" | "draft" | "memory_saved" | "decision" | "research_queued" | "reminder" | "team" | "notice";
             /** Undo Activity Id */
             undo_activity_id: string | null;
         };
@@ -1925,6 +1981,15 @@ export interface components {
             before: string | null;
             /** Label */
             label: string;
+        };
+        /**
+         * ChatEvent
+         * @description One event of the stream: a step on the way, and at the end the answer or what went wrong.
+         */
+        ChatEvent: {
+            done: components["schemas"]["ChatOut"] | null;
+            error: components["schemas"]["Trouble"] | null;
+            step: components["schemas"]["ChatStep"] | null;
         };
         /** ChatIn */
         ChatIn: {
@@ -1952,6 +2017,7 @@ export interface components {
              * @default false
              */
             think_harder?: boolean;
+            where?: components["schemas"]["Where"] | null;
             /** Written At */
             written_at?: string | null;
         };
@@ -1964,7 +2030,25 @@ export interface components {
              */
             conversation_id: string;
             reply: components["schemas"]["Message"] | null;
+            /**
+             * Ui
+             * @default []
+             */
+            ui: components["schemas"]["UiAction"][];
             user_message: components["schemas"]["Message"];
+        };
+        /**
+         * ChatStep
+         * @description One line of the stream while she works on an answer. Every one of them really happened.
+         */
+        ChatStep: {
+            /** Detail */
+            detail: string | null;
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "heard" | "thinking" | "asking" | "using" | "doing";
         };
         /**
          * CheckIn
@@ -3051,6 +3135,11 @@ export interface components {
              * @enum {string}
              */
             input_mode: "text" | "voice" | "proactive";
+            /**
+             * Panels
+             * @default []
+             */
+            panels: components["schemas"]["Panel"][];
             /** Reply To */
             reply_to: string | null;
             /**
@@ -3058,6 +3147,8 @@ export interface components {
              * @enum {string}
              */
             role: "user" | "alita";
+            /** Speech */
+            speech: string | null;
             /**
              * Status
              * @enum {string}
@@ -3093,7 +3184,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "event" | "block" | "due" | "habit";
+            kind: "event" | "block" | "due" | "habit" | "reminder";
             /** Note */
             note: string;
             /**
@@ -3139,6 +3230,80 @@ export interface components {
             title: string;
             /** Urgent */
             urgent: boolean;
+        };
+        /**
+         * OwnReminder
+         * @description Something the user asked to be told at a set time.
+         */
+        OwnReminder: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Repeats
+             * @enum {string}
+             */
+            repeats: "none" | "daily" | "weekdays" | "weekly";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "done" | "cancelled";
+            /** Task Id */
+            task_id: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** OwnReminderIn */
+        OwnReminderIn: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Repeats
+             * @default none
+             * @enum {string}
+             */
+            repeats?: "none" | "daily" | "weekdays" | "weekly";
+            /** Task Id */
+            task_id?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** OwnReminderPatch */
+        OwnReminderPatch: {
+            /** At */
+            at?: string | null;
+            /**
+             * Repeats
+             * @default none
+             * @enum {string}
+             */
+            repeats?: "none" | "daily" | "weekdays" | "weekly";
+            /**
+             * Title
+             * @default
+             */
+            title?: string;
         };
         /** Page[Activity] */
         Page_Activity_: {
@@ -3188,6 +3353,51 @@ export interface components {
             items: components["schemas"]["Task"][];
             /** Next Cursor */
             next_cursor: string | null;
+        };
+        /**
+         * Panel
+         * @description Something to look at beside the words. Always built by code from what is stored.
+         */
+        Panel: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "timeline" | "list" | "progress";
+            /** Note */
+            note: string | null;
+            /**
+             * Rows
+             * @default []
+             */
+            rows: components["schemas"]["PanelRow"][];
+            /** Screen */
+            screen: ("today" | "chat" | "planner" | "tasks" | "life" | "memory" | "approvals" | "activity" | "settings") | null;
+            /** Title */
+            title: string;
+        };
+        /** PanelRow */
+        PanelRow: {
+            /** At */
+            at: string | null;
+            /** Detail */
+            detail: string | null;
+            /** Ends At */
+            ends_at: string | null;
+            /** Entity Id */
+            entity_id: string | null;
+            /** Entity Type */
+            entity_type: ("task" | "event" | "block" | "commitment" | "goal" | "project" | "person" | "reminder") | null;
+            /** Share */
+            share: number | null;
+            /** Title */
+            title: string;
+            /**
+             * Tone
+             * @default plain
+             * @enum {string}
+             */
+            tone: "plain" | "free" | "late" | "done";
         };
         /** Person */
         Person: {
@@ -3370,6 +3580,8 @@ export interface components {
              * @default 21:30:00
              */
             evening_review_time: string;
+            /** Focus Until */
+            focus_until: string | null;
             /**
              * Follow Up
              * @default close
@@ -3428,6 +3640,14 @@ export interface components {
              * @default 00:00:00
              */
             sleep_start: string;
+            /**
+             * @default {
+             *       "answers": "normal",
+             *       "pushback": "honest",
+             *       "tone": "warm"
+             *     }
+             */
+            style: components["schemas"]["Style"];
             /**
              * Theme
              * @default dark
@@ -3525,6 +3745,8 @@ export interface components {
              * @default 21:30:00
              */
             evening_review_time?: string;
+            /** Focus Until */
+            focus_until?: string | null;
             /**
              * Follow Up
              * @default close
@@ -3589,6 +3811,14 @@ export interface components {
              * @default 00:00:00
              */
             sleep_start?: string;
+            /**
+             * @default {
+             *       "answers": "normal",
+             *       "pushback": "honest",
+             *       "tone": "warm"
+             *     }
+             */
+            style?: components["schemas"]["Style"];
             /**
              * Theme
              * @default dark
@@ -4204,6 +4434,30 @@ export interface components {
             /** Url */
             url: string;
         };
+        /**
+         * Style
+         * @description How the user likes to be talked to.
+         */
+        Style: {
+            /**
+             * Answers
+             * @default normal
+             * @enum {string}
+             */
+            answers?: "short" | "normal" | "full";
+            /**
+             * Pushback
+             * @default honest
+             * @enum {string}
+             */
+            pushback?: "gentle" | "honest" | "tough";
+            /**
+             * Tone
+             * @default warm
+             * @enum {string}
+             */
+            tone?: "warm" | "plain" | "playful";
+        };
         /** Task */
         Task: {
             /** Actual Minutes */
@@ -4436,6 +4690,32 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** Trouble */
+        Trouble: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+        };
+        /**
+         * UiAction
+         * @description What the app may do on its own. It never changes anything but the view.
+         */
+        UiAction: {
+            /** Day */
+            day: string | null;
+            /** Entity Id */
+            entity_id: string | null;
+            /** Entity Type */
+            entity_type: ("task" | "event" | "block" | "commitment" | "goal" | "project" | "person" | "reminder") | null;
+            /** Screen */
+            screen: ("today" | "chat" | "planner" | "tasks" | "life" | "memory" | "approvals" | "activity" | "settings") | null;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "navigate" | "open_entity" | "highlight";
+        };
         /** Unplaced */
         Unplaced: {
             /** Available */
@@ -4466,6 +4746,28 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * Where
+         * @description What the user has in front of them while they talk.
+         */
+        Where: {
+            /** Day */
+            day?: string | null;
+            /**
+             * Device
+             * @default web
+             * @enum {string}
+             */
+            device?: "web" | "android" | "desktop";
+            /** Entity Id */
+            entity_id?: string | null;
+            /** Entity Type */
+            entity_type?: ("task" | "event" | "block" | "commitment" | "goal" | "project" | "person" | "reminder") | null;
+            /** Screen */
+            screen?: ("today" | "chat" | "planner" | "tasks" | "life" | "memory" | "approvals" | "activity" | "settings") | null;
+            /** Voice Mode */
+            voice_mode?: ("quick" | "live" | "dump") | null;
         };
     };
     responses: never;
@@ -5206,6 +5508,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_and_watch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatIn"];
+            };
+        };
+        responses: {
+            /** @description Server-sent events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatEvent"];
                 };
             };
             /** @description Validation Error */
@@ -6987,6 +7324,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_own_reminders: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnReminder"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_own_reminder: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnReminderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnReminder"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_own_reminder: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                reminder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_own_reminder: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                reminder_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OwnReminderPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnReminder"];
                 };
             };
             /** @description Validation Error */

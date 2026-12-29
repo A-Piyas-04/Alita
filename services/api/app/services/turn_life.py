@@ -5,14 +5,14 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from dataclasses import replace
-from datetime import time
+from datetime import datetime, time, timedelta
 from typing import TYPE_CHECKING, Any
 
 from .. import models as m
 from ..ai.schemas import Answered, Ask, CheckIn, ProfileChange, SettingsChange, WeekChange
 from ..db import Row
 from ..engine.curiosity import Gap
-from ..engine.dates import days_text, minutes_text
+from ..engine.dates import BadDate, days_text, minutes_text, parse_local
 from ..engine.effort import goes_on, remaining
 from ..engine.policy import Facts, Op, decide
 from ..errors import ApiError
@@ -22,6 +22,7 @@ from .approvals import line
 if TYPE_CHECKING:
     from .apply_turn import Turn
 
+LONGEST_FOCUS = timedelta(hours=24)
 MOST = {"new": 3, "learning": 2, "known": 1}
 ECHO = 0.4  # two questions in one breath that share this much are the same question
 DECIDES = 90  # who they are and when they work: without it every plan is a guess
@@ -34,7 +35,12 @@ LABELS = {
     "quiet_start": "Quiet from",
     "quiet_end": "Quiet until",
     "briefing_time": "Morning brief",
+    "answers": "Answers",
+    "tone": "Tone",
+    "pushback": "When I disagree",
+    "focus_until": "Focus until",
 }
+STYLE = ("answers", "tone", "pushback")
 SENTENCE = re.compile(r"[^.!?\n]+[.!?]*\s*")
 
 
@@ -264,12 +270,17 @@ def settings(t: Turn, change: SettingsChange | None) -> None:
     values: dict[str, Any] = change.model_dump(exclude_none=True)
     if not values:
         return
-    before = account.current(t.tx, list(values))
-    after = account.update(t.tx, m.ProfilePatch(**values), t.now)
+    if "focus_until" in values:
+        values["focus_until"] = _focus(t, values["focus_until"])
+    style = {k: values.pop(k) for k in STYLE if k in values}
+    patch = m.ProfilePatch(**values, **({"style": m.Style(**style)} if style else {}))
+    before = account.current(t.tx, [*values, "style"])
+    after = account.update(t.tx, patch, t.now)
+    before, after = {**before, **before["style"]}, {**after, **after["style"]}
     lines = [
-        m.CardLine(label=LABELS[k], before=_plain(before[k]), after=_plain(after[k]))
-        for k in values
-        if before[k] != after[k]
+        m.CardLine(label=LABELS[k], before=_said(t, before.get(k)), after=_said(t, after.get(k)))
+        for k in (*values, *style)
+        if before.get(k) != after.get(k)
     ]
     if not lines:
         return
@@ -284,8 +295,19 @@ def settings(t: Turn, change: SettingsChange | None) -> None:
     )
 
 
-def _plain(value: Any) -> str:
-    return f"{value:%H:%M}" if isinstance(value, time) else str(value)
+def _focus(t: Turn, text: str) -> datetime | None:
+    """Until when to leave them alone. A moment that is over ends it."""
+    try:
+        until = parse_local(text, t.prefs.tz)
+    except BadDate:
+        return None
+    return until if t.now < until <= t.now + LONGEST_FOCUS else None
+
+
+def _said(t: Turn, value: Any) -> str | None:
+    if isinstance(value, datetime):
+        return t.when(value) if value > t.now else None
+    return f"{value:%H:%M}" if isinstance(value, time) else value and str(value)
 
 
 # ---------------------------------------------------------------- asking and hearing

@@ -17,6 +17,7 @@ export const keys = {
   reviews: ["reviews"],
   research: ["research"],
   integrations: ["integrations"],
+  reminders: ["reminders"],
   conversations: ["conversations"],
   messages: ["messages"],
   usage: ["usage"],
@@ -50,6 +51,7 @@ export const TABLE_TOPICS: Record<string, readonly Topic[]> = {
   reviews: ["reviews", "today"],
   research_items: ["research"],
   questions: ["today", "messages"],
+  reminders: ["reminders", "today", "planner"],
   messages: ["messages", "conversations"],
 };
 

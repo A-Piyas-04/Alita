@@ -1,4 +1,6 @@
 {
+ "intent": "request",
+ "topic": "Backend integration and tasks",
  "tasks_create": [
   {
    "ref": "N1",
@@ -13,7 +15,7 @@
    "ref": "N3",
    "title": "Send CV",
    "due": "2027-01-13T23:59",
-   "due_kind": "hard"
+   "due_kind": "soft"
   }
  ],
  "tasks_update": [],
@@ -26,19 +28,13 @@
   }
  ],
  "events_update": [],
- "commitments_create": [
-  {
-   "title": "Send CV",
-   "direction": "i_owe",
-   "promised_due": "2027-01-14T23:59",
-   "task": "N3"
-  }
- ],
+ "commitments_create": [],
  "commitments_update": [],
  "memories": [],
  "profile_changes": [],
  "week": [],
- "settings": {},
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": null,
  "research_question": null,
@@ -54,5 +50,11 @@
   }
  ],
  "needs_team": false,
- "reply": "I've added your meeting tomorrow at 11 and listed your tasks. We'll make time for the backend integration and your call, and get the CV sent off before Thursday."
+ "show": [
+  {
+   "what": "day",
+   "day": "2027-01-12"
+  }
+ ],
+ "reply": "I've put your meeting in for tomorrow at 11, and scheduled the backend integration, calling your friend, and sending your CV around it. You've got plenty of time, so we should manage fine. What fills your days? Tell me about any jobs or studies you have."
 }

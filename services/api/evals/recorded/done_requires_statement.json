@@ -1,21 +1,12 @@
 {
+ "intent": "report",
+ "topic": "Backend work progress",
  "tasks_create": [],
  "tasks_update": [
   {
    "id": "T1",
-   "status": null,
-   "title": null,
-   "due": null,
-   "importance": null,
-   "estimate_minutes": null,
-   "actual_minutes": null,
-   "daily_minutes": null,
-   "part_of_day": null,
-   "role": null,
-   "not_before": null,
-   "work_at": null,
    "user_confirmed": true,
-   "reason": "User said they worked on the backend"
+   "reason": "User reported working on the backend a bit"
   }
  ],
  "events_create": [],
@@ -25,7 +16,8 @@
  "memories": [],
  "profile_changes": [],
  "week": [],
- "settings": {},
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": null,
  "research_question": null,
@@ -37,16 +29,11 @@
   {
    "about": "Q1",
    "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "So that each of them gets its own hours, instead of one box for everything.",
-   "options": []
-  },
-  {
-   "about": "Q2",
-   "question": "What would you love to have done or changed a few months from now?",
-   "why": "So there's always a little time for it, even in busy weeks.",
+   "why": "Each of them gets its own hours, instead of one box for everything.",
    "options": []
   }
  ],
  "needs_team": false,
- "reply": "Good to hear you made a start on the backend. While we're getting things moving, could you tell me a bit about what fills your days, like your jobs or studies?"
+ "show": [],
+ "reply": "Good to see you making a start on the backend integration. Whenever you have a quiet moment, I'd still love to know what jobs or studies fill your days, so I can set up your ordinary week properly."
 }

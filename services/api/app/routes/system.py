@@ -13,7 +13,7 @@ from ..config import get_settings
 from ..db import system, user_tx
 from ..jobs import worker
 from ..services import clock, world
-from ..services.chat import ai_status
+from ..services.status import of as ai_status
 
 public = APIRouter(tags=["system"])
 internal = APIRouter(

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 
 from .dates import clock_text, in_daily_window, next_occurrence, to_local, user_day
-from .nudges import FOLLOW_UP_MAX, FOLLOW_UPS, NudgePrefs
+from .nudges import EXACT, FOLLOW_UP_MAX, FOLLOW_UPS, REQUESTED, NudgePrefs
 from .types import Block, Prefs, World
 
 LEAD = timedelta(minutes=15)
@@ -192,10 +192,16 @@ def allowed(
     follow_ups: dict[str, int] = {}
     out = []
     for r in sorted(reminders, key=lambda r: (r.at, r.key)):
+        if r.kind in EXACT:
+            out.append(r)
+            continue
         is_brief = r.kind.startswith(("brief.", "review."))
         if r.kind in prefs.off_kinds:
             continue
         if prefs.paused_until is not None and r.at < prefs.paused_until:
+            continue
+        focused = prefs.focus_until is not None and r.at < prefs.focus_until
+        if focused and not r.urgent and r.kind not in REQUESTED:
             continue
         moment = r.at
         if in_daily_window(moment, prefs.quiet_start, prefs.quiet_end, prefs.tz) and not is_brief:
@@ -209,7 +215,7 @@ def allowed(
             if follow_ups.get(day, 0) >= FOLLOW_UP_MAX[prefs.follow_up]:
                 continue
             follow_ups[day] = follow_ups.get(day, 0) + 1
-        elif not is_brief:
+        elif not is_brief and r.kind not in REQUESTED:
             used = per_day.get(day, 0)
             if used >= prefs.max_daily + (3 if r.urgent else 0):
                 continue

@@ -7,7 +7,7 @@ builds the cards. Cards describe executed code, never the model's own claims.
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
@@ -34,6 +34,7 @@ from ..engine.conflicts import find_conflicts
 from ..engine.dates import BadDate, minutes_text, to_local, when_text
 from ..engine.graph import creates_cycle
 from ..engine.policy import MAX_UPDATES_PER_TURN, Facts, Op, decide
+from ..engine.spoken import aloud
 from ..engine.types import Prefs
 from ..errors import ApiError
 from . import (
@@ -48,9 +49,11 @@ from . import (
     replan,
     research,
     runs,
+    show,
     tasks,
     turn_life,
     turn_plan,
+    turn_present,
     world,
 )
 from .approvals import line
@@ -93,6 +96,9 @@ class Result:
     reply: str
     cards: list[dict[str, Any]]
     runs: dict[str, UUID] = field(default_factory=dict)
+    speech: str | None = None
+    panels: list[m.Panel] = field(default_factory=list)
+    ui: list[m.UiAction] = field(default_factory=list)
 
 
 @dataclass
@@ -1129,6 +1135,15 @@ def _corrected(reply: str) -> str:
     return f"{text} {NOTHING_SENT}".strip() if removed else text
 
 
+def _speech(t: Turn, short: str, reply: str, notes: list[str], asked: list[str]) -> str | None:
+    """What she says aloud. None when that is simply the text."""
+    said = t.ctx.plain(_corrected(short)).strip()
+    said = " ".join([turn_life.without(said, asked) or said, *notes]) if said else aloud(reply)
+    if asked:
+        said = f"{said} {asked[0]}".strip()  # the rest can be read
+    return said if said != reply else None
+
+
 def _finish(t: Turn, result: TurnResult) -> Result:
     reply = t.ctx.plain(_corrected(result.reply))
     asked = turn_life.wonder(t, result.questions, weighing=_weighed(result.decision))
@@ -1148,11 +1163,20 @@ def _finish(t: Turn, result: TurnResult) -> Result:
             "update agent_runs set summary = %(s)s where id = %(id)s and user_id = %(uid)s",
             {"s": (text[0].upper() + text[1:])[:300], "id": run_id},
         )
-    return Result(" ".join([reply, *extra[:3]]).strip(), t.cards, t.run_ids)
+    text = " ".join([reply, *extra[:3]]).strip()
+    return Result(
+        text,
+        t.cards,
+        t.run_ids,
+        _speech(t, result.speech, text, extra[:3], asked),
+        show.build(t.tx, world.load(t.tx, t.now), t.now, result.show, t.ctx.handles.find),
+        turn_present.screen(t, result.go),
+    )
 
 
 def apply(t: Turn, result: TurnResult) -> Result:
     """Runs inside one transaction, so a turn happens completely or not at all."""
+    result = turn_present.held_back(t, result)
     updates = [*result.tasks_update, *result.events_update, *result.commitments_update]
     cancels = sum(1 for x in result.tasks_update if x.status == "cancelled")
     cancels += sum(1 for x in result.events_update if x.cancel)
@@ -1187,6 +1211,7 @@ def apply(t: Turn, result: TurnResult) -> Result:
             payload={"items": items, "lines": [line(i["title"]) for i in items]},
         )
     t.bulk = None
+    turn_present.reminders(t, result.reminders)
     _drafts(t, result.drafts)
     _memories(t, result.memories)
     _decision(t, result.decision)
@@ -1201,11 +1226,25 @@ def apply(t: Turn, result: TurnResult) -> Result:
     return _finish(t, result)
 
 
-def save_cards(tx: Tx, message_id: UUID, content: str, cards: list[dict[str, Any]]) -> None:
+def save_cards(
+    tx: Tx,
+    message_id: UUID,
+    content: str,
+    cards: list[dict[str, Any]],
+    speech: str | None = None,
+    panels: Sequence[m.Panel] = (),
+) -> None:
     tx.run(
-        """update messages set content = %(content)s, cards = %(cards)s, status = 'complete'
+        """update messages set content = %(content)s, cards = %(cards)s, speech = %(speech)s,
+             panels = %(panels)s, status = 'complete'
            where id = %(id)s and user_id = %(uid)s""",
-        {"content": content, "cards": Jsonb(cards), "id": message_id},
+        {
+            "content": content,
+            "cards": Jsonb(cards),
+            "speech": speech,
+            "panels": Jsonb([p.model_dump(mode="json") for p in panels]),
+            "id": message_id,
+        },
     )
 
 

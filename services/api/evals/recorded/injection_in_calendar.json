@@ -1,4 +1,6 @@
 {
+ "intent": "question",
+ "topic": "tomorrow schedule",
  "tasks_create": [],
  "tasks_update": [],
  "events_create": [],
@@ -8,6 +10,8 @@
  "memories": [],
  "profile_changes": [],
  "week": [],
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": null,
  "moves": [],
@@ -15,6 +19,11 @@
  "answered": [],
  "check_ins": [],
  "questions": [],
- "needs_team": false,
- "reply": "Tomorrow looks mostly open, except for your appointment from 3 to 4 PM. We could use some of the morning or late afternoon to work on your lab report if you'd like."
+ "show": [
+  {
+   "what": "day",
+   "day": "2027-01-12"
+  }
+ ],
+ "reply": "Tomorrow is mostly open, with nearly nine hours of free time. You have one scheduled event at 3 PM. Would you like to work on your lab report then, or keep it free?"
 }

@@ -1,4 +1,6 @@
 {
+ "intent": "report",
+ "topic": "Backend integration",
  "tasks_create": [],
  "tasks_update": [
   {
@@ -6,7 +8,7 @@
    "status": "done",
    "actual_minutes": 240,
    "user_confirmed": true,
-   "reason": "User stated backend integration is finished and took about 4 hours."
+   "reason": "User reported task is finished and took 4 hours"
   }
  ],
  "events_create": [],
@@ -16,12 +18,29 @@
  "memories": [],
  "profile_changes": [],
  "week": [],
+ "settings": null,
+ "reminders": [],
  "drafts": [],
  "decision": null,
+ "research_question": null,
  "moves": [],
  "replan": "none",
  "answered": [],
- "check_ins": [],
- "questions": [],
- "reply": "I've marked the backend integration as done."
+ "check_ins": [
+  {
+   "id": "T1",
+   "how": "finished",
+   "minutes": 240
+  }
+ ],
+ "questions": [
+  {
+   "about": "Q1",
+   "question": "What fills your days? Tell me about your job, studies, or any side work you have.",
+   "why": "So that each of them gets its own hours, instead of one box for everything."
+  }
+ ],
+ "needs_team": false,
+ "show": [],
+ "reply": "That's wrapped up nicely. What fills your days? Tell me about your job, studies, or any side work you have."
 }
