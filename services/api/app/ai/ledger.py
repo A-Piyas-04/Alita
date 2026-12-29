@@ -35,6 +35,8 @@ def configured_limit(model: str) -> int:
         s.gemini_model_main: s.llm_daily_main,
         s.gemini_model_backup: s.llm_daily_backup,
         s.gemini_model_smart: s.llm_daily_smart,
+        s.gemini_model_live: s.llm_daily_live,
+        s.gemini_model_live_backup: s.llm_daily_live,
     }.get(model, 1000)
 
 

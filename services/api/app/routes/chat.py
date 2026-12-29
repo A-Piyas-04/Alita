@@ -13,7 +13,7 @@ from ..ai import gateway
 from ..auth import CurrentUser
 from ..db import user_tx
 from ..errors import ApiError, not_found
-from ..services import chat, clock, live, questions
+from ..services import chat, clock, live, live_voice, questions
 from .common import Cursor, Limit, decode_cursor, next_cursor
 
 router = APIRouter(tags=["chat"])
@@ -106,6 +106,11 @@ def skip_question(question_id: UUID, user: CurrentUser) -> m.Done:
     with user_tx(user.id) as tx:
         questions.skip(tx, question_id, clock.now())
         return m.Done()
+
+
+@router.post("/voice/session")
+def open_voice_session(body: m.VoiceSessionIn, user: CurrentUser) -> m.VoiceSession:
+    return live_voice.open_one(user.id, body)
 
 
 @router.post("/voice/transcribe")

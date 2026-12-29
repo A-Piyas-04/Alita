@@ -1445,6 +1445,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/voice/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open Voice Session */
+        post: operations["open_voice_session"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/voice/transcribe": {
         parameters: {
             query?: never;
@@ -3643,8 +3660,10 @@ export interface components {
             /**
              * @default {
              *       "answers": "normal",
+             *       "live": true,
              *       "pushback": "honest",
-             *       "tone": "warm"
+             *       "tone": "warm",
+             *       "voice": "Kore"
              *     }
              */
             style: components["schemas"]["Style"];
@@ -3814,8 +3833,10 @@ export interface components {
             /**
              * @default {
              *       "answers": "normal",
+             *       "live": true,
              *       "pushback": "honest",
-             *       "tone": "warm"
+             *       "tone": "warm",
+             *       "voice": "Kore"
              *     }
              */
             style?: components["schemas"]["Style"];
@@ -4446,6 +4467,11 @@ export interface components {
              */
             answers?: "short" | "normal" | "full";
             /**
+             * Live
+             * @default true
+             */
+            live?: boolean;
+            /**
              * Pushback
              * @default honest
              * @enum {string}
@@ -4457,6 +4483,12 @@ export interface components {
              * @enum {string}
              */
             tone?: "warm" | "plain" | "playful";
+            /**
+             * Voice
+             * @default Kore
+             * @enum {string}
+             */
+            voice?: "Kore" | "Aoede" | "Puck" | "Charon";
         };
         /** Task */
         Task: {
@@ -4746,6 +4778,32 @@ export interface components {
             msg: string;
             /** Error Type */
             type: string;
+        };
+        /**
+         * VoiceSession
+         * @description A key for one live conversation. It opens nothing else and is worthless in minutes.
+         */
+        VoiceSession: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Model */
+            model: string;
+            /** Token */
+            token: string;
+            /** Url */
+            url: string;
+        };
+        /** VoiceSessionIn */
+        VoiceSessionIn: {
+            /**
+             * Mode
+             * @default live
+             * @enum {string}
+             */
+            mode?: "quick" | "live" | "dump";
         };
         /**
          * Where
@@ -8666,6 +8724,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Today"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    open_voice_session: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceSessionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VoiceSession"];
                 };
             };
             /** @description Validation Error */

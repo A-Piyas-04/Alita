@@ -210,7 +210,7 @@ def test_style_and_focus_are_set_by_talking(a: Person, fake: FakeProvider) -> No
         "Focus until": "today at 12 PM",
     }
     me = a.get("/me")
-    assert me["style"] == {"answers": "short", "tone": "warm", "pushback": "honest"}
+    assert (me["style"]["answers"], me["style"]["tone"]) == ("short", "warm")
     assert me["focus_until"] == "2027-01-11T06:00:00Z"
     a.say("are you there")
     assert "They're in focus time until" in fake.prompts[1]
@@ -247,3 +247,18 @@ def test_nothing_quick_for_a_message_that_waited(a: Person, fake: FakeProvider) 
     a.say("remind me in 10 minutes to call Sam", written_at=written)
     assert a.get("/own-reminders") == []
     assert len(fake.prompts) == 1
+
+
+# ---------------------------------------------------------------- the live voice
+def test_a_live_conversation_gets_a_key_of_its_own(a: Person, fake: FakeProvider) -> None:
+    a.post("/voice/session", expect=503)  # the demo brain has no voice, so the device speaks
+    fake.live_token = "auth_tokens/one-time"
+    a.post("/people", {"name": "Nadia"})
+    out = a.post("/voice/session", {"mode": "quick"})
+    assert out["token"] == "auth_tokens/one-time"
+    assert out["url"].startswith("wss://")
+    words = fake.live[-1]
+    assert "Nadia" in words.instructions
+    assert words.patience_ms == 500
+    a.patch("/me", {"style": {"live": False}})
+    a.post("/voice/session", expect=503)

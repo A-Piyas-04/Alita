@@ -10,6 +10,7 @@ from collections.abc import Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from contextvars import copy_context
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from functools import lru_cache
 from typing import Any, Literal, Protocol
 
@@ -18,6 +19,7 @@ from google.genai import errors, types
 from pydantic import BaseModel, ValidationError
 
 from ..config import get_settings
+from ..services import clock
 from . import ledger
 from .fake import FakeProvider
 from .schema_tools import sendable
@@ -47,6 +49,8 @@ ADVICE_TIMEOUT = 14.0
 # Seconds a model gets alone while someone watches, before the next one is asked as well.
 COMPANY: dict[str, float] = {"chat": 9.0, "advise": 7.0, "hard_decision": 18.0}
 DIMENSIONS = 768
+LIVE_OPENS = timedelta(minutes=2)
+LIVE_LASTS = timedelta(minutes=30)
 
 
 class AiUnavailable(Exception):
@@ -72,6 +76,24 @@ class Reply:
     tokens_out: int = 0
 
 
+@dataclass(frozen=True, slots=True)
+class LiveWords:
+    """What the ears and the mouth of a live conversation are told. Fixed when it opens."""
+
+    instructions: str
+    voice: str
+    patience_ms: int
+
+
+@dataclass(frozen=True, slots=True)
+class LivePass:
+    """Lets one device open one conversation, and nothing else. Never our own key."""
+
+    model: str
+    token: str
+    expires_at: datetime
+
+
 class Provider(Protocol):
     # How alike two texts must be to be about the same thing: (worth a look, a clear match).
     likeness: tuple[float, float]
@@ -83,6 +105,8 @@ class Provider(Protocol):
     def embed(self, model: str, texts: Sequence[str]) -> list[list[float]]: ...
 
     def transcribe(self, model: str, audio: bytes, mime: str, language: str) -> Reply: ...
+
+    def open_live(self, model: str, words: LiveWords) -> str | None: ...
 
     def exists(self, model: str) -> bool: ...
 
@@ -116,6 +140,12 @@ class GeminiProvider:
         # Retries are ours to decide, so the SDK's own are off.
         options = types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1))
         self.client = genai.Client(api_key=api_key, http_options=options)
+        self.live = genai.Client(
+            api_key=api_key,
+            http_options=types.HttpOptions(
+                api_version="v1alpha", timeout=8000, retry_options=options.retry_options
+            ),
+        )
 
     def _call(self, model: str, contents: Any, config: types.GenerateContentConfig) -> Reply:
         try:
@@ -195,6 +225,29 @@ class GeminiProvider:
         parts = [types.Part.from_bytes(data=audio, mime_type=mime), types.Part.from_text(text=ask)]
         return self._call(model, [types.Content(role="user", parts=parts)], config)
 
+    def open_live(self, model: str, words: LiveWords) -> str | None:
+        """A one-time key with everything in it, so a page can't change what it was told."""
+        now = clock.now()
+        try:
+            made = self.live.auth_tokens.create(
+                config=types.CreateAuthTokenConfig(
+                    uses=1,
+                    expire_time=now + LIVE_LASTS,
+                    new_session_expire_time=now + LIVE_OPENS,
+                    live_connect_constraints=types.LiveConnectConstraints(
+                        model=model, config=_live_config(words)
+                    ),
+                )
+            )
+        except errors.APIError as exc:
+            if exc.code == 429:
+                raise read_429(exc.details) from exc
+            raise TemporaryError(str(exc.code)) from exc
+        except Exception as exc:
+            raise TemporaryError(type(exc).__name__) from exc
+        name: str | None = made.name
+        return name
+
     def exists(self, model: str) -> bool:
         try:
             self.client.models.get(model=model)
@@ -203,6 +256,42 @@ class GeminiProvider:
         except Exception:
             return False
         return True
+
+
+def _live_config(words: LiveWords) -> types.LiveConnectConfig:
+    return types.LiveConnectConfig(
+        response_modalities=[types.Modality.AUDIO],
+        speech_config=types.SpeechConfig(
+            voice_config=types.VoiceConfig(
+                prebuilt_voice_config=types.PrebuiltVoiceConfig(voice_name=words.voice)
+            )
+        ),
+        system_instruction=words.instructions,
+        tools=[types.Tool(function_declarations=[ASK_ALITA])],
+        input_audio_transcription=types.AudioTranscriptionConfig(),
+        output_audio_transcription=types.AudioTranscriptionConfig(),
+        context_window_compression=types.ContextWindowCompressionConfig(
+            sliding_window=types.SlidingWindow()
+        ),
+        realtime_input_config=types.RealtimeInputConfig(
+            automatic_activity_detection=types.AutomaticActivityDetection(
+                silence_duration_ms=words.patience_ms
+            )
+        ),
+    )
+
+
+ASK_ALITA = types.FunctionDeclaration(
+    name="ask_alita",
+    description="Gives what the person said to ALITA and returns what to say back.",
+    parameters=types.Schema(
+        type=types.Type.OBJECT,
+        properties={
+            "message": types.Schema(type=types.Type.STRING, description="Exactly what they said")
+        },
+        required=["message"],
+    ),
+)
 
 
 class DownProvider:
@@ -218,6 +307,9 @@ class DownProvider:
 
     def transcribe(self, *_: Any) -> Reply:
         raise TemporaryError("switched off")
+
+    def open_live(self, *_: Any) -> str | None:
+        return None
 
     def exists(self, _: str) -> bool:
         return False
@@ -366,6 +458,27 @@ def _embed(texts: Sequence[str]) -> list[list[float]] | None:
     except (QuotaError, TemporaryError) as exc:
         log.warning("embedding skipped: %s", type(exc).__name__)
         return None
+
+
+def open_live(words: LiveWords) -> LivePass | None:
+    """None: no live voice now. The device then listens and speaks by itself."""
+    s = get_settings()
+    if not s.live_voice:
+        return None
+    for model in (s.gemini_model_live, s.gemini_model_live_backup):
+        if not ledger.reserve(model, "interactive").allowed:
+            continue
+        try:
+            token = provider().open_live(model, words)
+        except QuotaError as exc:
+            ledger.quota_hit(model, "interactive", exc.daily, exc.quota_value)
+            continue
+        except TemporaryError as exc:
+            log.warning("no live conversation: model=%s why=%s", model, exc)
+            continue
+        if token:
+            return LivePass(model, token, clock.now() + LIVE_LASTS)
+    return None
 
 
 def transcribe(audio: bytes, mime: str, language: str) -> str:

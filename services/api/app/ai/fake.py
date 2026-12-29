@@ -47,6 +47,8 @@ class FakeProvider:
         self.prompts: list[str] = []
         self.embedded: list[str] = []
         self.calls: list[tuple[str, str]] = []
+        self.live: list[Any] = []
+        self.live_token: str | None = None  # the demo brain has no voice of its own
 
     def script(self, *answers: Script) -> None:
         self.scripts.extend(answers)
@@ -82,6 +84,10 @@ class FakeProvider:
 
     def transcribe(self, model: str, audio: bytes, mime: str, language: str) -> Any:
         return self._reply("This is the demo brain, so I can't hear recordings yet.")
+
+    def open_live(self, model: str, words: Any) -> str | None:
+        self.live.append(words)
+        return self.live_token
 
     def exists(self, model: str) -> bool:
         return True

@@ -34,6 +34,11 @@ class Settings(BaseSettings):
     gemini_model_team: str = "gemini-3.1-flash-lite"
     gemini_model_embed: str = "gemini-embedding-2"
     gemini_model_transcribe: str = "gemini-3.5-flash-lite"
+    # Only ears and mouth for a live conversation. What it hears still goes through a normal turn.
+    gemini_model_live: str = "gemini-4-live"
+    gemini_model_live_backup: str = "gemini-3.8-live"
+    live_voice: bool = True
+    llm_daily_live: int = 150  # conversations opened a day, both models together
     llm_daily_main: int = 500
     llm_daily_backup: int = 500
     llm_daily_smart: int = 20

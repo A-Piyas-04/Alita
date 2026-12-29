@@ -73,6 +73,9 @@ class Style(BaseModel):
     answers: Literal["short", "normal", "full"] = "normal"
     tone: Literal["warm", "plain", "playful"] = "warm"
     pushback: Literal["gentle", "honest", "tough"] = "honest"
+    voice: Literal["Kore", "Aoede", "Puck", "Charon"] = "Kore"
+    live: bool = True
+    """Off: the device itself listens and speaks, and no sound leaves it for a live model."""
 
 
 class ProfileFields(BaseModel):
@@ -864,6 +867,19 @@ class Question(Row):
 
 class Transcript(Out):
     text: str
+
+
+class VoiceSessionIn(In):
+    mode: Literal["quick", "live", "dump"] = "live"
+
+
+class VoiceSession(Out):
+    """A key for one live conversation. It opens nothing else and is worthless in minutes."""
+
+    url: str
+    token: str
+    model: str
+    expires_at: datetime
 
 
 # ---------------------------------------------------------------- agents, approvals, activity

@@ -5904,8 +5904,10 @@
             "$ref": "#/components/schemas/Style",
             "default": {
               "answers": "normal",
+              "live": true,
               "pushback": "honest",
-              "tone": "warm"
+              "tone": "warm",
+              "voice": "Kore"
             }
           },
           "theme": {
@@ -6164,8 +6166,10 @@
             "$ref": "#/components/schemas/Style",
             "default": {
               "answers": "normal",
+              "live": true,
               "pushback": "honest",
-              "tone": "warm"
+              "tone": "warm",
+              "voice": "Kore"
             }
           },
           "theme": {
@@ -7715,6 +7719,11 @@
             "title": "Answers",
             "type": "string"
           },
+          "live": {
+            "default": true,
+            "title": "Live",
+            "type": "boolean"
+          },
           "pushback": {
             "default": "honest",
             "enum": [
@@ -7733,6 +7742,17 @@
               "playful"
             ],
             "title": "Tone",
+            "type": "string"
+          },
+          "voice": {
+            "default": "Kore",
+            "enum": [
+              "Kore",
+              "Aoede",
+              "Puck",
+              "Charon"
+            ],
+            "title": "Voice",
             "type": "string"
           }
         },
@@ -8810,6 +8830,53 @@
           "type"
         ],
         "title": "ValidationError",
+        "type": "object"
+      },
+      "VoiceSession": {
+        "description": "A key for one live conversation. It opens nothing else and is worthless in minutes.",
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "token",
+          "model",
+          "expires_at"
+        ],
+        "title": "VoiceSession",
+        "type": "object"
+      },
+      "VoiceSessionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
+            "default": "live",
+            "enum": [
+              "quick",
+              "live",
+              "dump"
+            ],
+            "title": "Mode",
+            "type": "string"
+          }
+        },
+        "title": "VoiceSessionIn",
         "type": "object"
       },
       "Where": {
@@ -16389,6 +16456,65 @@
         "summary": "Get Today",
         "tags": [
           "proactive"
+        ]
+      }
+    },
+    "/v1/voice/session": {
+      "post": {
+        "operationId": "open_voice_session",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceSessionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceSession"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open Voice Session",
+        "tags": [
+          "chat"
         ]
       }
     },
