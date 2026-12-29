@@ -14,7 +14,7 @@ export function patience(text: string, mode: VoiceMode): number {
   return mode === "quick" ? Math.round(base * 0.8) : base;
 }
 
-const words = (text: string) => text.toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) ?? [];
+const words = (text: string): string[] => text.toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) ?? [];
 
 /** Did the microphone only pick up her own voice? Loudspeakers leak, recognisers mishear a little. */
 export function isEcho(heard: string, saying: string): boolean {

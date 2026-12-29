@@ -1,14 +1,34 @@
 import { orbitShader } from "@alita/tokens";
 
-export type OrbitState = "idle" | "listening" | "thinking" | "speaking" | "off";
+export type OrbitState =
+  | "idle"
+  | "listening"
+  | "thinking"
+  | "working"
+  | "speaking"
+  | "permission"
+  | "reconnecting"
+  | "muted"
+  | "off";
 
 /** Radians a second: outer ring, inner ring, marks. Then the light that runs round, and the glow. */
 const PACE: Record<OrbitState, [number, number, number, number, number]> = {
   idle: [0, 0.5, 0.12, 0, 1],
   listening: [0.5, 1.9, 0.5, 0, 1.25],
   thinking: [0.9, 2.6, 0.9, 1, 1.1],
+  working: [1.6, 3.4, 1.4, 1, 1.25],
   speaking: [0.25, 1.1, 0.3, 0, 1.15],
+  permission: [0, 0.35, 0.1, 0, 1.4],
+  reconnecting: [0, 0.6, 0.2, 1, 0.35],
+  muted: [0, 0, 0, 0, 0.2],
   off: [0, 0, 0, 0, 0.12],
+};
+/** What the light in the middle is made of. Cyan is attention, amber waits for a yes. */
+const CORE: Partial<Record<OrbitState, string>> = {
+  off: "--steel-mid",
+  muted: "--steel-mid",
+  reconnecting: "--steel-light",
+  permission: "--warning",
 };
 /** At rest it lies the way it does in the logo. */
 const REST = 0.5;
@@ -110,7 +130,7 @@ export function startOrbit(canvas: HTMLCanvasElement, still: boolean) {
     before = now;
     const near = (from: number, to: number, speed: number) =>
       from + (to - from) * (still ? 1 : 1 - Math.exp(-speed * step));
-    const resting = state === "off" || (state === "idle" && now > awake);
+    const resting = state === "off" || state === "muted" || (state === "idle" && now > awake);
     const goal = resting && state === "idle" ? [0, 0, 0, 0, 1] : PACE[state];
     shown.pace = shown.pace.map((v, i) => near(v, goal[i]!, 3));
     if (!still) {
@@ -129,7 +149,7 @@ export function startOrbit(canvas: HTMLCanvasElement, still: boolean) {
     shown.level = near(shown.level, pulse, 14);
 
     const style = getComputedStyle(canvas);
-    const core = rgb(style.getPropertyValue(state === "off" ? "--steel-mid" : "--accent"));
+    const core = rgb(style.getPropertyValue(CORE[state] ?? "--accent"));
     shown.core = shown.core ? shown.core.map((v, i) => near(v, core[i]!, 5)) : core;
     const light = document.documentElement;
     const day = getComputedStyle(light).colorScheme === "light";

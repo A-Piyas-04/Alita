@@ -48,12 +48,21 @@ const OPENS_WITHIN = 8_000;
 /** Kept while there is no connection, so not a word is lost: about ten seconds. */
 const KEPT_PIECES = 250;
 const TRIES = [200, 1_000, 3_000];
+/** The words of a sentence may arrive after the sentence itself was passed on, but not much later. */
+const WORDS_LATE = 5_000;
 /** She heard a sentence and didn't pass it on. */
 const FORGOTTEN = 1_500;
 /** Pieces in a row this loud, over her own voice, are somebody talking. */
 const OVER_HER = 0.22;
 const IN_A_ROW = 3;
 const LET_GO = 700;
+/** Finishing by hand waits this long for the last sentence. */
+const LAST_WORDS = 2_000;
+const plain = (text: string) =>
+  text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
 const LOST = "The live voice was cut off.";
 
 function read(data: unknown): Incoming {
@@ -100,9 +109,12 @@ function conversation(
   let kept: string[] = [];
   let heard = "";
   let saying = "";
-  let passedOn = false; // this sentence went to her brain
   let answering = 0;
   let playing = false;
+  let handedOver: (() => void) | null = null;
+  let late = "";
+  let handedAt = 0;
+  let last = ""; // what went to her brain last, to know it when it comes again
   let wantsMove = false;
   let moving = false;
   let loud = 0;
@@ -120,25 +132,33 @@ function conversation(
   const say = (text: string) => {
     if (text) send({ realtimeInput: { text: `<say>${text}</say>` } });
   };
-  const newSentence = () => {
-    heard = "";
-    passedOn = false;
+  /**
+   * The model sometimes passes the same sentence on twice, most of all while an answer is on its
+   * way. Somebody who really says it again is heard saying it again.
+   */
+  const again = (text: string) =>
+    Boolean(last) &&
+    plain(last).includes(plain(text)) &&
+    (answering > 0 || plain(heard).length < plain(text).length * 0.6);
+  const hand = (text: string) => {
     clearTimeout(forgotten);
+    heard = late = "";
+    last = text;
+    handedAt = Date.now();
+    return events.onTurn(text);
   };
 
   async function pass(call: Call, from: WebSocket) {
-    clearTimeout(forgotten);
-    passedOn = true;
     const text = call.args?.message?.trim() || heard;
+    const turn = again(text) ? Promise.resolve("") : hand(text);
     answering += 1;
-    const answer = await events.onTurn(text);
+    handedOver?.();
+    const answer = await turn;
     answering -= 1;
     if (over || cancelled.delete(call.id)) return;
-    newSentence();
     const reply = { id: call.id, name: call.name, response: { say: answer } };
     // The line may have changed while she was thinking. Then the new one says it.
-    const told =
-      from === socket && send({ toolResponse: { functionResponses: [reply] } }, from);
+    const told = from === socket && send({ toolResponse: { functionResponses: [reply] } }, from);
     if (!told) say(answer);
     if (!answer) moveSoon();
   }
@@ -158,8 +178,12 @@ function conversation(
       events.onInterrupted();
     }
     if (c.inputTranscription?.text) {
-      heard += c.inputTranscription.text;
-      events.onHeard(heard.trim());
+      late += c.inputTranscription.text;
+      if (Date.now() - handedAt > WORDS_LATE || !plain(last).includes(plain(late))) {
+        heard += late;
+        late = "";
+        events.onHeard(heard.trim());
+      }
     }
     if (c.outputTranscription?.text) {
       saying += c.outputTranscription.text;
@@ -169,14 +193,12 @@ function conversation(
       if (part.inlineData?.data) sound.speaker.play(part.inlineData.data);
     if (c.turnComplete) {
       saying = "";
-      if (heard.trim() && !passedOn && !answering) {
-        clearTimeout(forgotten);
+      clearTimeout(forgotten);
+      if (heard.trim())
         forgotten = setTimeout(() => {
-          const text = heard.trim();
-          newSentence();
-          if (text && !over) void events.onTurn(text).then(say);
+          if (over || !heard.trim()) return;
+          void hand(heard.trim()).then(say);
         }, FORGOTTEN);
-      }
     }
   }
 
@@ -188,6 +210,7 @@ function conversation(
       const late = setTimeout(() => done(null), OPENS_WITHIN);
       const done = (line: WebSocket | null) => {
         clearTimeout(late);
+        ws.onclose = ws.onerror = null;
         if (!line) ws.close();
         resolve(line);
       };
@@ -210,6 +233,7 @@ function conversation(
       old.onclose = old.onerror = null;
       old.close();
     }
+    if (line.readyState !== 1) return void move(true); // it ended while nobody was looking
     for (const data of kept.splice(0)) piece(data);
   }
 
@@ -278,6 +302,21 @@ function conversation(
       sound.speaker.stop();
       events.onInterrupted();
     },
+    settle: () => {
+      if (!heard.trim()) return Promise.resolve();
+      send({ realtimeInput: { audioStreamEnd: true } });
+      return new Promise((done) => {
+        const late = setTimeout(() => {
+          void hand(heard.trim());
+          handedOver?.();
+        }, LAST_WORDS);
+        handedOver = () => {
+          clearTimeout(late);
+          handedOver = null;
+          done();
+        };
+      });
+    },
     mute: (on) => {
       muted = on;
       mic?.mute(on);
@@ -309,17 +348,16 @@ function conversation(
         kept.push(data);
         if (kept.length > KEPT_PIECES) kept = kept.slice(-KEPT_PIECES);
       }, level);
-      const [line, ears] = await Promise.all([
-        dial(pass),
-        listening.catch((error: unknown) => error as Error),
-      ]);
+      const dialling = dial(pass);
+      const ears = await listening.catch((error: unknown) => error as Error);
       if (ears instanceof Error) {
-        line?.close();
         over = true;
+        void dialling.then((line) => line?.close());
         if (ears instanceof NoMicrophone) throw ears;
         return false;
       }
       mic = ears;
+      const line = await dialling;
       if (!line) {
         close();
         return false;

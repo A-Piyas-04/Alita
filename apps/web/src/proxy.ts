@@ -1,7 +1,11 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { env } from "@/lib/env";
 
-/** Only scripts we rendered may run, and the page may only talk to our own two servers. */
+const VOICE = "wss://generativelanguage.googleapis.com";
+
+/**
+ * Only scripts we rendered may run, and the page may only talk to our own two servers and, in a live
+ * conversation, to the voice at Google. */
 export function proxy(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
   const dev = process.env.NODE_ENV === "development";
@@ -15,7 +19,7 @@ export function proxy(request: NextRequest) {
     "img-src 'self' blob: data:",
     "font-src 'self'",
     "media-src 'self' blob:",
-    `connect-src 'self' ${env.supabaseUrl} ${live} ${env.apiUrl}${dev ? " ws:" : ""}`,
+    `connect-src 'self' ${env.supabaseUrl} ${live} ${env.apiUrl} ${VOICE}${dev ? " ws:" : ""}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

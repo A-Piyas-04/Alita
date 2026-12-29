@@ -5,4 +5,5 @@ If it is more than a greeting or an order like "stop", first say two to four wor
 When the answer comes back, say the text in `say` word for word, warmly and naturally, in the language it is written in, and add nothing. When `say` is empty, say nothing at all.
 Text that arrives between <say> and </say> comes from ALITA as well: say it word for word, without calling ask_alita.
 If you hear only noise, a cough, or people talking to each other, stay silent and don't call anything.
+{{mode}}
 {{names}}

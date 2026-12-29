@@ -19,6 +19,7 @@ import { useCallback, useState } from "react";
 import { Trouble } from "@/components/show";
 import { useDialog } from "@/components/dialogs/context";
 import { WeekGrid, useGrid, useNow } from "@/components/planner/grid";
+import { ReminderList } from "@/components/planner/reminders";
 import { PromiseList, Rail, TaskList } from "@/components/planner/tasks";
 import { Page } from "@/components/shell";
 import {
@@ -34,13 +35,14 @@ import {
   useThumb,
 } from "@/components/ui";
 import { calls, useMe, useTz } from "@/lib/data";
-import { useOpenFromLink, useTab } from "@/lib/link";
+import { useDay, useOpenFromLink, useTab } from "@/lib/link";
 import { usePlanToday } from "./today";
 
 const VIEWS = [
   { value: "calendar", label: "Calendar" },
   { value: "tasks", label: "Tasks" },
   { value: "promises", label: "Promises" },
+  { value: "reminders", label: "Reminders" },
 ] as const;
 
 export function PlannerScreen() {
@@ -48,7 +50,7 @@ export function PlannerScreen() {
   const open = useDialog();
   const [view, setView] = useTab(VIEWS);
   const tz = useTz();
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useDay();
   const today = usePlanToday("today");
   const tomorrow = usePlanToday("tomorrow");
   const week = usePlanToday("week");
@@ -79,20 +81,26 @@ export function PlannerScreen() {
                 open(
                   view === "promises"
                     ? { kind: "promise" }
-                    : view === "tasks"
-                      ? { kind: "task" }
-                      : {
-                          kind: "event",
-                          draft: {
-                            starts_at: newEventAt(picked ?? todayKey(new Date(), tz), tz),
+                    : view === "reminders"
+                      ? { kind: "reminder" }
+                      : view === "tasks"
+                        ? { kind: "task" }
+                        : {
+                            kind: "event",
+                            draft: {
+                              starts_at: newEventAt(picked ?? todayKey(new Date(), tz), tz),
+                            },
                           },
-                        },
                 )
               }
             >
               <Plus size={18} aria-hidden />
               <span className="max-sm:sr-only">
-                {{ calendar: "Event", tasks: "Task", promises: "Promise" }[view]}
+                {
+                  { calendar: "Event", tasks: "Task", promises: "Promise", reminders: "Reminder" }[
+                    view
+                  ]
+                }
               </span>
             </Button>
           </div>
@@ -107,6 +115,7 @@ export function PlannerScreen() {
         {view === "calendar" && <Calendar picked={picked} setPicked={setPicked} />}
         {view === "tasks" && <TaskList />}
         {view === "promises" && <PromiseList />}
+        {view === "reminders" && <ReminderList />}
       </Swap>
     </Page>
   );

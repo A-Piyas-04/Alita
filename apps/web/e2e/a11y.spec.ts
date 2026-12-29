@@ -44,7 +44,7 @@ test("axe finds nothing wrong, in the dark or the light", async ({ page }) => {
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"])
       .analyze();
     const problems = found.violations.map(
-      (v) => `${v.id}: ${v.nodes.map((n) => n.html).join(" ")}`,
+      (v) => `${v.id}: ${v.nodes.map((n) => `${n.html} ${n.failureSummary}`).join(" ")}`,
     );
     expect.soft(problems, where).toEqual([]);
   };

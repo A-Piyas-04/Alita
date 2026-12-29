@@ -48,7 +48,7 @@ test("while she thinks, the conversation says so", async ({ page, user }) => {
   );
   let answer = () => undefined as void;
   const held = new Promise<void>((done) => (answer = done));
-  await page.route(`${API}/v1/chat`, async (route) => {
+  await page.route(`${API}/v1/chat/stream`, async (route) => {
     if (route.request().method() === "POST") await held;
     await route.fallback();
   });
@@ -150,7 +150,7 @@ test("the microphone: denied, or missing altogether", async ({ page, user }) => 
   void user;
   await talks(page);
   await page.goto("/chat");
-  await page.getByRole("button", { name: "Talk to ALITA" }).click();
+  await page.getByRole("button", { name: "Dictate" }).click();
   await page.evaluate(() =>
     (window as unknown as { fail: (e: string) => void }).fail("not-allowed"),
   );
@@ -159,7 +159,7 @@ test("the microphone: denied, or missing altogether", async ({ page, user }) => 
     for (const name of ["SpeechRecognition", "webkitSpeechRecognition", "MediaRecorder"])
       Object.defineProperty(window, name, { value: undefined, configurable: true });
   });
-  await page.getByRole("button", { name: "Talk to ALITA" }).click();
+  await page.getByRole("button", { name: "Dictate" }).click();
   await expect(page.getByText("Typing works.", { exact: false })).toBeVisible();
 });
 

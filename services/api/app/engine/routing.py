@@ -25,6 +25,19 @@ PLEA = re.compile(
     r"|plan (?:my|the|out)|sort (?:it|this) out|figure out)\b",
     re.IGNORECASE,
 )
+# "How does my day look?" wants to see it, not to have it thought over.
+LOOK = re.compile(
+    r"(?:how|what)(?:'s|’s| is| does| do| will)? (?:my|the) (?:\w+ )?(?:week|month|day|schedule)"
+    r"[\w ]*\b(?:look|like|today|tomorrow|week)?[ ?.!]*"
+    r"|(?:tell|show|read) me (?:about )?my (?:week|month|day|schedule)[\w ]*[?.!]*",
+    re.IGNORECASE,
+)
+# In a conversation nobody waits half a minute, unless they said they would.
+TAKE_TIME = re.compile(
+    r"\b(?:take your time|think (?:it |this |that |about it |about this )?"
+    r"(?:harder|through|over|properly|carefully)|ask (?:your|the) team|really think)\b",
+    re.IGNORECASE,
+)
 LONG = 60  # words
 WIDE = 150
 SEVERAL = 3
@@ -36,9 +49,12 @@ class Route:
     wide: bool  # sees more of what is known and said before
 
 
-def route(message: str, harder: bool = False) -> Route:
+def route(message: str, harder: bool = False, talking: bool = False) -> Route:
     words = len(message.split())
-    if words < LONG:
+    harder = harder or bool(TAKE_TIME.search(message))
+    if talking or LOOK.fullmatch(message.strip()):
+        team = False
+    elif words < LONG:
         team = words >= 5 and bool(BROAD.search(message))
     else:
         hits = {h.lower() for h in BROAD.findall(message)}

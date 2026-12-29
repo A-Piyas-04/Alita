@@ -3,9 +3,9 @@
 import { ChevronLeft } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { use, useEffect, useLayoutEffect, useRef } from "react";
 import { HorizontalLogo } from "@/components/logo";
-import { cx, useThumb } from "@/components/ui";
+import { Notes, cx, useThumb } from "@/components/ui";
 import { panel, useAsk } from "@/lib/ask";
 import { useOnline, useWide } from "@/lib/browser";
 import { useApprovals, useMe } from "@/lib/data";
@@ -14,9 +14,13 @@ import { useNews } from "@/lib/news";
 import { NESTED, SETTINGS, SIDEBAR, TABS, isActive } from "@/lib/nav";
 import { useRealtime } from "@/lib/realtime";
 import { useSession } from "@/lib/session";
+import { talk, useTalk } from "@/lib/talk";
 import { applyTheme } from "@/lib/theme";
+import { useWake } from "@/lib/wake";
+import { useVoiceHands } from "./chat/hands";
 import { ChatPanel } from "./chat/panel";
 import { DialogsProvider } from "./dialogs";
+import { LiveCard, LiveStrip } from "./live";
 import { Lamp } from "./look";
 import { Orbit, OrbitButton } from "./orbit";
 import { StatusBanner, useUsage } from "./status";
@@ -33,11 +37,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (status === "out" || recovering) router.replace("/sign-in");
   }, [status, recovering, router]);
+  const notes = use(Notes);
   if (status !== "in" || recovering) return <Opening />;
   return (
-    <DialogsProvider>
-      <Frame>{children}</Frame>
-    </DialogsProvider>
+    <Notes
+      value={
+        <>
+          <LiveStrip />
+          {notes}
+        </>
+      }
+    >
+      <DialogsProvider>
+        <Frame>{children}</Frame>
+      </DialogsProvider>
+    </Notes>
   );
 }
 
@@ -50,6 +64,9 @@ function Frame({ children }: { children: React.ReactNode }) {
   const open = panel.useValue();
   useRealtime();
   useNews();
+  useVoiceHands();
+  useWake();
+  const talking = useTalk().phase !== "off";
   useEffect(watchPresses, []);
   // Here, because the page that leaves is gone before the next one is there to say it.
   useLayoutEffect(() => goTo(path), [path]);
@@ -62,12 +79,17 @@ function Frame({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (theme) applyTheme(theme);
   }, [theme]);
-  // Ctrl or Cmd K talks to ALITA from anywhere.
+  // From anywhere: Ctrl or Cmd K writes to ALITA, with a full stop instead it is spoken.
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.key.toLowerCase() === "k") {
         e.preventDefault();
         ask(null);
+      } else if (e.key === "." && !e.repeat) {
+        e.preventDefault();
+        if (talk.read().phase === "off") void talk.start();
+        else talk.stop();
       }
     };
     window.addEventListener("keydown", key);
@@ -107,7 +129,12 @@ function Frame({ children }: { children: React.ReactNode }) {
       </main>
       {beside && <ChatPanel />}
       {/* Today has the large one. */}
-      {wide && !open && !chatting && path !== "/today" && <Launcher onOpen={() => ask(null)} />}
+      {wide && !open && !chatting && path !== "/today" && !talking && (
+        <Launcher onOpen={() => ask(null)} />
+      )}
+      {talking && !chatting && !beside && (
+        <LiveCard className="fixed inset-x-3 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-lg lg:inset-x-auto lg:right-7 lg:bottom-7 lg:w-[30rem]" />
+      )}
       <Dock path={path} />
     </div>
   );

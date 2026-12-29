@@ -39,7 +39,8 @@ WAYS: tuple[tuple[What, re.Pattern[str]], ...] = (
         re.compile(
             rf"(?:what(?:'s| is|s) (?:on )?(?:{MY}{DAY} )?(?:for )?today"
             rf"|what do i have (?:on )?today|show(?: me)? {MY}(?:{DAY}|today)(?: today)?"
-            rf"|how does {MY}(?:{DAY}|today) look(?: today)?)"
+            rf"|how does {MY}(?:{DAY}|today) look(?: like)?(?: today)?"
+            rf"|what does {MY}{DAY} look like(?: today)?|how(?:'s| is) {MY}{DAY}(?: today)?)"
         ),
     ),
     (
@@ -47,10 +48,19 @@ WAYS: tuple[tuple[What, re.Pattern[str]], ...] = (
         re.compile(
             rf"(?:what(?:'s| is|s) (?:on )?(?:{MY}{DAY} )?(?:for )?tomorrow"
             rf"|what do i have (?:on )?tomorrow|show(?: me)? (?:{MY}{DAY} )?(?:for )?tomorrow"
-            rf"|how does (?:{MY}{DAY} )?(?:for )?tomorrow look)"
+            rf"|how does (?:{MY}{DAY} )?(?:for )?tomorrow look(?: like)?"
+            rf"|how does {MY}{DAY} look tomorrow|what does (?:{MY}{DAY} look like )?tomorrow"
+            rf"(?: look like)?|how(?:'s| is) {MY}{DAY} tomorrow)"
         ),
     ),
-    ("week", re.compile(rf"(?:show(?: me)?|what(?:'s| is|s) on) {MY}(?:this )?week")),
+    (
+        "week",
+        re.compile(
+            rf"(?:(?:show(?: me)?|what(?:'s| is|s) on) {MY}(?:this )?week"
+            rf"|how does {MY}week look(?: like)?|what does {MY}week look like"
+            rf"|how(?:'s| is) {MY}week)"
+        ),
+    ),
     (
         "free",
         re.compile(
@@ -72,7 +82,7 @@ WHEN = (
     rf"|(?:(?P<day>today|tomorrow|tonight) )?at {CLOCK}(?: (?P<day2>today|tomorrow|tonight))?"
     rf"(?: {EVERY})?)"
 )
-ABOUT = r"(?:to|about|that) (?P<text>.+)"
+ABOUT = r"(?:to|about|that) (?P<text>.+?)"
 REMIND = (
     re.compile(rf"remind me {WHEN},? {ABOUT}", re.IGNORECASE),
     re.compile(rf"remind me {ABOUT} {WHEN}", re.IGNORECASE),

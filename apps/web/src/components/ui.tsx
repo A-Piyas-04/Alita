@@ -1,7 +1,7 @@
 "use client";
 
 import { X } from "lucide-react";
-import { createContext, use, useId, useLayoutEffect, useRef, useState } from "react";
+import { createContext, use, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { origin, useFlow, useHeight, useLeaving } from "@/lib/motion";
 
 export const cx = (...names: (string | false | null | undefined)[]) =>
@@ -270,8 +270,14 @@ export function Tabs<T extends string>({
   options: readonly { value: T; label: string; count?: number; icon?: React.ReactNode }[];
 }) {
   const [track, thumb] = useThumb(value);
+  const frame = useRef<HTMLDivElement>(null);
+  // On a small screen the row may be longer than the page. The one that is on stays in sight.
+  useEffect(() => {
+    const [box, on] = [frame.current, frame.current?.querySelector<HTMLElement>("[data-on]")];
+    if (box && on) box.scrollLeft = on.offsetLeft - (box.clientWidth - on.offsetWidth) / 2;
+  }, [value]);
   return (
-    <div className="-my-1 max-w-full overflow-x-auto py-1">
+    <div ref={frame} className="-my-1 max-w-full overflow-x-auto py-1">
       <div
         ref={track}
         role="group"
@@ -293,7 +299,7 @@ export function Tabs<T extends string>({
             data-on={o.value === value || undefined}
             onClick={() => onChange(o.value)}
             className={cx(
-              "relative inline-flex min-h-9 shrink-0 items-center gap-2 rounded-[11px] px-3.5 text-label font-medium transition-colors duration-(--motion-base) sm:px-4 pointer-coarse:min-h-11",
+              "relative inline-flex min-h-9 shrink-0 items-center gap-2 rounded-[11px] px-3 text-label font-medium transition-colors duration-(--motion-base) sm:px-4 pointer-coarse:min-h-11",
               o.value === value ? "text-ink" : "text-muted hover:text-ink",
             )}
           >

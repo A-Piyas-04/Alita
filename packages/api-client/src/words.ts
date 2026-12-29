@@ -5,7 +5,9 @@ import type {
   Card,
   HowItWent,
   Memory,
+  OwnReminder,
   Profile,
+  Style,
   Task,
 } from "./types";
 import { duration } from "./time";
@@ -127,6 +129,41 @@ export const FOLLOW_UP: readonly { value: Profile["follow_up"]; label: string; h
     hint: "I say what starts the day and what you pinned, and ask how it went.",
   },
   { value: "light", label: "Lightly", hint: "Only what you pinned. I don't ask." },
+];
+
+export const REPEATS: readonly { value: OwnReminder["repeats"]; label: string }[] = [
+  { value: "none", label: "Once" },
+  { value: "daily", label: "Every day" },
+  { value: "weekdays", label: "On weekdays" },
+  { value: "weekly", label: "Every week" },
+];
+
+type Choice<K extends keyof Style> = readonly {
+  value: NonNullable<Style[K]>;
+  label: string;
+  hint: string;
+}[];
+/** How she talks. The model is told, and code sees to the length of what is said aloud. */
+export const ANSWERS: Choice<"answers"> = [
+  { value: "short", label: "Short", hint: "One or two sentences." },
+  { value: "normal", label: "Normal", hint: "As long as it takes, and no longer." },
+  { value: "full", label: "Full", hint: "With the reasons behind it." },
+];
+export const TONES: Choice<"tone"> = [
+  { value: "warm", label: "Warm", hint: "Like a friend who has it under control." },
+  { value: "plain", label: "Plain", hint: "Facts, no small talk." },
+  { value: "playful", label: "Playful", hint: "A little wit now and then." },
+];
+export const PUSHBACK: Choice<"pushback"> = [
+  { value: "gentle", label: "Gently", hint: "I mention it once." },
+  { value: "honest", label: "Honestly", hint: "I say what I think, and why." },
+  { value: "tough", label: "Tough", hint: "I don't let you off the hook." },
+];
+export const LIVE_VOICES: Choice<"voice"> = [
+  { value: "Kore", label: "Kore", hint: "Clear and firm" },
+  { value: "Aoede", label: "Aoede", hint: "Light and easy" },
+  { value: "Puck", label: "Puck", hint: "Upbeat" },
+  { value: "Charon", label: "Charon", hint: "Deep and calm" },
 ];
 
 /** What a person can say about work whose time is over. */

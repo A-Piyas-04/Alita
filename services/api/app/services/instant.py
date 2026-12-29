@@ -121,6 +121,9 @@ def card(row: dict[str, Any], when: str, activity_id: UUID | None) -> m.Card:
         type="reminder",
         title=row["title"],
         detail=when[:1].upper() + when[1:],
+        actions=[m.CardAction(kind="edit_reminder", label="Edit", target=str(row["id"]))]
+        if row["status"] == "active"
+        else [],
         entity_id=row["id"],
         undo_activity_id=activity_id,
     )

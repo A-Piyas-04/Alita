@@ -81,7 +81,7 @@ test("you can see who is thinking", async ({ page, user }) => {
   );
   let answer = () => undefined as void;
   const held = new Promise<void>((done) => (answer = done));
-  await page.route(`${API}/v1/chat`, async (route) => {
+  await page.route(`${API}/v1/chat/stream`, async (route) => {
     if (route.request().method() === "POST") await held;
     await route.fallback();
   });

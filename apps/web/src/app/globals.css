@@ -548,6 +548,22 @@ details[open]::details-content {
   }
 }
 
+/* She points at something: the thing itself lights its rim for a moment. */
+.pointed-at {
+  border-radius: var(--radius-control);
+  animation: pointed 1.3s ease-in-out 3;
+}
+@keyframes pointed {
+  50% {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pointed-at {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+}
+
 /* The Orbit. Cyan means attention, so it turns steel when she can't give any. */
 .orbit {
   position: relative;
@@ -600,15 +616,27 @@ details[open]::details-content {
 .orbit-listening .orbit-point {
   transform: scale(calc(1 + var(--level) * 0.6));
 }
-.orbit-thinking .orbit-light {
+.orbit-thinking .orbit-light,
+.orbit-working .orbit-light,
+.orbit-reconnecting .orbit-light {
   opacity: 1;
   animation: orbit-travel 2.4s linear infinite;
+}
+.orbit-working .orbit-light {
+  animation-duration: 1.2s;
 }
 .orbit-speaking .orbit-point {
   animation: orbit-pulse 1.4s ease-in-out infinite;
 }
-.orbit-off .orbit-point {
+.orbit-off .orbit-point,
+.orbit-muted .orbit-point {
   fill: var(--steel-mid);
+}
+.orbit-permission .orbit-point {
+  fill: var(--warning);
+}
+.orbit-reconnecting .orbit-point {
+  fill: var(--steel-light);
 }
 @keyframes orbit-travel {
   to {
@@ -622,6 +650,8 @@ details[open]::details-content {
 }
 @media (prefers-reduced-motion: reduce) {
   .orbit-thinking,
+  .orbit-working,
+  .orbit-reconnecting,
   .orbit-speaking,
   .orbit-listening {
     animation: orbit-fade 2.4s ease-in-out infinite !important;

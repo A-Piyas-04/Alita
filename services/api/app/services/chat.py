@@ -463,7 +463,8 @@ def answer(
         if ready is not None:
             return ready
     vector = gateway.embed_query(text)
-    path = routing.route(text, think_harder)
+    talking = where is not None and where.voice_mode in ("quick", "live")
+    path = routing.route(text, think_harder, talking)
     with user_tx(user_id) as tx:
         profile = world.profile(tx)
         enabled = runs.enabled_agents(tx)
@@ -517,7 +518,7 @@ def answer(
     if can_ask and path.team:
         gather()
     result = think(think_harder)
-    if result is not None and result.needs_team and can_ask and not views and not hurry():
+    if result is not None and result.needs_team and can_ask and not (views or talking or hurry()):
         gather()
         if views:
             with suppress(gateway.AiUnavailable):  # her first answer still stands

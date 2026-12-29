@@ -1,11 +1,12 @@
 "use client";
 
 import { LANGUAGES, MESSAGE_CHARS, inParts, withSpoken } from "@alita/api-client";
-import { ArrowUp, Check, Sparkles } from "lucide-react";
+import { ArrowUp, Check, Mic, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { composer, onFocusAsked, takeVoiceWish } from "@/lib/ask";
+import { composer, onFocusAsked } from "@/lib/ask";
 import { useOnline } from "@/lib/browser";
 import { useMe } from "@/lib/data";
+import { talk } from "@/lib/talk";
 import {
   type Listening,
   useKeptRecordings,
@@ -58,10 +59,6 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
     requestAnimationFrame(() => box.current?.focus());
   };
   const listening = useListening(lang, heard);
-  const { start } = listening;
-  useEffect(() => {
-    if (takeVoiceWish()) void start();
-  }, [start]);
   const left = voiceDraft.useValue();
   const recordings = useKeptRecordings(heard);
   const { look } = recordings;
@@ -121,9 +118,8 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
         <OrbitButton
           label={state === "off" ? "Talk to ALITA. She'll answer later" : "Talk to ALITA"}
           state={state}
-          level={listening.level}
           size={big ? 50 : 46}
-          onClick={() => void listening.start()}
+          onClick={() => void talk.start()}
           className="float size-12"
         />
         <label htmlFor={`say-${thread.thread}`} className="sr-only">
@@ -134,7 +130,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
           id={`say-${thread.thread}`}
           rows={1}
           value={text}
-          placeholder="Tell me what's on your plate"
+          placeholder="What's on your plate?"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
@@ -144,6 +140,14 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
           }}
           className="max-h-[220px] min-h-12 flex-1 resize-none transition-none bg-transparent px-2 py-3 outline-none"
         />
+        <IconButton
+          label="Dictate"
+          size="size-12"
+          className="rounded-full"
+          onClick={() => void listening.start()}
+        >
+          <Mic size={20} aria-hidden />
+        </IconButton>
         <IconButton
           label="Send"
           type="submit"

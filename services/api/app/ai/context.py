@@ -31,6 +31,11 @@ DUMP = (
     "and idea where it belongs, miss nothing, and answer with what comes first. A half sentence "
     "or a repetition is not a second item.]"
 )
+LIVE = (
+    "[They are talking with you right now and wait for every word. Answer at once, in one to three "
+    "spoken sentences in `speech`. If it deserves a longer look, give your first thought and offer "
+    "to take your time over it.]"
+)
 HISTORY = 48  # what is older is in the summary
 LATEST = 4  # the last few messages are shown nearly whole, so "the second one" can be found
 LATEST_CHARS = 3_000
@@ -635,6 +640,8 @@ def build(
         )
     if where and where.voice_mode == "dump":
         heading += f"\n{DUMP}"
+    elif where and where.voice_mode:
+        heading += f"\n{LIVE}"
     said = f"\n{heading}\n{lead}{message}"
     return Context(
         data, said, b.handles, b.world, b.ranks, b.recoveries, b.familiarity, b.gaps, state, where

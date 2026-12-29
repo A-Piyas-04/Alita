@@ -75,6 +75,9 @@ export function createCalls(api: Api) {
     skipQuestion: (question_id: string) =>
       unwrap(api.POST("/v1/questions/{question_id}/skip", { params: { path: { question_id } } })),
 
+    voiceSession: (mode: S["VoiceSessionIn"]["mode"]) =>
+      unwrap(api.POST("/v1/voice/session", { body: { mode } })),
+
     transcribe: (audio: Blob, language: string) =>
       unwrap(
         api.POST("/v1/voice/transcribe", {
@@ -87,6 +90,19 @@ export function createCalls(api: Api) {
           },
         }),
       ),
+
+    // ---- reminders the user set
+    ownReminders: () => unwrap(api.GET("/v1/own-reminders")),
+    createOwnReminder: (body: S["OwnReminderIn"], key = newId()) =>
+      unwrap(
+        api.POST("/v1/own-reminders", { params: { header: { "idempotency-key": key } }, body }),
+      ),
+    updateOwnReminder: (reminder_id: string, body: S["OwnReminderPatch"]) =>
+      unwrap(
+        api.PATCH("/v1/own-reminders/{reminder_id}", { params: { path: { reminder_id } }, body }),
+      ),
+    cancelOwnReminder: (reminder_id: string) =>
+      unwrap(api.DELETE("/v1/own-reminders/{reminder_id}", { params: { path: { reminder_id } } })),
 
     // ---- planner
     tasks: (query: paths["/v1/tasks"]["get"]["parameters"]["query"] = {}) =>

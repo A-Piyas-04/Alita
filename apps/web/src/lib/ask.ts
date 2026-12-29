@@ -30,21 +30,6 @@ export function onFocusAsked(focus: () => void) {
   return () => window.removeEventListener(FOCUS, run);
 }
 
-let wantsVoice = false;
-/** True once, right after the user asked to talk from another screen. */
-export function takeVoiceWish() {
-  const wish = wantsVoice;
-  wantsVoice = false;
-  return wish;
-}
-export function useTalk() {
-  const router = useRouter();
-  return useCallback(() => {
-    wantsVoice = true;
-    router.push("/chat");
-  }, [router]);
-}
-
 /** Brings up the chat with words ready to send. The user still presses send. */
 export function useAsk() {
   const router = useRouter();

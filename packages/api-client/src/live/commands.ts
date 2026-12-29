@@ -91,3 +91,8 @@ export function commandOf(text: string): Command | null {
   }
   return null;
 }
+
+/** Recognisers have never seen her name, so they write down what it sounds like. */
+const NAME = "(?:alita|aleeta|alida|elita|alisa|a lita|aaleeta|alitha)";
+const WAKES = new RegExp(`(?:^|\\s)(?:hey|hi|okay|ok|hello)[\\s,]+${NAME}(?![\\p{L}])`, "iu");
+export const called = (text: string) => WAKES.test(text);

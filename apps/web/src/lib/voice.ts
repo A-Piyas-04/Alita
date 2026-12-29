@@ -3,6 +3,7 @@
 import {
   type EarRun,
   type VoiceDraft,
+  inSentences,
   joined,
   messageOf,
   pickVoice,
@@ -184,22 +185,40 @@ const subscribe = (l: () => void) => {
   return () => listeners.delete(l);
 };
 
+let finished: () => void = () => undefined;
+
 export const speaker = {
-  say(text: string, lang: string, chosen?: string | null) {
+  /** Resolves when it has been said, or was stopped. */
+  say(text: string, lang: string, chosen?: string | null): Promise<void> {
     const engine = synth();
-    if (!engine) return;
-    engine.cancel();
-    const line = new SpeechSynthesisUtterance(speakable(text));
+    finished();
+    engine?.cancel();
+    const parts = inSentences(speakable(text));
+    if (!engine || !parts.length) return Promise.resolve();
     const best = pickVoice(voices, lang, chosen);
-    line.lang = best?.lang ?? lang;
-    line.voice = engine.getVoices().find((v) => v.voiceURI === best?.id) ?? null;
-    line.onend = line.onerror = () => set(false);
-    set(true);
-    engine.speak(line);
+    const voice = engine.getVoices().find((v) => v.voiceURI === best?.id) ?? null;
+    return new Promise((done) => {
+      finished = done;
+      const over = () => {
+        if (finished !== done) return; // something else is being said by now
+        set(false);
+        done();
+      };
+      set(true);
+      parts.forEach((part, i) => {
+        const line = new SpeechSynthesisUtterance(part);
+        line.lang = best?.lang ?? lang;
+        line.voice = voice;
+        line.onerror = over;
+        if (i === parts.length - 1) line.onend = over;
+        engine.speak(line);
+      });
+    });
   },
   stop() {
     synth()?.cancel();
     set(false);
+    finished();
   },
 };
 export const useSpeaking = () =>

@@ -26,10 +26,11 @@ import { OrbitButton } from "@/components/orbit";
 import { Page } from "@/components/shell";
 import { Show } from "@/components/show";
 import { Button, Empty, Rows, Section, cx } from "@/components/ui";
-import { useAsk, useTalk } from "@/lib/ask";
+import { useAsk } from "@/lib/ask";
 import { useMedia, useOnline } from "@/lib/browser";
 import { PLAN, calls, useAction, useMe, useTz } from "@/lib/data";
 import { speaker, useSpeaking } from "@/lib/voice";
+import { talk, useTalk } from "@/lib/talk";
 
 export function TodayScreen() {
   const today = useQuery({
@@ -112,7 +113,7 @@ function Day({ day }: { day: Today }) {
 /** What today is about in one line, and ALITA herself, ready to listen. */
 function Hero({ day, quiet }: { day: Today; quiet: boolean }) {
   const ask = useAsk();
-  const talk = useTalk();
+  const talking = useTalk().phase !== "off";
   const online = useOnline();
   const replan = usePlanToday();
   const roomy = useMedia("(min-width: 640px)");
@@ -156,14 +157,14 @@ function Hero({ day, quiet }: { day: Today; quiet: boolean }) {
         <div className="flex flex-col items-center gap-3 @2xl:pt-4">
           <OrbitButton
             label={asleep ? "Talk to ALITA. She'll answer later" : "Talk to ALITA"}
-            state={asleep ? "off" : "idle"}
+            state={asleep ? "off" : talking ? "listening" : "idle"}
             size={roomy ? 168 : 126}
             follow
-            onClick={talk}
+            onClick={() => void talk.start()}
             className="dial m-1.5 size-40 sm:size-52"
           />
           <p aria-hidden className="text-label text-muted">
-            {asleep ? "Resting. She'll answer later" : "Press to talk"}
+            {asleep ? "Resting. She'll answer later" : talking ? "I'm here" : "Press to talk"}
           </p>
         </div>
       </div>
@@ -364,16 +365,23 @@ function Next({ item: n, today }: { item: NextItem; today: string }) {
   const tz = useTz();
   const open = useDialog();
   const done = useAction<void, { activity_id?: string | null } | { id: string }>(
-    () => (n.task_id ? calls.completeTask(n.task_id) : calls.updateBlock(n.id, { status: "done" })),
-    { refresh: PLAN, say: "Done. One less thing." },
+    () =>
+      n.kind === "reminder"
+        ? calls.cancelOwnReminder(n.id)
+        : n.task_id
+          ? calls.completeTask(n.task_id)
+          : calls.updateBlock(n.id, { status: "done" }),
+    { refresh: [...PLAN, "reminders"], say: "Done. One less thing." },
   );
   const day = relativeDay(n.starts_at, tz, new Date(`${today}T12:00:00Z`));
   const show =
     n.kind === "event"
       ? () => open({ kind: "event", id: n.id })
-      : n.task_id
-        ? () => open({ kind: "task", id: n.task_id! })
-        : undefined;
+      : n.kind === "reminder"
+        ? () => open({ kind: "reminder", id: n.id })
+        : n.task_id
+          ? () => open({ kind: "task", id: n.task_id! })
+          : undefined;
   const body = (
     <>
       <span className="num w-[4.75rem] shrink-0 text-label">
@@ -391,7 +399,7 @@ function Next({ item: n, today }: { item: NextItem; today: string }) {
     </>
   );
   return (
-    <li className="flex items-center gap-2">
+    <li className="flex items-center gap-2" data-entity={`${n.id} ${n.task_id ?? ""}`}>
       {show ? (
         <button
           type="button"

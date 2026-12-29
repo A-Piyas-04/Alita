@@ -1,14 +1,20 @@
 "use client";
 
 import {
+  ANSWERS,
   FOLLOW_UP,
   LANGUAGES,
+  LIVE_PRIVACY,
+  LIVE_VOICES,
   NUDGES,
   PRIVACY,
+  PUSHBACK,
   type Profile,
   type ProfilePatch,
   REPEAT_DAYS,
   SETTINGS_PARTS,
+  type Style,
+  TONES,
   type SettingsPart,
   isSettingsPart,
   VOICE_PRIVACY,
@@ -32,13 +38,24 @@ import { Back, Page } from "@/components/shell";
 import { Show } from "@/components/show";
 import { useUsage } from "@/components/status";
 import { useToast } from "@/components/toast";
-import { Button, Field, Input, PageTitle, Select, Swap, Switch, useThumb } from "@/components/ui";
+import {
+  Button,
+  Field,
+  Input,
+  PageTitle,
+  Section,
+  Select,
+  Swap,
+  Switch,
+  useThumb,
+} from "@/components/ui";
 import { calls, useAction, useLife, useMe } from "@/lib/data";
 import { useWide } from "@/lib/browser";
 import { allowDesktop, canDesktop, onDesktop } from "@/lib/news";
 import { useSave } from "@/lib/save";
 import { signOut, unsent } from "@/lib/session";
 import { speaker, useVoices } from "@/lib/voice";
+import { useWakeSetting } from "@/lib/wake";
 
 interface Part {
   me: Profile;
@@ -345,15 +362,106 @@ function VoicePart({ me, save }: Part) {
           />
         </Row>
       </div>
+      <Section title="Conversations">
+        <div className="space-y-4">
+          <p className="max-w-prose text-label text-muted">
+            Press the Orbit, or Ctrl and full stop, and just talk. {LIVE_PRIVACY}
+          </p>
+          <div className="grooves">
+            <Row
+              label="Talk through Google's live voice"
+              hint="Quick, and you can interrupt me. Off: your browser hears and speaks."
+            >
+              <Switch
+                label="Talk through Google's live voice"
+                checked={me.style.live ?? true}
+                onChange={(live) => save({ style: { ...me.style, live } })}
+              />
+            </Row>
+            <WakeRow lang={me.voice_lang} />
+          </div>
+          <StylePick
+            label="My voice in a conversation"
+            of="voice"
+            options={LIVE_VOICES}
+            me={me}
+            save={save}
+          />
+        </div>
+      </Section>
+      <Section title="How I talk to you">
+        <div className="space-y-4">
+          <StylePick label="My answers" of="answers" options={ANSWERS} me={me} save={save} />
+          <StylePick label="My tone" of="tone" options={TONES} me={me} save={save} />
+          <StylePick
+            label="When I think you're wrong"
+            of="pushback"
+            options={PUSHBACK}
+            me={me}
+            save={save}
+          />
+        </div>
+      </Section>
       <p className="max-w-prose text-label text-muted">{VOICE_PRIVACY}</p>
     </div>
+  );
+}
+
+/** Only where the browser can listen for it by itself, without sending a sound anywhere. */
+function WakeRow({ lang }: { lang: string }) {
+  const { can, on, busy, set } = useWakeSetting(lang);
+  if (!can) return null;
+  return (
+    <Row
+      label="Listen for “Hey ALITA”"
+      hint={
+        busy
+          ? "Getting the words ready on this device."
+          : "While ALITA is open in this browser. It stays on this device."
+      }
+    >
+      <Switch label="Listen for “Hey ALITA”" checked={on} onChange={(to) => void set(to)} />
+    </Row>
+  );
+}
+
+function StylePick<K extends "answers" | "tone" | "pushback" | "voice">({
+  label,
+  of,
+  options,
+  me,
+  save,
+}: Part & {
+  label: string;
+  of: K;
+  options: readonly { value: NonNullable<Style[K]>; label: string; hint: string }[];
+}) {
+  const now = me.style[of] ?? options[0]!.value;
+  return (
+    <Field label={label} hint={options.find((o) => o.value === now)?.hint}>
+      {(p) => (
+        <Select
+          {...p}
+          value={now}
+          onChange={(e) => save({ style: { ...me.style, [of]: e.target.value } })}
+        >
+          {options.map((o) => (
+            <option key={o.value} value={o.value}>
+              {o.label}
+            </option>
+          ))}
+        </Select>
+      )}
+    </Field>
   );
 }
 
 function NotificationsPart({ me, save }: Part) {
   const [now] = useState(() => Date.now());
   const paused = me.proactive_paused_until && Date.parse(me.proactive_paused_until) > now;
+  const focused = me.focus_until && Date.parse(me.focus_until) > now;
   const prefs = me.notification_prefs;
+  const inMinutes = (n: number) => new Date(Date.now() + n * 60_000).toISOString();
   const tomorrow = () => {
     const at = new Date(Date.now() + 86_400_000);
     return at.toISOString();
@@ -370,10 +478,25 @@ function NotificationsPart({ me, save }: Part) {
             Start again
           </Button>
         </div>
+      ) : focused ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <p>
+            You&apos;re concentrating until {clock(me.focus_until!, me.timezone)}. Only what you
+            asked for by the minute gets through.
+          </p>
+          <Button small onClick={() => save({ focus_until: null })}>
+            I&apos;m done
+          </Button>
+        </div>
       ) : (
-        <Button small onClick={() => save({ proactive_paused_until: tomorrow() })}>
-          Pause for a day
-        </Button>
+        <div className="flex flex-wrap gap-2.5">
+          <Button small onClick={() => save({ focus_until: inMinutes(90) })}>
+            Leave me alone for 90 minutes
+          </Button>
+          <Button small onClick={() => save({ proactive_paused_until: tomorrow() })}>
+            Pause for a day
+          </Button>
+        </div>
       )}
       <Field
         label="How closely should I follow up?"

@@ -33,3 +33,17 @@ export function useTab<T extends string>(tabs: readonly { value: T }[]) {
   };
   return [tab, set] as const;
 }
+
+/** The day a calendar shows. In the address too, so she knows what "that day" is. */
+export function useDay() {
+  const params = useSearchParams();
+  const asked = params.get("day");
+  const day = asked && /^\d{4}-\d\d-\d\d$/.test(asked) ? asked : null;
+  const set = (to: string | null) => {
+    const next = new URLSearchParams(params);
+    if (to) next.set("day", to);
+    else next.delete("day");
+    window.history.replaceState(null, "", next.size ? `?${next}` : window.location.pathname);
+  };
+  return [day, set] as const;
+}

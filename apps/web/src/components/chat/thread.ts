@@ -3,6 +3,7 @@
 import {
   type AgentSlug,
   type ChatOut,
+  type ChatStep,
   type Message,
   aloud,
   keepLooking,
@@ -16,16 +17,21 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { threadOf } from "@/lib/ask";
-import { createStored, useOnline } from "@/lib/browser";
+import { panel, threadOf } from "@/lib/ask";
+import { createStored, useOnline, useWide } from "@/lib/browser";
 import { calls, useMe } from "@/lib/data";
 import { type Waiting, deliver, outbox, put } from "@/lib/outbox";
+import { follow, here } from "@/lib/place";
+import { talk } from "@/lib/talk";
 import { speaker } from "@/lib/voice";
+import { useDialog } from "../dialogs/context";
 
 /** Which conversation each thread shows. `new:…` is one the server hasn't seen yet. */
 export const chosen = createStored<Record<string, string>>("alita-thread", {});
 const FRESH = "new:";
+export const isFresh = (pick: string | undefined) => Boolean(pick?.startsWith(FRESH));
 
 interface SendOptions {
   voice?: boolean;
@@ -36,12 +42,21 @@ interface SendOptions {
 type Page = { items: Message[]; next_cursor?: string | null };
 type Pages = InfiniteData<Page, string | undefined>;
 
-/** Sends what's in the box, and puts the answer straight into the open chat. */
-function useDelivery(thread: string) {
+interface Landing {
+  thread: string;
+  /** Somebody else says it aloud. */
+  quiet?: boolean;
+}
+
+/** Sends what's in the box, puts the answer straight into the open chat, and follows her lead. */
+export function useDelivery() {
   const client = useQueryClient();
+  const router = useRouter();
+  const open = useDialog();
+  const wide = useWide();
   const me = useMe().data;
   const land = useCallback(
-    (out: ChatOut) => {
+    (out: ChatOut, { thread, quiet }: Landing) => {
       const fresh = out.reply ? [out.user_message, out.reply] : [out.user_message];
       const key = [...keys.messages, out.conversation_id];
       client.setQueryData<Pages>(key, (old) => {
@@ -60,14 +75,23 @@ function useDelivery(thread: string) {
           predicate: (q) => !["messages", "conversations", "me"].includes(String(q.queryKey[0])),
         });
       void client.invalidateQueries({ queryKey: keys.usage });
-      if (me?.tts_enabled && out.reply) speaker.say(aloud(out.reply), me.voice_lang, me.tts_voice);
+      if (me?.tts_enabled && out.reply && !quiet && talk.read().phase === "off")
+        void speaker.say(aloud(out.reply), me.voice_lang, me.tts_voice);
+      const leaves = out.ui.some((a) => a.type === "navigate" && a.screen !== "chat");
+      // The conversation comes along when she takes them somewhere else.
+      if (leaves && wide && window.location.pathname === "/chat") panel.write(true);
+      follow(out.ui, (address) => router.push(address), open);
     },
-    [client, me, thread],
+    [client, me, open, router, wide],
   );
   const go = useCallback(
-    async (message: Waiting) => {
-      const out = await deliver(message);
-      if (out) land(out);
+    async (
+      message: Waiting,
+      { quiet, onStep }: { quiet?: boolean; onStep?: (step: ChatStep) => void } = {},
+    ) => {
+      const out = await deliver(message, onStep);
+      if (out) land(out, { thread: message.thread, quiet });
+      return out;
     },
     [land],
   );
@@ -77,7 +101,7 @@ function useDelivery(thread: string) {
 /** Answers something she asked, from any screen. It lands in the conversation she asked it in. */
 export function useAnswer() {
   const thread = threadOf(null);
-  const { go } = useDelivery(thread);
+  const { go } = useDelivery();
   return useCallback(
     (question: string, text: string) => {
       speaker.stop();
@@ -91,6 +115,7 @@ export function useAnswer() {
           harder: false,
           agent: null,
           answering: question,
+          where: here(),
         }),
       );
     },
@@ -101,14 +126,14 @@ export function useAnswer() {
 export function useThread(agent: AgentSlug | null) {
   const online = useOnline();
   const thread = threadOf(agent);
-  const { go, land } = useDelivery(thread);
+  const { go, land } = useDelivery();
   const list = useQuery({
     queryKey: [...keys.conversations, thread],
     queryFn: () => calls.conversations(agent ?? undefined),
   });
   const mine = list.data?.items.filter((c) => c.agent === agent) ?? [];
   const pick = chosen.useValue()[thread];
-  const fresh = pick?.startsWith(FRESH) ? pick : null;
+  const fresh = isFresh(pick) ? pick! : null;
   const conversation = fresh ? null : (pick ?? mine[0]?.id ?? null);
 
   const history = useInfiniteQuery({
@@ -131,7 +156,9 @@ export function useThread(agent: AgentSlug | null) {
   const send = useCallback(
     (text: string, { voice = false, harder = false, answering }: SendOptions = {}) => {
       speaker.stop();
-      void go(put({ thread, conversation, fresh, text, voice, harder, agent, answering }));
+      void go(
+        put({ thread, conversation, fresh, text, voice, harder, agent, answering, where: here() }),
+      );
     },
     [go, thread, conversation, fresh, agent],
   );
@@ -145,10 +172,11 @@ export function useThread(agent: AgentSlug | null) {
         input_mode: m.input_mode === "voice" ? "voice" : "text",
         agent,
         think_harder: false,
+        where: here(),
       });
-      land(out);
+      land(out, { thread });
     },
-    [agent, land],
+    [agent, land, thread],
   );
 
   // Back online, or back from a reload: deliver what's still here, in order.

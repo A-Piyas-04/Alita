@@ -1,7 +1,7 @@
 # Progress
 Claude Code keeps this current. One line per finished phase; details only for work in flight.
 
-**Current phase:** none. V1, its new look and the brain are built and ready to deploy; nothing is deployed
+**Current phase:** 13, the present assistant. V1, its new look and the brain are built; nothing is deployed
 
 | Phase | Status | Commit | Notes |
 |---|---|---|---|
@@ -18,9 +18,10 @@ Claude Code keeps this current. One line per finished phase; details only for wo
 | 10 Harden, make deploy-ready, hand off | done, except deployment | see log | `pnpm check` green, evals 16/16, browser 17/17, builds from a clean clone. Section D of doc 09 waits for the owner's deployment |
 | 11 New look, both apps | done | 9d1f507, 710b8d1 | Asked for by the owner after V1. Design in doc 07, decisions D-65 to D-73. Transitions filmed on web and, for the main ones, on the Android emulator (development build). The release APK is tested by the owner on a phone |
 | 12 The brain | done | e14a9a8 to b9c2467 | Asked for by the owner after V1: several jobs, questions, follow-up, a team at the same time, thinking on her own. Design in doc 12, decisions D-79 to D-99. Evals 20/20 |
+| 13 The present assistant | in progress | 78700d7, 5c21891 and on | `temp/ALITA_JARVIS_Transformation_Implementation.md`, Part L. Done: stabilise, conversation layer, live voice and new UI on the web |
 
 ## In flight
-Nothing.
+Phase 13, on `feat/present-assistant`. Next: tools, files, skills, GitHub, mail and MCP; then workflows and automations; then the phone; then the desktop companion; then docs.
 
 ## Waiting on the owner
 Listed in `HANDOFF.md`: Supabase, Vercel, Expo, Firebase, Google OAuth and Tavily keys. Deployment is the owner's, by their instruction.

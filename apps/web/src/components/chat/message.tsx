@@ -10,6 +10,7 @@ import { useDialog } from "../dialogs/context";
 import { useToast } from "../toast";
 import { Button, IconButton, cx } from "../ui";
 import { ResultCard } from "./card";
+import { Sight } from "./sight";
 
 const Bubble = ({ children, faded }: { children: React.ReactNode; faded?: boolean }) => (
   <div
@@ -47,6 +48,13 @@ export function MessageRow({
       ) : (
         <div className="max-w-[92%]">
           <p className={cx("whitespace-pre-wrap wrap-anywhere", fresh && "arrive")}>{m.content}</p>
+          {m.panels.length > 0 && (
+            <div className={cx("mt-3 space-y-3", fresh && "arrive")}>
+              {m.panels.map((p, i) => (
+                <Sight key={i} panel={p} />
+              ))}
+            </div>
+          )}
           {m.cards.length > 0 && (
             <ul className="mt-3 space-y-3" aria-label="What changed">
               {m.cards.map((c, i) => (
@@ -151,7 +159,7 @@ export function WaitingRow({
   go,
 }: {
   message: Waiting;
-  go: (w: Waiting) => Promise<void>;
+  go: (w: Waiting) => Promise<unknown>;
 }) {
   return (
     <li className="said">

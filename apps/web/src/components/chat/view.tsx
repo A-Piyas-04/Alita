@@ -5,6 +5,8 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import { useTz } from "@/lib/data";
 import { composer, focusComposer } from "@/lib/ask";
 import { calm } from "@/lib/motion";
+import { useTalk } from "@/lib/talk";
+import { LiveCard } from "../live";
 import { Trouble } from "../show";
 import { Button, Loading } from "../ui";
 import { Composer } from "./composer";
@@ -26,6 +28,7 @@ export function ChatView({
 }) {
   const thread = useThread(agent);
   const { messages, waiting, history, thinking } = thread;
+  const talking = useTalk().phase !== "off";
   const tz = useTz();
   const scroller = useRef<HTMLDivElement>(null);
   const last = [waiting.at(-1)?.id ?? messages.at(-1)?.id, thinking?.id].join();
@@ -135,7 +138,7 @@ export function ChatView({
         </ol>
       </div>
       <div className="px-4 pt-2 pb-4">
-        <Composer thread={thread} big={big} />
+        {talking ? <LiveCard /> : <Composer thread={thread} big={big} />}
       </div>
     </div>
   );

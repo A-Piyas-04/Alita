@@ -6,7 +6,7 @@ test("the voice dump: ramble, and watch it become a day you can edit or undo", a
 }) => {
   await talks(page);
   await page.goto("/chat");
-  await page.getByRole("button", { name: "Talk to ALITA" }).click();
+  await page.getByRole("button", { name: "Dictate" }).click();
   const sheet = page.getByRole("dialog", { name: "I'm listening" });
   await hear(page, "I have a meeting at 11 tomorrow, I need to", false);
   await expect(sheet).toContainText("I have a meeting at 11 tomorrow");

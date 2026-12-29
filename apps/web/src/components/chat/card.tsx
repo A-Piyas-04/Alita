@@ -160,6 +160,8 @@ function useCardAction(said?: string) {
           return open({ kind: "task", id });
         case "edit_event":
           return open({ kind: "event", id });
+        case "edit_reminder":
+          return open({ kind: "reminder", id });
         case "decide":
           return open({ kind: "life", type: "decisions", id });
         case "open_memory":

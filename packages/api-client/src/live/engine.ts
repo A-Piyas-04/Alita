@@ -21,6 +21,8 @@ export interface EngineRun {
   say: (text: string) => void;
   /** Silence, now. It keeps listening. */
   hush: () => void;
+  /** They are done talking. Resolves once what was still being heard has been handed over. */
+  settle: () => Promise<void>;
   mute: (muted: boolean) => void;
   setMode: (mode: VoiceMode) => void;
   stop: () => void;

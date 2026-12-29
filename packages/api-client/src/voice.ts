@@ -37,6 +37,17 @@ export const speakable = (text: string) =>
     .replace(/[*_#`]/g, "")
     .replace(/\bALITA\b/g, "Aleeta");
 
+/** Some browsers go quiet in the middle of a long text, so it is said a sentence or two at a time. */
+export function inSentences(text: string, most = 180): string[] {
+  const out: string[] = [];
+  for (const sentence of text.match(/[^.!?।\n]+[.!?।]*[\s"”’)]*/g) ?? []) {
+    const last = out.at(-1);
+    if (last && last.length + sentence.length <= most) out[out.length - 1] = last + sentence;
+    else out.push(sentence);
+  }
+  return out.map((s) => s.trim()).filter(Boolean);
+}
+
 /** Adds what was just said to what is already in the box. Recognisers leave stray spaces. */
 export const withSpoken = (before: string | undefined, said: string) =>
   [before?.trimEnd(), said.replace(/\s+/g, " ").trim()].filter(Boolean).join(" ");
@@ -49,7 +60,8 @@ export const LANGUAGES = [
 ] as const;
 
 /** What a message sounds like: her words, and what she asks on a card. The rest is for the eyes. */
-export const aloud = (m: Pick<Message, "content" | "cards">) =>
+export const aloud = (m: Pick<Message, "content" | "cards"> & Partial<Pick<Message, "speech">>) =>
+  m.speech ??
   [m.content, ...m.cards.filter((c) => c.type === "question" && !c.state).map((c) => c.title)]
     .filter(Boolean)
     .join(" ");

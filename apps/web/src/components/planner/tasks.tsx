@@ -70,7 +70,7 @@ export function Rail({ grid, placed }: { grid: Grid; placed: Set<string> }) {
               <p className="mb-2 text-caption text-faint">Drag one onto the calendar.</p>
               <ul className="max-h-[calc(100dvh-20rem)] space-y-2.5 overflow-y-auto pr-1 pb-2">
                 {free.slice(0, 60).map((t) => (
-                  <li key={t.id}>
+                  <li key={t.id} data-entity={t.id}>
                     <button
                       type="button"
                       onPointerDown={grid.hold({
@@ -215,7 +215,7 @@ function TaskRow({ task: t }: { task: Task }) {
     t.estimate_minutes && duration(t.estimate_minutes),
   ].filter(Boolean);
   return (
-    <li className="flex items-center gap-1">
+    <li className="flex items-center gap-1" data-entity={t.id}>
       <CheckOff task={t} />
       <button
         type="button"
@@ -320,7 +320,7 @@ function Promises({ title, items }: { title: string; items: Commitment[] }) {
         {[...items]
           .sort((a, b) => at(a) - at(b))
           .map((c) => (
-            <li key={c.id}>
+            <li key={c.id} data-entity={c.id}>
               <button
                 type="button"
                 onClick={() => open({ kind: "promise", id: c.id })}

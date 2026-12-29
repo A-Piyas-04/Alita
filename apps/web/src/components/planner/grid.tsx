@@ -326,6 +326,7 @@ function Thing({ placed: p, grid }: { placed: Placed; grid: Grid }) {
   return (
     <button
       type="button"
+      data-entity={item.kind === "block" ? `${item.id} ${item.block.task_id ?? ""}` : item.id}
       onPointerDown={
         movable ? grid.hold({ item, minutes: minutesBetween(item.from, item.to) }) : undefined
       }

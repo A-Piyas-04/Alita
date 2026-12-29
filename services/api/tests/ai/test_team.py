@@ -32,6 +32,10 @@ EVERYONE = dict.fromkeys(team.NAMES)
         ("Buy milk tomorrow", False),
         ("Move the meeting to 3", False),
         ("thanks", False),
+        # Wanting to see it isn't asking what to do about it.
+        ("What does my week look like after Tuesday?", False),
+        ("Tell me about my schedule", False),
+        ("Take your time and think about the shop", True),
         # Long isn't hard. Only what is asked for decides.
         (" ".join(["and then this happened"] * 20), False),
         (" ".join(["and then this happened"] * 20) + " so should I quit?", True),
@@ -41,6 +45,8 @@ EVERYONE = dict.fromkeys(team.NAMES)
 def test_what_deserves_the_team(message: str, yes: bool) -> None:
     assert routing.route(message).team is yes
     assert routing.route(message, harder=True).team
+    if "take your time" not in message.lower():
+        assert not routing.route(message, talking=True).team  # nobody waits that long on a call
 
 
 def test_who_is_asked() -> None:

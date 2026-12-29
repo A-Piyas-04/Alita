@@ -1,6 +1,7 @@
 import { ApiError, offlineError } from "./client";
+import type { Send } from "./outbox";
 import type { components } from "./schema";
-import type { ChatIn, ChatOut, ChatStep } from "./types";
+import type { ChatIn, ChatOut } from "./types";
 
 type Event = components["schemas"]["ChatEvent"];
 
@@ -28,9 +29,14 @@ export function eventReader(onEvent: (event: Event) => void) {
  * Sends a message and tells each step while she works on it. When the line breaks on the way, the
  * same message can be sent again: the server knows it, and gives the answer instead of a second one.
  */
-export function createStream({ baseUrl, getToken, onSignedOut, fetch: custom }: StreamOptions) {
+export function createStream({
+  baseUrl,
+  getToken,
+  onSignedOut,
+  fetch: custom,
+}: StreamOptions): Send {
   const address = `${baseUrl.replace(/\/+$/, "")}/v1/chat/stream`;
-  return async (body: ChatIn, onStep: (step: ChatStep) => void): Promise<ChatOut> => {
+  return async (body, onStep) => {
     const token = await getToken();
     let response: Response;
     try {
@@ -71,8 +77,25 @@ export function createStream({ baseUrl, getToken, onSignedOut, fetch: custom }: 
     } catch {
       if (!done) throw offlineError();
     }
-    if (trouble) throw new ApiError((trouble as { code: string }).code, (trouble as { message: string }).message, 500);
+    if (trouble)
+      throw new ApiError(
+        (trouble as { code: string }).code,
+        (trouble as { message: string }).message,
+        500,
+      );
     if (!done) throw offlineError();
     return done;
   };
 }
+
+/**
+ * The stream first. Something on the way may not let one through, so when it breaks the message goes
+ * the plain way at once. The server knows it by its id and won't take it twice.
+ */
+export const streamOrSend =
+  (stream: Send, send: (body: ChatIn) => Promise<ChatOut>): Send =>
+  (body, onStep) =>
+    stream(body, onStep).catch((error: unknown) => {
+      if (error instanceof ApiError && error.code === "offline") return send(body);
+      throw error;
+    });

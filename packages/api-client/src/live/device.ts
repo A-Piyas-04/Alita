@@ -71,6 +71,7 @@ function conversation(
   }
 
   async function finished() {
+    clearTimeout(pause);
     const text = heard.trim();
     heard = "";
     if (!text || over) return;
@@ -121,6 +122,8 @@ function conversation(
   const run: EngineRun = {
     say: (text) => void speak(text),
     hush,
+    // Up to where it is handed over, this runs at once.
+    settle: async () => void finished(),
     mute: (on) => {
       muted = on;
       clearTimeout(pause);

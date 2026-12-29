@@ -1,6 +1,6 @@
 import { type Card, type Message, addDays } from "@alita/api-client";
 import type { Page } from "@playwright/test";
-import { enter, fill, hear, live, newUser, runJobs, talks, test, today } from "./fixtures";
+import { at, enter, fill, hear, live, newUser, runJobs, talks, test, today } from "./fixtures";
 
 /** Pictures of every screen for a person to look at: `SHOTS=folder pnpm e2e shots`. */
 const folder = process.env.SHOTS;
@@ -49,6 +49,12 @@ test("pictures", async ({ browser }) => {
     client_message_id: crypto.randomUUID(),
     text: "I have a meeting at 11 tomorrow, I need to write the report before Thursday, and call the bank",
   });
+  await user.calls.createOwnReminder({ title: "Call the bank", at: at(1, "17:00") });
+  await user.calls.createOwnReminder({
+    title: "Take the pills",
+    at: at(1, "08:00"),
+    repeats: "daily",
+  });
   const feature = (await user.calls.tasks()).items.find((t) => t.title.includes("filters"))!;
   const { approval_id: approval } = await user.calls.recoverTask(late);
   const life = await user.calls.life();
@@ -77,11 +83,39 @@ test("pictures", async ({ browser }) => {
     ["d-plan", "/today", press("Plan my day")],
     ["tasks", "/planner", press("Tasks")],
     ["promises", "/planner", press("Promises")],
+    ["reminders", "/planner?tab=reminders"],
+    [
+      "talking",
+      "/planner",
+      async (page) => {
+        await page.keyboard.press("Control+.");
+        await page.getByText("I'm listening").waitFor();
+        await hear(page, "Could you move the workshop slides to the evening and", false);
+      },
+    ],
+    [
+      "talking-chat",
+      "/chat",
+      async (page) => {
+        await press("Talk to ALITA")(page);
+        await page.getByText("I'm listening").waitFor();
+        await press("Brain dump")(page);
+      },
+    ],
+    [
+      "panels",
+      "/chat",
+      async (page) => {
+        await page.getByLabel("Message to ALITA").fill("How does my week look?");
+        await page.keyboard.press("Enter");
+        await page.getByRole("region", { name: "Your next seven days" }).last().waitFor();
+      },
+    ],
     [
       "listening",
       "/chat",
       async (page) => {
-        await press(/^Talk to ALITA/)(page);
+        await press("Dictate")(page);
         await hear(page, "I have a demo tomorrow at eleven and I still need to finish the slides");
       },
     ],
@@ -132,7 +166,7 @@ test("pictures", async ({ browser }) => {
         json: busy.map((agent) => ({ agent, status: "running" })),
       }),
     );
-    await stranger.route("**/v1/chat", async (route) => {
+    await stranger.route(/\/v1\/chat(\/stream)?$/, async (route) => {
       if (route.request().method() !== "POST") return route.fallback();
       await stranger.waitForTimeout(5_000);
       await route.fallback();

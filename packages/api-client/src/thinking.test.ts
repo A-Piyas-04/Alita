@@ -62,5 +62,8 @@ it("says so when it takes longer than usual", () => {
   expect(thinkingWords(false, 2)).toEqual({ doing: "Thinking" });
   expect(thinkingWords(false, 15).more).toMatch(/longer than usual/);
   expect(thinkingWords(true, 2).more).toMatch(/up to a minute/);
+  expect(thinkingWords(false, 2, [], { step: "using", detail: "Checking GitHub" }).doing).toBe(
+    "Checking GitHub",
+  );
   expect(thinkingWords(true, 50).doing).toBe("Still working on it");
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { nowOpen } from "@/lib/place";
 import { ApprovalDialog, SendDialog } from "./approval";
 import { DialogContext, type Open } from "./context";
 import { BlockDialog, EventDialog } from "./event";
@@ -8,6 +9,7 @@ import { LifeDialog } from "./life";
 import { MemoryDialog } from "./memory";
 import { PlanDialog } from "./plan";
 import { PromiseDialog } from "./promise";
+import { ReminderDialog } from "./reminder";
 import { TaskDialog } from "./task";
 
 function Shown({ open, onClose }: { open: Open; onClose: () => void }) {
@@ -33,6 +35,8 @@ function Shown({ open, onClose }: { open: Open; onClose: () => void }) {
       );
     case "promise":
       return <PromiseDialog id={open.id} onClose={onClose} />;
+    case "reminder":
+      return <ReminderDialog id={open.id} reminder={open.reminder} onClose={onClose} />;
     case "life":
       return <LifeDialog type={open.type} id={open.id} onClose={onClose} />;
     case "memory":
@@ -43,11 +47,11 @@ function Shown({ open, onClose }: { open: Open; onClose: () => void }) {
 export function DialogsProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<{ open: Open; turn: number } | null>(null);
   // A new key each time, so opening one thing from another starts fresh.
-  const show = useCallback(
-    (open: Open | null) => setState((was) => (open ? { open, turn: (was?.turn ?? 0) + 1 } : null)),
-    [],
-  );
-  const close = useCallback(() => setState(null), []);
+  const show = useCallback((open: Open | null) => {
+    nowOpen(open);
+    setState((was) => (open ? { open, turn: (was?.turn ?? 0) + 1 } : null));
+  }, []);
+  const close = useCallback(() => show(null), [show]);
   return (
     <DialogContext value={show}>
       {children}

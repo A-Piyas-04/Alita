@@ -13,6 +13,10 @@ from . import world
 
 PATIENCE = {"quick": 500, "live": 700, "dump": 2500}  # milliseconds of silence that end a turn
 NAMES = 40
+DUMP = (
+    "Right now they are emptying their head. Never say anything before calling ask_alita: "
+    "only call it, and let them go on."
+)
 URL = (
     "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha."
     "GenerativeService.BidiGenerateContentConstrained"
@@ -34,7 +38,12 @@ def open_one(user_id: UUID, body: m.VoiceSessionIn) -> m.VoiceSession:
     known = f"Names they may say: {', '.join(names)}." if names else ""
     words = gateway.LiveWords(
         instructions=prompt.fill(
-            "live", {"display_name": profile["display_name"] or "the user", "names": known}
+            "live",
+            {
+                "display_name": profile["display_name"] or "the user",
+                "mode": DUMP if body.mode == "dump" else "",
+                "names": known,
+            },
         ),
         voice=style.voice,
         patience_ms=PATIENCE[body.mode],

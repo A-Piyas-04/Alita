@@ -247,6 +247,15 @@ export async function live({ calls }: User) {
 }
 
 export const test = base.extend<{ user: User }>({
+  page: async ({ page }, give) => {
+    // The headless shell has no speech service, and dies when a page asks for one. Browsers don't.
+    await page.addInitScript(() => {
+      const w = window as unknown as Record<string, { available?: unknown } | undefined>;
+      const speech = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+      if (speech) speech.available = async () => "unavailable";
+    });
+    await give(page);
+  },
   user: async ({ page }, give) => {
     const user = await newUser();
     await enter(page, user);
@@ -275,8 +284,8 @@ export const talks = (page: Page) =>
     }
     Object.assign(window, { SpeechRecognition: Engine, webkitSpeechRecognition: Engine });
   });
-export const hear = (page: Page, text: string, final = true) =>
-  page.evaluate(
-    ([t, f]) => (window as unknown as { hear: (t: string, f: boolean) => void }).hear(t, f),
-    [text, final] as const,
-  );
+export async function hear(page: Page, text: string, final = true) {
+  type Ear = { hear?: (t: string, f: boolean) => void };
+  await page.waitForFunction(() => !!(window as unknown as Ear).hear); // the microphone is open
+  await page.evaluate(([t, f]) => (window as unknown as Ear).hear!(t, f), [text, final] as const);
+}

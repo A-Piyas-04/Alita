@@ -305,6 +305,7 @@ export function createVoiceSession(ports: VoicePorts) {
     setMode,
     /** Finishes a brain dump by hand. */
     finishDump: async () => {
+      await run?.settle();
       const answer = await empty();
       if (answer) run?.say(answer);
     },
@@ -314,6 +315,8 @@ export function createVoiceSession(ports: VoicePorts) {
     },
     /** Something that just happened, like an approval that went through. */
     tell: (text: string) => {
+      permission = false;
+      show();
       if (run && state.mode !== "dump") run.say(said(text));
     },
   };

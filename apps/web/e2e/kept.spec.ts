@@ -5,7 +5,7 @@ test("what was said survives a cancel and a reload", async ({ page, user }) => {
   void user;
   await talks(page);
   await page.goto("/chat");
-  await page.getByRole("button", { name: "Talk to ALITA" }).click();
+  await page.getByRole("button", { name: "Dictate" }).click();
   await hear(page, "Remind me to call the landlord");
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByText(/You said “Remind me to call the landlord”/)).toBeVisible();
@@ -41,7 +41,7 @@ test("signing out warns about what hasn't been sent", async ({ page, user }) => 
   void user;
   await page.goto("/chat");
   await expect(page.getByLabel("Message to ALITA")).toBeVisible();
-  await page.route("**/v1/chat", (route) => route.abort());
+  await page.route(/\/v1\/chat(\/stream)?$/, (route) => route.abort());
   await page.getByLabel("Message to ALITA").fill("Not there yet");
   await page.keyboard.press("Enter");
   await expect(page.getByText("Not there yet")).toBeVisible();
