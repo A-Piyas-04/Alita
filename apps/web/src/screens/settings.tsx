@@ -37,7 +37,7 @@ import { calls, useAction, useLife, useMe } from "@/lib/data";
 import { useWide } from "@/lib/browser";
 import { allowDesktop, canDesktop, onDesktop } from "@/lib/news";
 import { useSave } from "@/lib/save";
-import { signOut } from "@/lib/session";
+import { signOut, unsent } from "@/lib/session";
 import { speaker, useVoices } from "@/lib/voice";
 
 interface Part {
@@ -571,6 +571,7 @@ function CalendarPart({ me }: Part) {
     onDone: ({ url: to }) => window.location.assign(to),
   });
   const sync = useAction(calls.syncNow, { refresh, say: "Checking your calendars now." });
+  const choose = useAction(calls.chooseCalendars, { refresh });
   const cut = useAction(calls.disconnect, {
     refresh,
     say: "Disconnected. Its events are gone from here.",
@@ -624,6 +625,16 @@ function CalendarPart({ me }: Part) {
                     </Button>
                   )}
                 </div>
+                {isGoogle && on && i.calendars.length > 1 && (
+                  <div className="mt-4">
+                    <Chips
+                      label="Which of them count?"
+                      options={i.calendars.map((c) => ({ value: c.id, label: c.label }))}
+                      value={i.calendars.filter((c) => c.on).map((c) => c.id)}
+                      onChange={(ids) => choose.mutate(ids)}
+                    />
+                  </div>
+                )}
                 {!isGoogle && !on && (
                   <form
                     className="mt-1 flex flex-wrap items-end gap-2"
@@ -704,6 +715,7 @@ function PrivacyPart({ me }: Part) {
   const router = useRouter();
   const [typed, setTyped] = useState("");
   const [leaving, setLeaving] = useState(false);
+  const [losing, setLosing] = useState(0);
   const save = useMutation({
     mutationFn: calls.exportData,
     onSuccess: (data) => {
@@ -737,8 +749,22 @@ function PrivacyPart({ me }: Part) {
         <Button busy={save.isPending} onClick={() => save.mutate()}>
           Download everything
         </Button>
-        <Button onClick={() => void signOut()}>Sign out</Button>
+        <Button onClick={() => (unsent() ? setLosing(unsent()) : void signOut())}>Sign out</Button>
       </div>
+      {losing > 0 && (
+        <div role="alert" className="flex flex-wrap items-center gap-2">
+          <p className="min-w-48 flex-1">
+            {losing === 1 ? "One message hasn't" : `${losing} messages haven't`} reached me yet.
+            Signing out deletes {losing === 1 ? "it" : "them"} from this device.
+          </p>
+          <Button small onClick={() => setLosing(0)}>
+            Stay signed in
+          </Button>
+          <Button small look="danger" onClick={() => void signOut()}>
+            Sign out anyway
+          </Button>
+        </div>
+      )}
       <p className="text-label text-faint">Signed in as {me.email}</p>
       {leaving ? (
         <form

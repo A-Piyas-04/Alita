@@ -166,6 +166,16 @@ function Instructions({ agent: a }: { agent: Agent }) {
           />
         )}
       </Field>
+      {a.kept_to.length > 0 && text === saved && (
+        <div className="mt-3 text-label">
+          <p className="text-muted">What I hold every plan to</p>
+          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+            {a.kept_to.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
       {text !== saved && (
         <Button type="submit" className="mt-3" look="primary" busy={save.isPending}>
           Save instructions

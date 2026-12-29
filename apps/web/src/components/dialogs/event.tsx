@@ -10,7 +10,9 @@ import {
   dayKey,
   duration,
   fromLocal,
+  isReadOnly,
   keys,
+  newEventAt,
   minutesBetween,
   todayKey,
   when,
@@ -66,10 +68,7 @@ function EventForm({
   const tz = useTz();
   const people = (useLife().data?.people ?? []).filter((p) => !p.archived_at);
   const [start] = useState<EventIn>(() => {
-    const from =
-      event?.starts_at ??
-      draft?.starts_at ??
-      fromLocal(addDays(todayKey(new Date(), tz), 1), "10:00", tz);
+    const from = event?.starts_at ?? draft?.starts_at ?? newEventAt(todayKey(new Date(), tz), tz);
     return {
       title: event?.title ?? draft?.title ?? "",
       starts_at: from,
@@ -85,7 +84,7 @@ function EventForm({
   });
   const [form, setForm] = useState(start);
   const set = (patch: Partial<EventIn>) => setForm((f) => ({ ...f, ...patch }));
-  const readOnly = event?.source === "ics";
+  const readOnly = Boolean(event && isReadOnly(event));
   const minutes = minutesBetween(form.starts_at, form.ends_at);
   const lasting = (from: string, length: number) =>
     new Date(Date.parse(from) + length * 60_000).toISOString();
@@ -112,8 +111,7 @@ function EventForm({
         </p>
         {event.location && <p className="text-muted">{event.location}</p>}
         <p className="pt-3 text-label text-muted">
-          This comes from your calendar link, which is read-only. Change it in the calendar it lives
-          in.
+          This comes from a calendar I can only read. Change it in the calendar it lives in.
         </p>
       </div>
     );

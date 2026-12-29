@@ -1,27 +1,11 @@
-import { pickVoice, speakable } from "@alita/api-client";
+import { type EarRun, type VoiceDraft, pickVoice, speakable } from "@alita/api-client";
 import * as Speech from "expo-speech";
-import {
-  type ExpoSpeechRecognitionErrorCode,
-  ExpoSpeechRecognitionModule as Ear,
-} from "expo-speech-recognition";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { AppState, Platform } from "react-native";
+import { phoneEar } from "./ear";
+import { createStored } from "./stored";
 
 // ---------------------------------------------------------------- listening
-const NO_MICROPHONE = "I need the microphone for that. Allow it in your phone's settings.";
-const NO_LANGUAGE =
-  "This phone can't turn that language into text yet. Add it in Google's voice settings, or type.";
-const PROBLEM: Partial<Record<ExpoSpeechRecognitionErrorCode, string>> = {
-  "not-allowed": NO_MICROPHONE,
-  "service-not-allowed": "This phone has no speech recognition switched on. Typing works.",
-  "language-not-supported": NO_LANGUAGE,
-  network: "I need a connection to hear you. Type it, and I'll get it later.",
-};
-/** Pauses, not problems. The recogniser starts again. */
-const PAUSES = new Set<string>(["no-speech", "speech-timeout", "aborted"]);
 const QUIET_AFTER = 3000;
-const DEAF_AFTER = 2000;
-const CONTINUOUS_SINCE = 33;
 
 export interface Listening {
   active: boolean;
@@ -32,16 +16,8 @@ export interface Listening {
 }
 const SILENT: Listening = { active: false, text: "", level: 0, quiet: false, problem: null };
 
-/** Android lists what it can hear from version 13 on. Before that, trying is the only way. */
-async function canHear(lang: string) {
-  try {
-    const { locales } = await Ear.getSupportedLocales({});
-    const base = lang.slice(0, 2).toLowerCase();
-    return !locales.length || locales.some((l) => l.toLowerCase().startsWith(base));
-  } catch {
-    return true;
-  }
-}
+/** What was said and not used yet. It outlives a cancel, the back button and a restart. */
+export const voiceDraft = createStored<VoiceDraft | null>("voice-draft", null);
 
 /** A live transcript that goes on until the user says it's done. */
 export function useListening(
@@ -50,94 +26,70 @@ export function useListening(
   onText: (text: string) => void,
 ) {
   const [state, setState] = useState<Listening>(SILENT);
-  const stopper = useRef<((keep: boolean) => void) | null>(null);
-  useEffect(() => () => stopper.current?.(false), []);
+  const run = useRef<EarRun | null>(null);
+  const busy = useRef(false);
+  const quiet = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(quiet.current);
+      run.current?.cancel();
+    },
+    [],
+  );
+  const deliver = useCallback(
+    (text: string) => {
+      voiceDraft.write(null);
+      if (text) onText(text);
+    },
+    [onText],
+  );
 
   const start = useCallback(async () => {
-    if (stopper.current) return;
+    if (busy.current) return;
+    busy.current = true;
     speaker.stop();
-    const fail = (problem: string) => setState({ ...SILENT, problem });
-    if (!Ear.isRecognitionAvailable())
-      return fail("This phone has no speech recognition. Typing works.");
-    if (!(await Ear.requestPermissionsAsync()).granted) return fail(NO_MICROPHONE);
-    if (!(await canHear(lang))) return fail(NO_LANGUAGE);
-
-    let settled = "";
-    let interim = "";
-    let open = true;
-    let quietTimer: ReturnType<typeof setTimeout> | undefined;
-    const said = () => `${settled} ${interim}`.trim();
-    const settle = () => {
-      settled = said();
-      interim = "";
-    };
+    let heard = "";
     const hush = () => {
-      clearTimeout(quietTimer);
-      quietTimer = setTimeout(() => setState((s) => ({ ...s, quiet: true })), QUIET_AFTER);
+      clearTimeout(quiet.current);
+      quiet.current = setTimeout(() => setState((s) => ({ ...s, quiet: true })), QUIET_AFTER);
     };
-    // Some recognisers stop after a silence and tell nobody. While they work they report the
-    // loudness ten times a second, so a gap means that nobody is listening any more.
-    let pulse: ReturnType<typeof setTimeout> | undefined;
-    const alive = () => {
-      clearTimeout(pulse);
-      pulse = setTimeout(() => Ear.abort(), DEAF_AFTER);
-    };
-    const listen = () => {
-      clearTimeout(pulse);
-      Ear.start({
-        lang,
-        interimResults: true,
-        continuous: Number(Platform.Version) >= CONTINUOUS_SINCE,
-        contextualStrings: [...names],
-        volumeChangeEventOptions: { enabled: true, intervalMillis: 100 },
-      });
-    };
-    const subs = [
-      Ear.addListener("result", ({ isFinal, results }) => {
-        interim = results[0]?.transcript ?? "";
-        if (isFinal) settle();
-        setState((s) => ({ ...s, text: said(), quiet: false }));
-        hush();
-      }),
-      Ear.addListener("volumechange", ({ value }) => {
-        alive();
-        setState((s) => ({ ...s, level: Math.max(0, Math.min(1, value / 10)) }));
-      }),
-      Ear.addListener("error", ({ error }) => {
-        if (PAUSES.has(error)) return;
-        // What was already heard is worth keeping, whatever went wrong after it.
-        const heard = said();
-        finish();
-        fail(PROBLEM[error] ?? "I couldn't hear that. Try again, or type it.");
-        if (heard) onText(heard);
-      }),
-      // Older phones stop on their own after every pause. Keep going until the user says so.
-      Ear.addListener("end", () => {
-        settle();
-        if (open) listen();
-      }),
-      // Nobody expects a phone in their pocket to be listening.
-      AppState.addEventListener("change", (now) => now !== "active" && stopper.current?.(true)),
-    ];
-    const finish = () => {
-      open = false;
-      clearTimeout(quietTimer);
-      clearTimeout(pulse);
-      for (const s of subs) s.remove();
-      stopper.current = null;
-    };
-    stopper.current = (keep) => {
-      finish();
-      Ear.abort();
-      setState(SILENT);
-      const text = said();
-      if (keep && text) onText(text);
-    };
+    run.current = await phoneEar.start(
+      { lang, names },
+      {
+        onText: (text) => {
+          heard = text;
+          voiceDraft.write(text ? { text, at: new Date().toISOString() } : null);
+          setState((s) => ({ ...s, text, quiet: false }));
+          hush();
+        },
+        onLevel: (level) => setState((s) => ({ ...s, level })),
+        onProblem: (problem) => {
+          run.current = null;
+          busy.current = false;
+          clearTimeout(quiet.current);
+          setState({ ...SILENT, problem });
+          // What was already heard is worth keeping, whatever went wrong after it.
+          if (heard) deliver(heard);
+        },
+      },
+    );
+    if (!run.current) return;
     setState({ ...SILENT, active: true });
-    listen();
     hush();
-  }, [lang, names, onText]);
-  const stop = useCallback((keep = true) => stopper.current?.(keep), []);
+  }, [lang, names, deliver]);
+  const stop = useCallback(
+    async (keep = true) => {
+      const now = run.current;
+      run.current = null;
+      busy.current = false;
+      clearTimeout(quiet.current);
+      setState(SILENT);
+      if (!now) return;
+      if (keep) deliver(await now.stop());
+      else now.cancel();
+    },
+    [deliver],
+  );
   return { ...state, start, stop };
 }
 

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import logging
+import re
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 from uuid import UUID
@@ -20,7 +22,33 @@ from . import audit, clock, queue, runs
 from .entities import USER, By
 
 log = logging.getLogger("alita")
-SOURCE_CHARS = 5000
+QUESTION_CHARS = 2000
+
+
+@dataclass(frozen=True, slots=True)
+class Depth:
+    """How much reading a question gets. It is one model call either way."""
+
+    pages: int
+    chars: int  # of each page
+    findings: int
+    words: int  # of the summary
+
+
+SHORT = Depth(5, 5_000, 6, 120)
+THOROUGH = Depth(10, 9_000, 14, 300)
+WIDE = re.compile(
+    r"\b(compar\w*|versus|vs|difference|pros and cons|trade-?offs?|options|alternatives"
+    r"|thorough\w*|in depth|detail\w*|deep(?:er)?|comprehensive\w*|everything|overview"
+    r"|history|state of|research)\b",
+    re.I,
+)
+
+
+def depth(question: str) -> Depth:
+    """A comparison or a big question reads more than a fact does."""
+    wide = WIDE.search(question) or question.count("?") > 1 or len(question.split()) > 40
+    return THOROUGH if wide else SHORT
 
 
 class Found(BaseModel):
@@ -35,7 +63,7 @@ class Synthesis(BaseModel):
 
 
 def ask(tx: Tx, question: str, by: By = USER) -> Row:
-    text = redact(question.strip()[:500])[0]
+    text = redact(question.strip()[:QUESTION_CHARS])[0]
     row = tx.one(
         "insert into research_items (user_id, question) values (%(uid)s, %(q)s) returning *",
         {"q": text},
@@ -93,7 +121,8 @@ def run(user_id: UUID, item_id: str) -> str | None:
             return None
         _save(tx, item_id, status="running")
     question = row["question"]
-    pages = search.gather(question)
+    much = depth(question)
+    pages = search.gather(question, much.pages)
     sources = [
         {"id": f"S{i}", "title": p.title, "url": p.url, "limited": p.limited}
         for i, p in enumerate(pages, 1)
@@ -102,13 +131,21 @@ def run(user_id: UUID, item_id: str) -> str | None:
         text = "I couldn't find a source I trust for this, so I'd rather not guess."
         return _finish(user_id, item_id, question, text, [], [], 0)
     blocks = "\n\n".join(
-        f"[{s['id']}] {p.title} ({p.url})\n{p.text[:SOURCE_CHARS]}"
+        f"[{s['id']}] {p.title} ({p.url})\n{p.text[: much.chars]}"
         for s, p in zip(sources, pages, strict=True)
     )
     try:
         out = gateway.generate(
             "research",
-            prompt.fill("research", {"question": question, "sources": blocks}),
+            prompt.fill(
+                "research",
+                {
+                    "question": question,
+                    "sources": blocks,
+                    "words": str(much.words),
+                    "findings": str(much.findings),
+                },
+            ),
             Synthesis,
         )
     except gateway.AiUnavailable as exc:
@@ -126,7 +163,7 @@ def run(user_id: UUID, item_id: str) -> str | None:
     known = {s["id"] for s in sources}
     findings = [
         {"claim": f.claim, "source_ids": [i for i in f.source_ids if i in known]}
-        for f in out.findings[:6]
+        for f in out.findings[: much.findings]
     ]
     backed = [f for f in findings if f["source_ids"]]
     summary = out.summary

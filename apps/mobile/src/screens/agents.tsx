@@ -138,6 +138,18 @@ function Instructions({ agent: a }: { agent: Agent }) {
           onChangeText={setText}
         />
       </Field>
+      {a.kept_to.length > 0 && text === saved && (
+        <View style={{ gap: 2 }}>
+          <T size="label" tone="muted">
+            What I hold every plan to
+          </T>
+          {a.kept_to.map((line) => (
+            <T key={line} size="label">
+              {line}
+            </T>
+          ))}
+        </View>
+      )}
       {text !== saved && (
         <Button look="primary" busy={save.isPending} onPress={() => save.mutate()}>
           Save instructions

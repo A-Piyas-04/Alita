@@ -17,7 +17,6 @@ from . import fetch
 log = logging.getLogger("alita")
 LINK = re.compile(r"https://[^\s<>\"')\]]+")
 READABLE = ("text/html", "text/plain", "application/xhtml+xml")
-MAX_PAGES = 5
 STOP = {
     *("what", "which", "who", "when", "where", "why", "how", "the", "and", "are", "was", "does"),
     *("did", "can", "could", "should", "would", "find", "look", "out", "about", "for", "with"),
@@ -67,16 +66,16 @@ def readable(html: str) -> tuple[str, str]:
     return " ".join(parser.title.split()), " ".join(" ".join(parser.parts).split())
 
 
-def gather(question: str) -> list[Source]:
+def gather(question: str, pages: int = 5) -> list[Source]:
     """Never raises: a source that can't be read is simply not a source."""
-    mine = [s for url in LINK.findall(question)[:3] if (s := _page(url.rstrip(".,;")))]
+    mine = [s for url in LINK.findall(question)[:pages] if (s := _page(url.rstrip(".,;")))]
     key = get_settings().tavily_api_key
     if key is not None:
         try:
-            return (mine + _tavily(question, key.get_secret_value()))[:MAX_PAGES]
+            return (mine + _tavily(question, key.get_secret_value(), pages))[:pages]
         except (httpx.HTTPError, KeyError, ValueError) as exc:
             log.warning("search failed: %s", type(exc).__name__)
-    return (mine + _wikipedia(LINK.sub(" ", question)))[:MAX_PAGES]
+    return (mine + _wikipedia(LINK.sub(" ", question), pages))[:pages]
 
 
 def _page(url: str) -> Source | None:
@@ -88,11 +87,11 @@ def _page(url: str) -> Source | None:
     return Source(title or page.url, page.url, text, limited=True) if text else None
 
 
-def _tavily(question: str, key: str) -> list[Source]:
+def _tavily(question: str, key: str, pages: int) -> list[Source]:
     response = httpx.post(
         "https://api.tavily.com/search",
         headers={"Authorization": f"Bearer {key}"},
-        json={"query": question[:400], "search_depth": "basic", "max_results": MAX_PAGES},
+        json={"query": question[:400], "search_depth": "basic", "max_results": pages},
         timeout=15,
     )
     response.raise_for_status()
@@ -108,14 +107,14 @@ def keywords(question: str) -> str:
     return " ".join(words[:8]) or question[:80]
 
 
-def _wikipedia(question: str) -> list[Source]:
+def _wikipedia(question: str, pages: int) -> list[Source]:
     params: dict[str, Any] = {
         "action": "query",
         "format": "json",
         "formatversion": 2,
         "generator": "search",
         "gsrsearch": keywords(question),
-        "gsrlimit": 3,
+        "gsrlimit": min(pages, 6),
         "prop": "extracts",
         "explaintext": 1,
         "exlimit": "max",
@@ -129,11 +128,11 @@ def _wikipedia(question: str) -> list[Source]:
             timeout=10,
         )
         response.raise_for_status()
-        pages = response.json().get("query", {}).get("pages", [])
+        found = response.json().get("query", {}).get("pages", [])
     except (httpx.HTTPError, ValueError) as exc:
         log.warning("wikipedia failed: %s", type(exc).__name__)
         return []
-    pages.sort(key=lambda p: p.get("index", 99))
+    found.sort(key=lambda p: p.get("index", 99))
     return [
         Source(
             f"{p['title']} (Wikipedia)",
@@ -141,6 +140,6 @@ def _wikipedia(question: str) -> list[Source]:
             p["extract"],
             limited=True,
         )
-        for p in pages
+        for p in found
         if p.get("extract")
     ]

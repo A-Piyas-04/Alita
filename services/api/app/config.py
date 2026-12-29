@@ -23,6 +23,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ENV_FILE, env_ignore_empty=True, extra="ignore")
 
     vercel: bool = Field(False, validation_alias="VERCEL")
+    # Set in the Docker image: reachable from outside, so just as strict as on Vercel.
+    always_on: bool = Field(False, validation_alias="ALITA_ALWAYS_ON")
 
     gemini_api_key: SecretStr | None = None
     gemini_model_main: str = "gemini-3.5-flash-lite"
@@ -72,7 +74,7 @@ class Settings(BaseSettings):
     def _complete_when_hosted(self) -> Settings:
         self.supabase_url = self.supabase_url.rstrip("/")
         self.api_url = self.api_url.rstrip("/")
-        if not self.vercel:
+        if not (self.vercel or self.always_on):
             return self
         missing = [
             name

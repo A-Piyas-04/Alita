@@ -349,7 +349,8 @@ def _write(
                  external_etag, status, source, external_id, flexibility, external_calendar,
                  read_only)
                select %(uid)s, %(title)s, %(starts)s, %(ends)s, %(all_day)s, %(location)s,
-                 %(notes)s, %(etag)s, %(status)s, %(source)s, %(ext)s, %(flex)s, %(cal)s, %(read_only)s
+                 %(notes)s, %(etag)s, %(status)s, %(source)s, %(ext)s, %(flex)s, %(cal)s,
+                 %(read_only)s
                where not exists (select 1 from events where user_id = %(uid)s
                  and external_id = %(ext)s and source = any(array[%(source)s, 'alita']))""",
             values,

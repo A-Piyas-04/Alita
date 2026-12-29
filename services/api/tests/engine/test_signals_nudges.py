@@ -1,7 +1,9 @@
+from dataclasses import replace
 from datetime import date, time, timedelta
 
 import pytest
 
+from app.engine import nudges
 from app.engine.nudges import (
     Candidate,
     NudgePrefs,
@@ -212,3 +214,20 @@ def test_batching():
 )
 def test_knows_what_was_already_said(title: str, text: str, said: bool) -> None:
     assert names(title, text) is said
+
+
+def test_what_was_asked_for_is_never_swallowed_by_the_cap():
+    for kind in nudges.REQUESTED:
+        asked = Candidate(kind, "planning", "normal", "t1")
+        assert judge(asked, P, sent(30), NOW).action == "send"
+    # And it leaves the day's room to her own news.
+    mine = [Sent(NOW - timedelta(minutes=i), False, None, "event_reminder") for i in range(9)]
+    assert judge(cand(), P, mine, NOW).action == "send"
+
+
+def test_a_reminder_for_an_exact_time_comes_at_that_time():
+    night = NOW + timedelta(hours=17)
+    exact = Candidate("reminder", "planning", "normal", None)
+    assert judge(exact, replace(P, paused_until=night + timedelta(days=1)), [], night).action == (
+        "send"
+    )

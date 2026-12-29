@@ -12,8 +12,9 @@ from ..agents.registry import AGENTS, BY_SLUG
 from ..ai.redact import redact
 from ..auth import CurrentUser
 from ..db import Row, Tx, user_tx
+from ..engine import wishes
 from ..errors import ApiError
-from ..services import activity, approvals, audit, drafts
+from ..services import activity, approvals, audit, drafts, queue
 from .common import Cursor, Limit, decode_cursor, next_cursor
 
 router = APIRouter(tags=["trust"])
@@ -93,7 +94,7 @@ def update_agent(slug: m.AgentSlug, body: m.AgentPatch, user: CurrentUser) -> m.
             )
             audit.record(tx, actor="user", action="agent.update", summary=what)
             if slug == "planning":
-                replan.soon(tx)
+                queue.adapt_soon(tx)
         return next(a for a in _agents(tx) if a.slug == slug)
 
 

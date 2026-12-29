@@ -120,12 +120,14 @@ export function TaskList() {
   const tasks = useOpenTasks();
   const life = useLife().data;
   const [area, setArea] = useState("");
+  // Whatever filters the list stays in sight, however short the list gets.
+  const filtered = area !== "";
   const [finished, setFinished] = useState(false);
   const today = todayKey(now, tz);
   return (
     <div className="max-w-3xl">
       <QuickAdd />
-      {!!life?.areas.length && (tasks.data?.length ?? 0) > 8 && (
+      {!!life?.areas.length && (filtered || (tasks.data?.length ?? 0) > 8) && (
         <Select
           aria-label="Show tasks from"
           className="mb-4 sm:w-60"
@@ -146,7 +148,13 @@ export function TaskList() {
         {(all) => {
           const list = all.filter((t) => !area || t.area_id === area).sort(byUrgency);
           if (!list.length)
-            return <Empty>Nothing open here. Add something above, or just tell me about it.</Empty>;
+            return filtered ? (
+              <Empty action={<Button onClick={() => setArea("")}>Show all areas</Button>}>
+                Nothing open in this area.
+              </Empty>
+            ) : (
+              <Empty>Nothing open here. Add something above, or just tell me about it.</Empty>
+            );
           return (
             <div className="space-y-6">
               {GROUPS.map((g) => {

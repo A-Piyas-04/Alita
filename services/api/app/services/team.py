@@ -49,29 +49,12 @@ ABOUT = {
     "communication": r"promis|client|boss|manager|colleague|tell (?:him|her|them)|reply|email|wait",
     "memory": r"always|never|usually|again|remember|last time|every time|why do i|how am i",
 }
-# A day or a life at stake, rather than one thing to write down.
-BROAD = re.compile(
-    r"\b(?:plan (?:my|the|a|out)|my (?:week|month|day|life|time|schedule)|organi[sz]e"
-    r"|sort (?:it|this|out)|figure out|overwhelm\w*|too much|so much|stuck|burn\w* ?out"
-    r"|priorit\w+|should i|what do you think|what would you|how (?:do|can|should|would) i"
-    r"|advi[cs]e|suggest\w*|rearrang\w*|re-?plan|juggl\w*|balance|catch up|fall\w* behind"
-    r"|tired|exhaust\w*|worn out|no energy|can'?t (?:cope|keep up|do this)|(?:not|n't) sle\w+"
-    r"|where do i (?:start|begin)|analy[sz]e|look at (?:everything|my)|help me)\b",
-    re.IGNORECASE,
-)
-LONG = 60  # words: someone pouring out their head
 
 
 @dataclass(frozen=True, slots=True)
 class View:
     agent: str
     advice: Advice
-
-
-def deserves(message: str, harder: bool = False) -> bool:
-    """Obvious cases go to the team at once. For the rest ALITA can ask for them herself."""
-    words = message.split()
-    return harder or len(words) >= LONG or (len(words) >= 5 and bool(BROAD.search(message)))
 
 
 def pick(message: str, enabled: Mapping[str, object], first: str | None = None) -> list[str]:

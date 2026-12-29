@@ -267,6 +267,8 @@ export function createCalls(api: Api) {
     googleStart: () => unwrap(api.GET("/v1/integrations/google/start")),
     disconnect: (provider: "google_calendar" | "ics") =>
       unwrap(api.DELETE("/v1/integrations/{provider}", { params: { path: { provider } } })),
+    chooseCalendars: (ids: string[]) =>
+      unwrap(api.PUT("/v1/integrations/google/calendars", { body: { ids } })),
     syncNow: () => unwrap(api.POST("/v1/integrations/sync")),
   };
 }

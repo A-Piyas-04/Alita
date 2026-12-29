@@ -96,6 +96,8 @@ export function TaskList() {
   const waiting = newTasks.useValue();
   const areas = useLife().data?.areas.filter((a) => !a.archived_at) ?? [];
   const [area, setArea] = useState("");
+  // Whatever filters the list stays in sight, however short the list gets.
+  const filtered = area !== "";
   const [finished, setFinished] = useState(false);
   const today = todayKey(now, tz);
   return (
@@ -115,7 +117,7 @@ export function TaskList() {
           </List>
         </Section>
       )}
-      {areas.length > 0 && (tasks.data?.length ?? 0) > 8 && (
+      {areas.length > 0 && (filtered || (tasks.data?.length ?? 0) > 8) && (
         <Select
           bare
           label="Show tasks from"
@@ -131,7 +133,11 @@ export function TaskList() {
         {(all) => {
           const list = all.filter((t) => !area || t.area_id === area).sort(byUrgency);
           if (!list.length)
-            return waiting.length ? null : (
+            return filtered ? (
+              <Empty action={<Button onPress={() => setArea("")}>Show all areas</Button>}>
+                Nothing open in this area.
+              </Empty>
+            ) : waiting.length ? null : (
               <Empty>Nothing open here. Add something above, or just tell me about it.</Empty>
             );
           return (

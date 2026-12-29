@@ -370,6 +370,7 @@ class Event(EventFields, Row):
     starts_at: datetime
     ends_at: datetime
     source: Literal["alita", "google", "ics"]
+    read_only: bool
 
 
 class BlockPatch(In):

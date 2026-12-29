@@ -8,6 +8,7 @@ import {
   keys,
   longDay,
   monthName,
+  newEventAt,
   span,
   todayKey,
   weekday,
@@ -46,6 +47,8 @@ export function PlannerScreen() {
   useOpenFromLink();
   const open = useDialog();
   const [view, setView] = useTab(VIEWS);
+  const tz = useTz();
+  const [picked, setPicked] = useState<string | null>(null);
   const today = usePlanToday("today");
   const tomorrow = usePlanToday("tomorrow");
   const week = usePlanToday("week");
@@ -78,7 +81,12 @@ export function PlannerScreen() {
                     ? { kind: "promise" }
                     : view === "tasks"
                       ? { kind: "task" }
-                      : { kind: "event" },
+                      : {
+                          kind: "event",
+                          draft: {
+                            starts_at: newEventAt(picked ?? todayKey(new Date(), tz), tz),
+                          },
+                        },
                 )
               }
             >
@@ -96,7 +104,7 @@ export function PlannerScreen() {
         <Tabs label="View" value={view} onChange={setView} options={VIEWS} />
       </div>
       <Swap id={view} order={VIEWS.findIndex((v) => v.value === view)}>
-        {view === "calendar" && <Calendar />}
+        {view === "calendar" && <Calendar picked={picked} setPicked={setPicked} />}
         {view === "tasks" && <TaskList />}
         {view === "promises" && <PromiseList />}
       </Swap>
@@ -119,12 +127,17 @@ function useWidth() {
 const RAIL = 176;
 const dayOrder = (day: string) => Date.parse(day) / 86_400_000;
 
-function Calendar() {
+function Calendar({
+  picked,
+  setPicked,
+}: {
+  picked: string | null;
+  setPicked: (day: string | null) => void;
+}) {
   const tz = useTz();
   const today = todayKey(useNow(), tz);
   const weekend = useMe().data?.weekend_days ?? [6, 7];
   const [ref, width] = useWidth();
-  const [picked, setPicked] = useState<string | null>(null);
   const day = picked ?? today;
   // The week starts right after the weekend, wherever the weekend is.
   const firstDay = (Math.max(...weekend.filter((d) => !weekend.includes((d % 7) + 1)), 0) % 7) + 1;

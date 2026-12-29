@@ -19,6 +19,7 @@ from ..ai.redact import redact
 from ..ai.schemas import CheckIn, PlanMove, TaskUpdate, TurnResult
 from ..config import get_settings
 from ..db import Row, Tx, user_tx
+from ..engine import routing
 from ..engine.dates import clock_text
 from ..engine.templates import OFFLINE_REPLY, queued_reply
 from ..errors import ApiError, not_found
@@ -30,8 +31,8 @@ STUCK = timedelta(minutes=3)
 LONGEST_WAIT = timedelta(days=14)
 # After this many seconds, what there is has to do: the host ends a request after 120.
 SECOND_THOUGHTS = 40
-SUMMARISE_AFTER = 30
-KEEP_VERBATIM = context.HISTORY
+SUMMARISE_AFTER = 32
+KEEP_VERBATIM = 16
 CONFUSED = (
     "I got tangled up on that one and changed nothing. Could you say it another way, "
     "maybe one thing at a time?"
@@ -418,6 +419,7 @@ def answer(
     now = clock.now()
     text = row["content"]
     vector = gateway.embed_query(text)
+    path = routing.route(text, think_harder)
     with user_tx(user_id) as tx:
         profile = world.profile(tx)
         enabled = runs.enabled_agents(tx)
@@ -433,6 +435,7 @@ def answer(
             vector=vector,
             now=now,
             written_at=row["written_at"],
+            wide=path.wide,
         )
     first = agent or (thread["agent"] if thread else None)
     parts = prompt.fragments(enabled, first)
@@ -463,7 +466,7 @@ def answer(
         )
 
     can_ask = team.available()
-    if can_ask and team.deserves(text, think_harder):
+    if can_ask and path.team:
         gather()
     result = think(think_harder)
     if result is not None and result.needs_team and can_ask and not views and not hurry():

@@ -6,8 +6,10 @@ import {
   clock,
   dayKey,
   fromLocal,
+  isReadOnly,
   keys,
   minutesBetween,
+  newEventAt,
   todayKey,
   when,
 } from "@alita/api-client";
@@ -44,7 +46,7 @@ export function EventDialog({ id, event, draft, onClose }: Props & { id?: string
 }
 
 const One = (props: Props) =>
-  props.event?.source === "ics" ? <Fixed event={props.event} /> : <EventForm {...props} />;
+  props.event && isReadOnly(props.event) ? <Fixed event={props.event} /> : <EventForm {...props} />;
 
 function Fixed({ event }: { event: CalendarEvent }) {
   const tz = useTz();
@@ -56,8 +58,7 @@ function Fixed({ event }: { event: CalendarEvent }) {
       </T>
       {event.location && <T tone="muted">{event.location}</T>}
       <T size="label" tone="muted" style={{ paddingTop: 8 }}>
-        This comes from your calendar link, which is read-only. Change it in the calendar it lives
-        in.
+        This comes from a calendar I can only read. Change it in the calendar it lives in.
       </T>
     </Stack>
   );
@@ -70,10 +71,7 @@ function EventForm({ event, draft, onClose }: Props) {
   const tz = useTz();
   const people = (useLife().data?.people ?? []).filter((p) => !p.archived_at);
   const [start] = useState<EventIn>(() => {
-    const from =
-      event?.starts_at ??
-      draft?.starts_at ??
-      fromLocal(addDays(todayKey(new Date(), tz), 1), "10:00", tz);
+    const from = event?.starts_at ?? draft?.starts_at ?? newEventAt(todayKey(new Date(), tz), tz);
     return {
       title: event?.title ?? draft?.title ?? "",
       starts_at: from,
@@ -128,6 +126,7 @@ function EventForm({ event, draft, onClose }: Props) {
         <>
           <MomentInput
             label="Starts"
+            required
             tz={tz}
             value={form.starts_at}
             onChange={(v) => v && set({ starts_at: v, ends_at: lasting(v, minutes) })}

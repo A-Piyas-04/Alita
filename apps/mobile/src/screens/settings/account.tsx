@@ -7,7 +7,7 @@ import { T } from "@/components/text";
 import { useToast } from "@/components/toast";
 import { Button, Field, Input, Stack, Wrap } from "@/components/ui";
 import { calls } from "@/lib/data";
-import { signOut } from "@/lib/session";
+import { signOut, unsent } from "@/lib/session";
 import type { Part } from "@/lib/save";
 
 const WORDS = "delete everything";
@@ -32,6 +32,7 @@ export function AccountPart({ me }: Part) {
   const toast = useToast();
   const [typed, setTyped] = useState("");
   const [leaving, setLeaving] = useState(false);
+  const [losing, setLosing] = useState(0);
   const fail = (error: unknown) => toast({ text: messageOf(error), bad: true });
   const save = useMutation({ mutationFn: shareExport, onError: fail });
   const leave = useMutation({ mutationFn: calls.leave, onSuccess: signOut, onError: fail });
@@ -46,8 +47,24 @@ export function AccountPart({ me }: Part) {
         <Button busy={save.isPending} onPress={() => save.mutate()}>
           Download everything
         </Button>
-        <Button onPress={() => void signOut()}>Sign out</Button>
+        <Button onPress={() => (unsent() ? setLosing(unsent()) : void signOut())}>Sign out</Button>
       </Wrap>
+      {losing > 0 && (
+        <Stack gap={12}>
+          <T accessibilityLiveRegion="polite">
+            {losing === 1 ? "One thing you wrote hasn’t" : `${losing} things you wrote haven’t`}{" "}
+            reached me yet. Signing out deletes {losing === 1 ? "it" : "them"} from this phone.
+          </T>
+          <Wrap>
+            <Button small onPress={() => setLosing(0)}>
+              Stay signed in
+            </Button>
+            <Button small look="danger" onPress={() => void signOut()}>
+              Sign out anyway
+            </Button>
+          </Wrap>
+        </Stack>
+      )}
       <T size="label" tone="faint">
         Signed in as {me.email}
       </T>

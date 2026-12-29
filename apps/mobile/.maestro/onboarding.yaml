@@ -18,7 +18,7 @@ appId: app.alita.mobile
 - takeScreenshot: 0-sign-up
 - tapOn: "Create account"
 - extendedWaitUntil:
-    visible: ".*Four quick things.*"
+    visible: ".*Three quick things.*"
     timeout: 60000
 - takeScreenshot: 0-welcome
 - scrollUntilVisible:

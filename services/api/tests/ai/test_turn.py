@@ -14,6 +14,7 @@ from app.ai import gateway, ledger
 from app.ai.fake import FakeProvider
 from app.ai.gateway import QuotaError, TemporaryError
 from app.jobs import worker
+from app.models import MESSAGE_CHARS
 from tests.conftest import Person, dhaka
 
 DUMP = (
@@ -348,12 +349,12 @@ def test_too_many_messages_a_minute(a: Person, fake: FakeProvider) -> None:
 
 
 def test_long_bangla_voice_dumps_fit(a: Person, fake: FakeProvider) -> None:
-    text = ("আগামীকাল সকালে রাফিকে ফোন করতে হবে। " * 200)[:4000]
+    text = ("আগামীকাল সকালে রাফিকে ফোন করতে হবে। " * 600)[:MESSAGE_CHARS]
     fake.script(turn("ঠিক আছে।"))
     out = a.say(text, input_mode="voice")
     assert out["reply"]["content"] == "ঠিক আছে।"
     assert text.strip() in fake.prompts[0]
-    body = {"text": "x" * 4001, "client_message_id": str(uuid4())}
+    body = {"text": "x" * (MESSAGE_CHARS + 1), "client_message_id": str(uuid4())}
     a.post("/chat", body, expect=422)
 
 

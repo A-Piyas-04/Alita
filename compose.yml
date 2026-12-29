@@ -1,0 +1,25 @@
+# The API and its worker, always on, on a computer of your own: `docker compose up -d --build`.
+# They start again with Docker and after a crash. The settings come from .env, next to this file.
+# Needs a hosted Supabase in DATABASE_URL and SUPABASE_URL. See docs/09-DEPLOYMENT.md.
+services:
+  api:
+    build: services/api
+    env_file: .env
+    ports: ["8000:8000"]
+    restart: unless-stopped
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request as u; u.urlopen('http://localhost:8000/health')",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+  worker:
+    build: services/api
+    env_file: .env
+    command: ["python", "-m", "app.jobs.serve"]
+    restart: unless-stopped

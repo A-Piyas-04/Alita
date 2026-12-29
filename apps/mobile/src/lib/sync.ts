@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useToast } from "@/components/toast";
 import { PLAN, useRefresh } from "./data";
+import { answers, tellAnswers } from "./notifications";
 import { useOnline } from "./online";
 import { flushTasks, outbox } from "./outbox";
 import { useDelivery } from "./thread";
@@ -18,6 +19,10 @@ export function useOutboxes() {
   useEffect(() => {
     if (!online) return;
     const flush = async () => {
+      if (answers.read().length) {
+        await tellAnswers();
+        await refresh(...PLAN, "activity");
+      }
       for (const w of outbox.read())
         if (w.state === "waiting" || (w.state === "sending" && w.at < started)) await go(w);
       const { sent, refused } = await flushTasks();

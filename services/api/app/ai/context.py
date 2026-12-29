@@ -19,9 +19,15 @@ from ..engine.recovery import Recovery, recover
 from ..engine.types import Task, World
 from ..services import approvals, followup, memories, questions, world
 
+# How much a turn gets to see. The model could take far more. What limits it is the free tier's
+# tokens per minute, so a plain message stays small and a big question may look wider.
 MAX_CHARS = 24_000
+WIDE_CHARS = 60_000
 HELD_UP = timedelta(minutes=30)
-HISTORY = 12
+HISTORY = 48  # what is older is in the summary
+LATEST = 4  # the last few messages are shown nearly whole, so "the second one" can be found
+LATEST_CHARS = 3_000
+OLDER_CHARS = 600
 WEEKDAY = "%a %d %b"
 
 
@@ -487,14 +493,17 @@ def _history(tx: Tx, conversation_id: Any, before_message: Any) -> tuple[str, li
         {"id": conversation_id},
     )
     rows = tx.all(
-        """select role, content, cards from messages
-           where conversation_id = %(id)s and user_id = %(uid)s and id is distinct from %(self)s
-             and status = 'complete' order by created_at desc, id limit %(n)s""",
+        """select m.role, m.content, m.cards from messages m
+           join conversations c on c.id = m.conversation_id
+           where c.id = %(id)s and m.user_id = %(uid)s and m.id is distinct from %(self)s
+             and m.status = 'complete'
+             and (c.summarized_until is null or m.created_at > c.summarized_until)
+           order by m.created_at desc, m.id limit %(n)s""",
         {"id": conversation_id, "self": before_message, "n": HISTORY},
     )
     lines = []
-    for r in reversed(rows):
-        said = _one_line(r["content"], 600)
+    for i, r in reversed(list(enumerate(rows))):
+        said = _one_line(r["content"], LATEST_CHARS if i < LATEST else OLDER_CHARS)
         asked = [c["title"] for c in r["cards"] or [] if c.get("type") == "question"]
         said += "".join(f" [You asked: {_one_line(q, 200)}]" for q in asked)
         lines.append(f"{'User' if r['role'] == 'user' else 'ALITA'}: {said}")
@@ -511,6 +520,7 @@ def build(
     vector: Sequence[float] | None,
     now: datetime,
     written_at: datetime | None = None,
+    wide: bool = False,
 ) -> Context:
     b = _Builder(tx, now)
     b.week()
@@ -527,7 +537,7 @@ def build(
     b.unknowns()
     summary, history = _history(tx, conversation_id, message_id)
     lead = b.waited(written_at or now) + _answering(tx, message_id)
-    data = _assemble(b, summary, history)
+    data = _assemble(b, summary, history, WIDE_CHARS if wide else MAX_CHARS)
     heading = f"# NEW MESSAGE ({input_mode})"
     if input_mode == "voice":
         heading = (
@@ -548,7 +558,7 @@ def _answering(tx: Tx, message_id: Any) -> str:
     return f"[This answers your question: “{row['question']}”]\n" if row else ""
 
 
-def _assemble(b: _Builder, summary: str, history: list[str]) -> str:
+def _assemble(b: _Builder, summary: str, history: list[str], limit: int = MAX_CHARS) -> str:
     """Longest lists give way first when the prompt gets too big. The new message never does."""
     sections = [(title, list(lines)) for title, lines in b.sections]
     history = list(history)
@@ -560,7 +570,7 @@ def _assemble(b: _Builder, summary: str, history: list[str]) -> str:
             parts += [f"Summary of earlier messages: {summary}"] if summary else []
             parts += history
         text = "\n".join(parts)
-        if len(text) <= MAX_CHARS:
+        if len(text) <= limit:
             return text
         if len(history) > 4:
             history = history[2:]

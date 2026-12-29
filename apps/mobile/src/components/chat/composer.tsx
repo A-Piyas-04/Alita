@@ -1,21 +1,22 @@
-import { LANGUAGES, withSpoken } from "@alita/api-client";
+import { LANGUAGES, MESSAGE_CHARS, inParts, withSpoken } from "@alita/api-client";
 import * as Haptics from "expo-haptics";
 import { ArrowUp, Check, Sparkles } from "@/components/icons";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking, StyleSheet, TextInput, View } from "react-native";
+import { router } from "expo-router";
 import { composer, focusWish, voiceWish } from "@/lib/ask";
 import { useLife, useMe } from "@/lib/data";
+import { NO_LANGUAGE, NO_MICROPHONE, fetchLanguage } from "@/lib/ear";
 import { useOnline } from "@/lib/online";
 import { FONTS, TOUCH, radius, type, useColors, useDepth } from "@/lib/theme";
 import type { Thread } from "@/lib/thread";
-import { type Listening, speaker, useListening, useSpeaking } from "@/lib/voice";
+import { type Listening, speaker, useListening, useSpeaking, voiceDraft } from "@/lib/voice";
 import { OrbitButton, type OrbitState } from "../orbit";
 import { Sheet } from "../sheet";
 import { useUsage } from "../status";
 import { T } from "../text";
 import { Alert, Button, IconButton, Wrap } from "../ui";
 
-const LONGEST = 4000;
 /** More than this and the recogniser stops caring. */
 const MOST_NAMES = 100;
 
@@ -57,7 +58,7 @@ export function Composer({ thread }: { thread: Thread }) {
     const clean = value.trim();
     if (!clean) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    thread.send(clean.slice(0, LONGEST), { voice, harder });
+    for (const part of inParts(clean)) thread.send(part, { voice, harder });
     setText("");
     setSpoken(false);
     setHarder(false);
@@ -90,18 +91,39 @@ export function Composer({ thread }: { thread: Thread }) {
           : "idle";
   const smart = usage?.models.find((m) => m.role === "smart");
   const canThinkHarder = Boolean(smart?.available) && usage?.status.state === "ready";
-  const left = LONGEST - text.length;
+  const parts = inParts(text).length;
+  const kept = voiceDraft.useValue();
 
   return (
     <View style={styles.around}>
       {listening.problem && (
         <Wrap style={{ alignItems: "center", paddingBottom: 8 }}>
           <Alert>{listening.problem}</Alert>
-          {listening.problem.includes("settings") && (
+          {listening.problem === NO_MICROPHONE && (
             <Button small onPress={() => void Linking.openSettings()}>
               Open settings
             </Button>
           )}
+          {listening.problem === NO_LANGUAGE && <NoLanguage lang={lang} />}
+        </Wrap>
+      )}
+      {!listening.active && kept && (
+        <Wrap style={{ alignItems: "center", paddingBottom: 8 }}>
+          <T size="label" tone="muted" style={{ flexGrow: 1, flexShrink: 1 }}>
+            You said “{kept.text.slice(-120)}” and didn’t send it.
+          </T>
+          <Button
+            small
+            onPress={() => {
+              voiceDraft.write(null);
+              heard.current(kept.text);
+            }}
+          >
+            Bring it back
+          </Button>
+          <Button small look="bare" onPress={() => voiceDraft.write(null)}>
+            Delete it
+          </Button>
         </Wrap>
       )}
       <View style={[styles.box, here ? lit : well]}>
@@ -116,7 +138,6 @@ export function Composer({ thread }: { thread: Thread }) {
           accessibilityLabel="Message to ALITA"
           multiline
           value={text}
-          maxLength={LONGEST}
           maxFontSizeMultiplier={2}
           placeholder="Tell me what's on your plate"
           placeholderTextColor={c.textFaint}
@@ -139,7 +160,7 @@ export function Composer({ thread }: { thread: Thread }) {
           onPress={() => submit(text, spoken)}
         />
       </View>
-      {Boolean(text.trim()) && (canThinkHarder || left < 400) && (
+      {Boolean(text.trim()) && (canThinkHarder || parts > 1) && (
         <Wrap style={{ alignItems: "center", paddingTop: 6 }}>
           {canThinkHarder && (
             <Button
@@ -157,9 +178,9 @@ export function Composer({ thread }: { thread: Thread }) {
               Slower, up to a minute
             </T>
           )}
-          {left < 400 && (
+          {parts > 1 && (
             <T size="caption" tone="muted" num style={{ marginLeft: "auto" }}>
-              {left} characters left
+              Longer than {MESSAGE_CHARS.toLocaleString()} characters, so it goes in {parts} parts
             </T>
           )}
         </Wrap>
@@ -169,17 +190,40 @@ export function Composer({ thread }: { thread: Thread }) {
   );
 }
 
+/** Two ways out: get the language, or speak another one. */
+function NoLanguage({ lang }: { lang: string }) {
+  const [stuck, setStuck] = useState(false);
+  return (
+    <>
+      {!stuck && (
+        <Button small onPress={() => void fetchLanguage(lang).then((ok) => setStuck(!ok))}>
+          Get the language
+        </Button>
+      )}
+      <Button
+        small
+        look="bare"
+        onPress={() => router.push({ pathname: "/settings", params: { tab: "voice" } })}
+      >
+        Use another one
+      </Button>
+    </>
+  );
+}
+
 /** The live transcript, large, with one obvious way to finish. */
 export function ListeningSheet({
   listening: l,
   lang,
 }: {
-  listening: Pick<Listening, "text" | "level" | "quiet"> & { stop: (keep?: boolean) => void };
+  listening: Pick<Listening, "text" | "level" | "quiet"> & {
+    stop: (keep?: boolean) => Promise<void>;
+  };
   lang: string;
 }) {
   const language = LANGUAGES.find((x) => x.code === lang)?.label ?? lang;
   return (
-    <Sheet title="I'm listening" onClose={() => l.stop(false)}>
+    <Sheet title="I'm listening" onClose={() => void l.stop(false)}>
       <T
         accessibilityLiveRegion="polite"
         tone={l.text ? "text" : "faint"}
@@ -194,16 +238,16 @@ export function ListeningSheet({
           level={l.level}
           size={132}
           dial={168}
-          onPress={() => l.stop(true)}
+          onPress={() => void l.stop(true)}
         />
         <T size="label" tone="muted" style={{ textAlign: "center" }}>
           {l.quiet && l.text ? "Finished? Tap Done, or keep talking." : `Listening in ${language}`}
         </T>
         <Wrap>
-          <Button look="primary" onPress={() => l.stop(true)}>
+          <Button look="primary" onPress={() => void l.stop(true)}>
             Done
           </Button>
-          <Button onPress={() => l.stop(false)}>Cancel</Button>
+          <Button onPress={() => void l.stop(false)}>Cancel</Button>
         </Wrap>
       </View>
     </Sheet>

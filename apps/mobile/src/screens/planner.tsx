@@ -4,6 +4,7 @@ import {
   isoWeekday,
   keys,
   longDay,
+  newEventAt,
   span,
   todayKey,
   weekday,
@@ -43,6 +44,8 @@ export function PlannerScreen() {
   useOpenFromLink();
   const open = useDialog();
   const [view, setView] = useState<Showing>("calendar");
+  const tz = useTz();
+  const [picked, setPicked] = useState<string | null>(null);
   const { bottom } = useSafeAreaInsets();
   return (
     <Screen>
@@ -51,7 +54,22 @@ export function PlannerScreen() {
           action={
             <View style={{ flexDirection: "row", gap: 8 }}>
               <Replan />
-              <Button look="primary" small short icon={Plus} onPress={() => open(ADD[view].open)}>
+              <Button
+                look="primary"
+                small
+                short
+                icon={Plus}
+                onPress={() =>
+                  open(
+                    view === "calendar"
+                      ? {
+                          kind: "event",
+                          draft: { starts_at: newEventAt(picked ?? todayKey(new Date(), tz), tz) },
+                        }
+                      : ADD[view].open,
+                  )
+                }
+              >
                 {ADD[view].label}
               </Button>
             </View>
@@ -65,7 +83,7 @@ export function PlannerScreen() {
       </View>
       <Swap id={view} order={VIEWS.findIndex((v) => v.value === view)} style={{ flex: 1 }}>
         {view === "calendar" ? (
-          <Calendar />
+          <Calendar picked={picked} setPicked={setPicked} />
         ) : (
           <ScrollView
             keyboardShouldPersistTaps="handled"
@@ -117,11 +135,16 @@ function Scope({ scope, label, onDone }: (typeof SCOPES)[number] & { onDone: () 
   );
 }
 
-function Calendar() {
+function Calendar({
+  picked,
+  setPicked,
+}: {
+  picked: string | null;
+  setPicked: (day: string | null) => void;
+}) {
   const tz = useTz();
   const today = todayKey(useNow(), tz);
   const weekend = useMe().data?.weekend_days ?? [6, 7];
-  const [picked, setPicked] = useState<string | null>(null);
   const day = picked ?? today;
   // The week starts right after the weekend, wherever the weekend is.
   const firstDay = (Math.max(...weekend.filter((d) => !weekend.includes((d % 7) + 1)), 0) % 7) + 1;

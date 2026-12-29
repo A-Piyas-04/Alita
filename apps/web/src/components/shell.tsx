@@ -28,12 +28,12 @@ const Opening = () => (
 );
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { status } = useSession();
+  const { status, recovering } = useSession();
   const router = useRouter();
   useEffect(() => {
-    if (status === "out") router.replace("/sign-in");
-  }, [status, router]);
-  if (status !== "in") return <Opening />;
+    if (status === "out" || recovering) router.replace("/sign-in");
+  }, [status, recovering, router]);
+  if (status !== "in" || recovering) return <Opening />;
   return (
     <DialogsProvider>
       <Frame>{children}</Frame>

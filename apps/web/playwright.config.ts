@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { API, SECRET, WEB } from "./e2e/env";
+import { API, SECRET, TZ, WEB } from "./e2e/env";
 
 const quiet = { stdout: "ignore", stderr: "pipe", reuseExistingServer: !process.env.CI } as const;
 
@@ -14,7 +14,7 @@ export default defineConfig({
   use: {
     baseURL: WEB,
     actionTimeout: 15_000,
-    timezoneId: "Asia/Dhaka",
+    timezoneId: TZ,
     locale: "en-US",
     // What leaves stays in the picture for a moment. motion.spec.ts looks at that, the rest doesn't wait.
     contextOptions: { reducedMotion: "reduce" },

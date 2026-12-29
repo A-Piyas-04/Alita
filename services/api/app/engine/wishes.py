@@ -15,20 +15,24 @@ from .types import PlanRules
 
 DAY_NAMES = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
 _DAY = r"(?:mon|tues|wednes|thurs|fri|satur|sun)days?|weekends?"
-_CLOCK = r"(?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?\s*(?P<ap>am|pm|a\.m\.|p\.m\.)?(?!\s*(?:min|h\b|hour|%))"
+_CLOCK = (
+    r"(?P<h>\d{1,2})(?:[:.](?P<m>\d{2}))?\s*(?P<ap>am|pm|a\.m\.|p\.m\.)?(?!\s*(?:min|h\b|hour|%))"
+)
 _LENGTH = r"(?P<n>\d{1,3}(?:\.\d)?)[\s-]*(?P<u>minutes?|mins?|m|hours?|hrs?|h)\b"
-_WORK = r"(?:work|tasks?|plan(?:ned)?|schedul\w*|anything|sessions?|blocks?|focus|start)"
+_NO = r"\b(?:no|nothing|not|never|don'?t|avoid)\b[^.;\n]{0,40}?"
 
 BEFORE = re.compile(
-    rf"\b(?:no|nothing|not|never|don'?t|avoid)\b[^.;\n]{{0,40}}?\b(?:before|until|earlier than)\s+{_CLOCK}",
+    rf"{_NO}\b(?:before|until|earlier than)\s+{_CLOCK}",
     re.I,
 )
 START = re.compile(rf"\b(?:start|begin)\b[^.;\n]{{0,20}}?\b(?:at|after|from)\s+{_CLOCK}", re.I)
 AFTER = re.compile(
-    rf"\b(?:no|nothing|not|never|don'?t|avoid)\b[^.;\n]{{0,40}}?\b(?:after|past|later than)\s+{_CLOCK}",
+    rf"{_NO}\b(?:after|past|later than)\s+{_CLOCK}",
     re.I,
 )
-STOP = re.compile(rf"\b(?:stop|finish|end|done)\b[^.;\n]{{0,20}}?\b(?:by|at|before)\s+{_CLOCK}", re.I)
+STOP = re.compile(
+    rf"\b(?:stop|finish|end|done)\b[^.;\n]{{0,20}}?\b(?:by|at|before)\s+{_CLOCK}", re.I
+)
 BREAK = re.compile(
     rf"\b(?:{_LENGTH}[^.;\n]{{0,15}}\b(?:breaks?|gaps?|pauses?|rest)\b"
     rf"|(?:breaks?|gaps?|pauses?|rest)\b[^.;\n]{{0,15}}?(?P<n2>\d{{1,3}})\s*(?P<u2>minutes?|mins?|hours?|h)\b"
@@ -36,7 +40,7 @@ BREAK = re.compile(
     re.I,
 )
 LONGEST = re.compile(
-    rf"\b(?:sessions?|blocks?|sittings?|at a time|in a row|at once|chunks?)\b", re.I
+    r"\b(?:sessions?|blocks?|sittings?|at a time|in a row|at once|chunks?)\b", re.I
 )
 A_DAY = re.compile(r"\b(?:a|per|each|every)\s+day\b|\bdaily\b", re.I)
 AT_MOST = re.compile(

@@ -200,6 +200,13 @@
             ],
             "title": "Extra Instructions"
           },
+          "kept_to": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Kept To",
+            "type": "array"
+          },
           "last_run_at": {
             "anyOf": [
               {
@@ -250,6 +257,7 @@
           "enabled",
           "can_disable",
           "extra_instructions",
+          "kept_to",
           "last_run_at",
           "last_summary"
         ],
@@ -1203,6 +1211,52 @@
         "title": "Body_transcribe",
         "type": "object"
       },
+      "CalendarChoice": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          },
+          "writable": {
+            "title": "Writable",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "on",
+          "writable"
+        ],
+        "title": "CalendarChoice",
+        "type": "object"
+      },
+      "CalendarsIn": {
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 250,
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "CalendarsIn",
+        "type": "object"
+      },
       "Capacity": {
         "properties": {
           "day": {
@@ -1493,7 +1547,7 @@
             "type": "string"
           },
           "text": {
-            "maxLength": 4000,
+            "maxLength": 20000,
             "minLength": 1,
             "title": "Text",
             "type": "string"
@@ -2840,6 +2894,10 @@
             "title": "Person Ids",
             "type": "array"
           },
+          "read_only": {
+            "title": "Read Only",
+            "type": "boolean"
+          },
           "source": {
             "enum": [
               "alita",
@@ -2888,7 +2946,8 @@
           "title",
           "starts_at",
           "ends_at",
-          "source"
+          "source",
+          "read_only"
         ],
         "title": "Event",
         "type": "object"
@@ -3850,6 +3909,14 @@
       },
       "Integration": {
         "properties": {
+          "calendars": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/CalendarChoice"
+            },
+            "title": "Calendars",
+            "type": "array"
+          },
           "label": {
             "anyOf": [
               {
@@ -3908,7 +3975,8 @@
           "status",
           "last_synced_at",
           "last_error",
-          "label"
+          "label",
+          "calendars"
         ],
         "title": "Integration",
         "type": "object"
@@ -7978,6 +8046,16 @@
           "usable_minutes": {
             "title": "Usable Minutes",
             "type": "integer"
+          },
+          "weekly": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Review"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -7985,6 +8063,7 @@
           "greeting",
           "name",
           "brief",
+          "weekly",
           "next",
           "attention",
           "approvals",
@@ -11975,6 +12054,65 @@
           }
         },
         "summary": "List Integrations",
+        "tags": [
+          "integrations"
+        ]
+      }
+    },
+    "/v1/integrations/google/calendars": {
+      "put": {
+        "operationId": "google_calendars",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CalendarsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Integration"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Google Calendars",
         "tags": [
           "integrations"
         ]

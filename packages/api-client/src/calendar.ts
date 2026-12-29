@@ -1,5 +1,5 @@
 import type { Block, CalendarEvent, Planner } from "./types";
-import { addDays, dayKey, localParts } from "./time";
+import { addDays, clock24, dayKey, fromLocal, localParts } from "./time";
 
 export const DAY = 24 * 60;
 export const SNAP = 15;
@@ -87,9 +87,19 @@ export const hhmm = (minutes: number) =>
 export const span = (first: string, days: number) =>
   Array.from({ length: days }, (_, i) => addDays(first, i));
 
+export const isReadOnly = (event: Pick<CalendarEvent, "source" | "read_only">) =>
+  event.source === "ics" || event.read_only;
+
 /** The user can't move what lives in someone else's calendar. */
 export const canMove = (item: Item) =>
-  item.kind === "event" ? item.event.source !== "ics" : item.block.status === "planned";
+  item.kind === "event" ? !isReadOnly(item.event) : item.block.status === "planned";
+
+/** Where a new event starts out: the day that is on the screen, at an hour that isn't over. */
+export function newEventAt(day: string, tz: string, now = new Date()): string {
+  const today = dayKey(now, tz) === day;
+  const hour = Number(clock24(now, tz).slice(0, 2)) + 1;
+  return fromLocal(day, today && hour > 10 ? `${Math.min(hour, 23)}:00` : "10:00", tz);
+}
 
 export const allDay = (events: readonly CalendarEvent[], day: string, tz: string) =>
   events.filter((e) => e.all_day && within(day, e.starts_at, e.ends_at, tz));

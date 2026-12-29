@@ -13,10 +13,19 @@ import { supabase } from "@/lib/supabase";
 import { useScheme } from "@/lib/theme";
 
 const SHORTEST = 8;
+const UNREACHABLE = "I couldn't reach the sign-in server. Check your connection and try again.";
+const WORDS = {
+  in: { title: "Welcome back", go: "Sign in" },
+  new: { title: "Create your account", go: "Create account" },
+  forgot: { title: "Forgot your password?", go: "Send me a link" },
+};
+type Mode = keyof typeof WORDS;
 
 export function SignInScreen() {
   const dark = useScheme() === "dark";
-  const [isNew, setIsNew] = useState(false);
+  const [mode, setMode] = useState<Mode>("in");
+  const isNew = mode === "new";
+  const forgot = mode === "forgot";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -26,7 +35,7 @@ export function SignInScreen() {
   const [shown, setShown] = useState(false);
   const ready =
     /\S+@\S+\.\S+/.test(email.trim()) &&
-    password.length >= (isNew ? SHORTEST : 1) &&
+    (forgot || password.length >= (isNew ? SHORTEST : 1)) &&
     (!isNew || Boolean(name.trim()));
 
   const submit = async () => {
@@ -34,20 +43,29 @@ export function SignInScreen() {
     setBusy(true);
     setError(null);
     setNotice(null);
+    if (forgot) {
+      // The link opens the web app: that is where a new password is chosen.
+      const { error: failed } = await supabase.auth.resetPasswordForEmail(email.trim());
+      setBusy(false);
+      if (failed) setError(SIGN_IN_WORDS[failed.code ?? ""] ?? UNREACHABLE);
+      else setNotice("If there's an account for that address, a link is on its way to it.");
+      return;
+    }
     const who = { email: email.trim(), password };
     const { data, error: failed } = isNew
       ? await supabase.auth.signUp({ ...who, options: { data: { display_name: name.trim() } } })
       : await supabase.auth.signInWithPassword(who);
     setBusy(false);
-    if (failed)
-      setError(
-        SIGN_IN_WORDS[failed.code ?? ""] ??
-          "I couldn't reach the sign-in server. Check your connection and try again.",
-      );
+    if (failed) setError(SIGN_IN_WORDS[failed.code ?? ""] ?? UNREACHABLE);
     else if (!data.session) {
       setNotice("Check your email for a link to confirm your account, then sign in here.");
-      setIsNew(false);
+      setMode("in");
     }
+  };
+  const turn = (to: Mode) => {
+    setMode(to);
+    setError(null);
+    setNotice(null);
   };
   return (
     <SafeAreaView style={{ flex: 1 }}>
@@ -64,7 +82,7 @@ export function SignInScreen() {
             style={{ width: "100%", height: 200 }}
           />
           <T display size="title" accessibilityRole="header">
-            {isNew ? "Create your account" : "Welcome back"}
+            {WORDS[mode].title}
           </T>
           <Plate>
             <Stack>
@@ -89,54 +107,59 @@ export function SignInScreen() {
                   onChangeText={setEmail}
                 />
               </Field>
-              <Field label="Password" hint={isNew ? `At least ${SHORTEST} characters.` : undefined}>
-                <View style={{ justifyContent: "center" }}>
-                  <Input
-                    accessibilityLabel="Password"
-                    autoComplete={isNew ? "new-password" : "current-password"}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    secureTextEntry={!shown}
-                    value={password}
-                    onChangeText={setPassword}
-                    onSubmitEditing={() => void submit()}
-                    style={{ paddingRight: 52 }}
-                  />
-                  <View style={{ position: "absolute", right: 2 }}>
-                    <IconButton
-                      icon={shown ? EyeOff : Eye}
-                      label={shown ? "Hide password" : "Show password"}
-                      onPress={() => setShown(!shown)}
+              {!forgot && (
+                <Field
+                  label="Password"
+                  hint={isNew ? `At least ${SHORTEST} characters.` : undefined}
+                >
+                  <View style={{ justifyContent: "center" }}>
+                    <Input
+                      accessibilityLabel="Password"
+                      autoComplete={isNew ? "new-password" : "current-password"}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      secureTextEntry={!shown}
+                      value={password}
+                      onChangeText={setPassword}
+                      onSubmitEditing={() => void submit()}
+                      style={{ paddingRight: 52 }}
                     />
+                    <View style={{ position: "absolute", right: 2 }}>
+                      <IconButton
+                        icon={shown ? EyeOff : Eye}
+                        label={shown ? "Hide password" : "Show password"}
+                        onPress={() => setShown(!shown)}
+                      />
+                    </View>
                   </View>
-                </View>
-              </Field>
+                </Field>
+              )}
               {error && <Alert>{error}</Alert>}
               {notice && <Alert tone="muted">{notice}</Alert>}
               <Button look="primary" disabled={!ready} busy={busy} onPress={() => void submit()}>
-                {isNew ? "Create account" : "Sign in"}
+                {WORDS[mode].go}
               </Button>
             </Stack>
           </Plate>
-          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
-            <T size="label" tone="muted">
-              {isNew ? "Already have an account?" : "First time here?"}
-            </T>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setIsNew(!isNew);
-                setError(null);
-              }}
-              style={{ minHeight: 48, justifyContent: "center" }}
-            >
-              <T size="label" weight="500" style={{ textDecorationLine: "underline" }}>
-                {isNew ? "Sign in" : "Create an account"}
-              </T>
-            </Pressable>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 20 }}>
+            {mode !== "in" && <Turn onPress={() => turn("in")}>Sign in</Turn>}
+            {mode !== "new" && <Turn onPress={() => turn("new")}>Create an account</Turn>}
+            {mode === "in" && <Turn onPress={() => turn("forgot")}>Forgot your password?</Turn>}
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
+
+const Turn = ({ children, onPress }: { children: string; onPress: () => void }) => (
+  <Pressable
+    accessibilityRole="button"
+    onPress={onPress}
+    style={{ minHeight: 48, justifyContent: "center" }}
+  >
+    <T size="label" weight="500" style={{ textDecorationLine: "underline" }}>
+      {children}
+    </T>
+  </Pressable>
+);

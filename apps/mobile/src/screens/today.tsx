@@ -99,6 +99,7 @@ function Day({ day }: { day: Today }) {
       )}
       {question && <Curious question={question} />}
       {day.next.length > 0 && <Offer />}
+      {day.weekly && <YourWeek review={day.weekly} />}
       {day.suggestion && (
         <Section title="ALITA suggests">
           <Plate>
@@ -107,6 +108,39 @@ function Day({ day }: { day: Today }) {
         </Section>
       )}
     </View>
+  );
+}
+
+/** The review of the week, while it is news. After that it is under Activity. */
+function YourWeek({ review }: { review: Review }) {
+  const [all, setAll] = useState(false);
+  return (
+    <Section title="Your week">
+      <Plate>
+        <View style={{ gap: 12 }}>
+          <T weight="500">{review.headline}</T>
+          <T num numberOfLines={all ? undefined : 3}>
+            {review.body}
+          </T>
+          {all && review.next_week_focus.length > 0 && (
+            <View style={{ gap: 4 }}>
+              <T size="label" tone="muted">
+                Next week
+              </T>
+              {review.next_week_focus.map((f) => (
+                <T key={f}>{f}</T>
+              ))}
+            </View>
+          )}
+          <Wrap>
+            <Button small look="bare" onPress={() => setAll(!all)}>
+              {all ? "Show less" : "Read all of it"}
+            </Button>
+            <Listen brief={review} />
+          </Wrap>
+        </View>
+      </Plate>
+    </Section>
   );
 }
 

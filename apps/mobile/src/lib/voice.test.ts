@@ -1,6 +1,8 @@
 import { act, renderHook } from "@testing-library/react-native";
 import { ExpoSpeechRecognitionModule as Ear } from "expo-speech-recognition";
-import { useListening } from "./voice";
+import { AppState } from "react-native";
+import { activateKeepAwakeAsync } from "expo-keep-awake";
+import { useListening, voiceDraft } from "./voice";
 
 const mockHeard = new Map<string, (event: unknown) => void>();
 jest.mock("expo-speech-recognition", () => ({
@@ -15,6 +17,10 @@ jest.mock("expo-speech-recognition", () => ({
       return { remove: () => mockHeard.delete(name) };
     }),
   },
+}));
+jest.mock("expo-keep-awake", () => ({
+  activateKeepAwakeAsync: jest.fn(async () => undefined),
+  deactivateKeepAwake: jest.fn(async () => undefined),
 }));
 jest.mock("expo-speech", () => ({
   stop: jest.fn(),
@@ -35,6 +41,7 @@ async function listen(lang = "en-US") {
 
 beforeEach(() => {
   mockHeard.clear();
+  voiceDraft.write(null);
   jest.clearAllMocks();
 });
 
@@ -57,6 +64,7 @@ test("a pause doesn't cut anyone off", async () => {
   await emit("error", { error: "no-speech" });
   await emit("end");
   expect(Ear.start).toHaveBeenCalledTimes(2);
+  expect(activateKeepAwakeAsync).toHaveBeenCalled();
   await result("second");
   expect(now()).toMatchObject({ active: true, text: "First second" });
   expect(onText).not.toHaveBeenCalled();
@@ -83,11 +91,53 @@ test("a recogniser that falls silent without saying so is woken up", async () =>
   }
 });
 
-test("cancelling keeps nothing", async () => {
+test("a recogniser that never starts is woken up, and then given up on aloud", async () => {
+  jest.useFakeTimers();
+  try {
+    const { now, onText } = await listen();
+    await result("Before it died");
+    for (let i = 0; i < 4; i += 1) {
+      await act(async () => jest.advanceTimersByTime(6000));
+      await emit("end");
+    }
+    expect(Ear.abort).toHaveBeenCalledTimes(4);
+    await act(async () => jest.advanceTimersByTime(6000));
+    expect(now().problem).toMatch(/microphone went quiet/);
+    expect(onText).toHaveBeenCalledWith("Before it died");
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test("another app in front doesn't end it: listening goes on when ALITA is back", async () => {
+  const turned: ((state: string) => void)[] = [];
+  const listenTo = (_: string, run: (state: string) => void) => {
+    turned.push(run);
+    return { remove: jest.fn() };
+  };
+  const before = AppState.addEventListener;
+  AppState.addEventListener = listenTo as never;
+  const { now, onText } = await listen();
+  await result("First half", true);
+  await act(async () => turned.forEach((run) => run("background")));
+  await emit("error", { error: "audio-capture" });
+  await emit("end");
+  expect(now()).toMatchObject({ active: true, problem: null, text: "First half" });
+  expect(Ear.start).toHaveBeenCalledTimes(1);
+  await act(async () => turned.forEach((run) => run("active")));
+  expect(Ear.start).toHaveBeenCalledTimes(2);
+  await result("second half", true);
+  await act(async () => now().stop());
+  expect(onText).toHaveBeenCalledWith("First half second half");
+  AppState.addEventListener = before;
+});
+
+test("cancelling sends nothing, and what was said can still be brought back", async () => {
   const { now, onText } = await listen();
   await result("Never mind");
   await act(async () => now().stop(false));
   expect(onText).not.toHaveBeenCalled();
+  expect(voiceDraft.read()?.text).toBe("Never mind");
 });
 
 test("without the microphone it says how to allow it", async () => {

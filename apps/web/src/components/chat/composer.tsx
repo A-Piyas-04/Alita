@@ -1,18 +1,22 @@
 "use client";
 
-import { LANGUAGES, duration, withSpoken } from "@alita/api-client";
+import { LANGUAGES, MESSAGE_CHARS, inParts, withSpoken } from "@alita/api-client";
 import { ArrowUp, Check, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { composer, onFocusAsked, takeVoiceWish } from "@/lib/ask";
 import { useOnline } from "@/lib/browser";
 import { useMe } from "@/lib/data";
-import { type Listening, useListening, useSpeaking } from "@/lib/voice";
+import {
+  type Listening,
+  useKeptRecordings,
+  useListening,
+  useSpeaking,
+  voiceDraft,
+} from "@/lib/voice";
 import { OrbitButton, type OrbitState } from "../orbit";
 import { useUsage } from "../status";
 import { Button, Dialog, IconButton, cx } from "../ui";
 import type { Thread } from "./thread";
-
-const LONGEST = 4000;
 
 export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
   const me = useMe().data;
@@ -40,7 +44,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
   const submit = (value: string, voice: boolean) => {
     const clean = value.trim();
     if (!clean) return;
-    send(clean.slice(0, LONGEST), { voice, harder });
+    for (const part of inParts(clean)) send(part, { voice, harder });
     setText("");
     setSpoken(false);
     setHarder(false);
@@ -56,8 +60,15 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
   const listening = useListening(lang, heard);
   const { start } = listening;
   useEffect(() => {
-    if (takeVoiceWish()) start();
+    if (takeVoiceWish()) void start();
   }, [start]);
+  const left = voiceDraft.useValue();
+  const recordings = useKeptRecordings(heard);
+  const { look } = recordings;
+  // Looking again once a recording is over: a part of it may not have been written down.
+  useEffect(() => {
+    if (!listening.active) look();
+  }, [listening.active, look]);
 
   const asleep = usage?.status.state === "out_of_quota" || usage?.status.state === "unavailable";
   const state: OrbitState = listening.active
@@ -71,7 +82,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
           : "idle";
   const smart = usage?.models.find((m) => m.role === "smart");
   const canThinkHarder = Boolean(smart?.available) && usage?.status.state === "ready";
-  const left = LONGEST - text.length;
+  const parts = inParts(text).length;
 
   return (
     <div>
@@ -79,6 +90,26 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
         <p role="alert" className="mb-2 text-label text-danger">
           {listening.problem}
         </p>
+      )}
+      {!listening.active && left && (
+        <Kept
+          text={`You said “${left.text.slice(-120)}” and didn't send it.`}
+          use="Bring it back"
+          onUse={() => {
+            voiceDraft.write(null);
+            heard(left.text);
+          }}
+          onDrop={() => voiceDraft.write(null)}
+        />
+      )}
+      {!listening.active && recordings.count > 0 && (
+        <Kept
+          text={recordings.problem ?? "I kept a recording that isn't written down yet."}
+          use="Write it down"
+          busy={recordings.busy}
+          onUse={() => void recordings.write()}
+          onDrop={() => void recordings.drop()}
+        />
       )}
       <form
         className="well field flex items-end gap-1 rounded-sheet p-1.5"
@@ -92,7 +123,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
           state={state}
           level={listening.level}
           size={big ? 50 : 46}
-          onClick={listening.start}
+          onClick={() => void listening.start()}
           className="float size-12"
         />
         <label htmlFor={`say-${thread.thread}`} className="sr-only">
@@ -103,7 +134,6 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
           id={`say-${thread.thread}`}
           rows={1}
           value={text}
-          maxLength={LONGEST}
           placeholder="Tell me what's on your plate"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -124,7 +154,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
           <ArrowUp size={20} aria-hidden />
         </IconButton>
       </form>
-      {text.trim() && (canThinkHarder || left < 400) && (
+      {text.trim() && (canThinkHarder || parts > 1) && (
         <div className="arrive mt-2 flex flex-wrap items-center gap-x-3 text-caption text-muted">
           {canThinkHarder && (
             <Button
@@ -138,10 +168,41 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
             </Button>
           )}
           {harder && <span className="arrive">Slower, up to a minute</span>}
-          {left < 400 && <span className="num ml-auto">{left} characters left</span>}
+          {parts > 1 && (
+            <span className="num ml-auto">
+              Longer than {MESSAGE_CHARS.toLocaleString()} characters, so it goes in {parts} parts
+            </span>
+          )}
         </div>
       )}
       {listening.active && <ListeningSheet listening={listening} lang={lang} />}
+    </div>
+  );
+}
+
+/** Something that was said and is still here. */
+function Kept({
+  text,
+  use,
+  busy,
+  onUse,
+  onDrop,
+}: {
+  text: string;
+  use: string;
+  busy?: boolean;
+  onUse: () => void;
+  onDrop: () => void;
+}) {
+  return (
+    <div role="status" className="arrive mb-2 flex flex-wrap items-center gap-2 text-label">
+      <p className="min-w-40 flex-1 text-muted">{text}</p>
+      <Button small busy={busy} onClick={onUse}>
+        {use}
+      </Button>
+      <Button small look="bare" disabled={busy} onClick={onDrop}>
+        Delete it
+      </Button>
     </div>
   );
 }
@@ -151,19 +212,19 @@ function ListeningSheet({
   listening: l,
   lang,
 }: {
-  listening: Listening & { stop: (keep?: boolean) => void };
+  listening: Listening & { stop: (keep?: boolean) => Promise<void> };
   lang: string;
 }) {
   const language = LANGUAGES.find((x) => x.code === lang)?.label ?? lang;
   const hint = l.busy
     ? "Writing down what you said"
     : l.blind
-      ? `Recording, up to ${duration(1)}. This browser shows the words afterwards.`
+      ? "Recording, for as long as you like. The words follow a little later."
       : l.quiet && l.text
         ? "Finished? Tap Done, or keep talking."
         : `Listening in ${language}`;
   return (
-    <Dialog title="I'm listening" onClose={() => l.stop(false)}>
+    <Dialog title="I'm listening" onClose={() => void l.stop(false)}>
       <p
         aria-live="polite"
         lang={lang}
@@ -180,15 +241,15 @@ function ListeningSheet({
           level={l.level}
           size={168}
           disabled={l.busy}
-          onClick={() => l.stop(true)}
+          onClick={() => void l.stop(true)}
           className="dial m-1.5 size-52"
         />
         <p className="text-center text-label text-muted">{hint}</p>
         <div className="flex gap-2">
-          <Button look="primary" disabled={l.busy} onClick={() => l.stop(true)}>
+          <Button look="primary" disabled={l.busy} onClick={() => void l.stop(true)}>
             Done
           </Button>
-          <Button onClick={() => l.stop(false)}>Cancel</Button>
+          <Button onClick={() => void l.stop(false)}>Cancel</Button>
         </div>
       </div>
     </Dialog>

@@ -30,6 +30,8 @@ class Google:
 
     def __init__(self) -> None:
         self.items: dict[str, dict[str, Any]] = {}
+        self.calendars = [{"id": "sam@x.dev", "primary": True, "accessRole": "owner"}]
+        self.other: dict[str, list[dict[str, Any]]] = {}
         self.changed: list[str] = []
         self.requests: list[httpx.Request] = []
         self.dead_token = False
@@ -57,6 +59,13 @@ class Google:
             return httpx.Response(200, json={"access_token": "at", "refresh_token": "rt-secret"})
         if r.url.path == "/revoke":
             return httpx.Response(200)
+        if r.url.path.endswith("/calendarList"):
+            return httpx.Response(200, json={"items": self.calendars})
+        shared = r.url.path.split("/calendars/")[1].removesuffix("/events")
+        if r.method == "GET" and shared in self.other:
+            fresh = "syncToken" not in r.url.params
+            items = self.other[shared] if fresh else []
+            return httpx.Response(200, json={"items": items, "nextSyncToken": "s2"})
         if r.method == "GET":
             if "syncToken" in r.url.params:
                 if self.stale_sync:
@@ -136,6 +145,41 @@ def test_google_comes_and_goes(
     assert google.requests[-1].url.path == "/revoke"
     assert a.get(WINDOW) == []
     assert a.get("/integrations")[0]["status"] == "disconnected"
+
+
+def test_every_calendar_that_is_shown_counts(
+    a: Person, google: Google, http: TestClient, at: At
+) -> None:
+    def item(key: str, title: str, hour: int) -> dict[str, Any]:
+        times = {"start": {"dateTime": dhaka(12, hour)}, "end": {"dateTime": dhaka(12, hour + 1)}}
+        return {"id": key, "summary": title, "status": "confirmed", **times}
+
+    google.put("g1", "Standup", dhaka(12, 10), dhaka(12, 11))
+    google.calendars += [
+        {"id": "team", "summary": "Team", "selected": True, "accessRole": "writer"},
+        {"id": "club", "summary": "Club", "selected": False, "accessRole": "reader"},
+        {"id": "bd#holiday@group.v.calendar.google.com", "selected": True, "accessRole": "reader"},
+    ]
+    # The invitation is in both calendars, and is still one event.
+    google.other = {"team": [item("g1", "Standup", 10), item("t1", "Retro", 15)]}
+    google.other["club"] = [item("c1", "Chess", 19)]
+    connect(a, http)
+    worker.run_due()
+    assert [e["title"] for e in a.get(WINDOW)] == ["Standup", "Retro"]
+    state = a.get("/integrations")[0]
+    assert [(c["label"], c["on"]) for c in state["calendars"]] == [
+        ("sam@x.dev", True),
+        ("Club", False),
+        ("Team", True),
+    ]
+    a.call("PUT", "/integrations/google/calendars", json={"ids": ["primary", "club"]})
+    worker.run_due()
+    events = a.get(WINDOW)
+    assert [e["title"] for e in events] == ["Standup", "Chess"]
+    # Someone else's calendar can be read, not changed.
+    refused = a.patch(f"/events/{events[1]['id']}", {"title": "Go"}, expect=409)
+    assert "only read" in refused["error"]["message"]
+    a.call("PUT", "/integrations/google/calendars", json={"ids": ["nope"]}, expect=422)
 
 
 def test_a_link_cant_be_replayed_or_forged(a: Person, google: Google, http: TestClient) -> None:
@@ -250,7 +294,7 @@ PAGES = [
 def test_a_look_up_cites_only_what_it_read(
     a: Person, fake: FakeProvider, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(search, "gather", lambda _: PAGES)
+    monkeypatch.setattr(search, "gather", lambda *_: PAGES)
     fake.script(
         {
             "summary": "German has four cases.",
@@ -274,7 +318,7 @@ def test_a_look_up_cites_only_what_it_read(
 def test_no_sources_no_guess(
     a: Person, fake: FakeProvider, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(search, "gather", lambda _: [])
+    monkeypatch.setattr(search, "gather", lambda *_: [])
     a.post("/research", {"question": "Something obscure"})
     worker.run_due()
     assert "rather not guess" in a.get("/research")[0]["summary"]
@@ -284,7 +328,7 @@ def test_no_sources_no_guess(
 def test_a_look_up_waits_for_quota(
     a: Person, fake: FakeProvider, monkeypatch: pytest.MonkeyPatch, at: At
 ) -> None:
-    monkeypatch.setattr(search, "gather", lambda _: PAGES)
+    monkeypatch.setattr(search, "gather", lambda *_: PAGES)
     fake.script(QuotaError(True, 0, None), QuotaError(True, 0, None))
     a.post("/research", {"question": "How many cases does German have?"})
     worker.run_due()

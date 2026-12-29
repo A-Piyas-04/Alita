@@ -2,9 +2,9 @@ import { type Page, test as base, expect } from "@playwright/test";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { addDays, createApi, createCalls, fromLocal, todayKey } from "@alita/api-client";
-import { API, KEY, SECRET, SUPABASE } from "./env";
+import { API, KEY, SECRET, SUPABASE, TZ } from "./env";
 
-export const TZ = "Asia/Dhaka";
+export { TZ };
 export const today = () => todayKey(new Date(), TZ);
 export const at = (days: number, clock: string) => fromLocal(addDays(today(), days), clock, TZ);
 

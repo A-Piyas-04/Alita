@@ -79,6 +79,7 @@ export function MomentInput({
   onChange,
   tz,
   dayOnly,
+  required,
   hint,
 }: {
   label: string;
@@ -86,6 +87,8 @@ export function MomentInput({
   onChange: (value: string | null) => void;
   tz: string;
   dayOnly?: boolean;
+  /** Can't be empty, so there is nothing to clear. */
+  required?: boolean;
   hint?: string;
 }) {
   const day = value ? dayKey(value, tz) : null;
@@ -115,7 +118,7 @@ export function MomentInput({
             </Pick>
           </View>
         )}
-        {day && (
+        {day && !required && (
           <IconButton icon={X} size={18} label={`Clear: ${label}`} onPress={() => onChange(null)} />
         )}
       </View>

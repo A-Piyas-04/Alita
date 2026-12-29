@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import itertools
 from dataclasses import replace
 from datetime import date, time
 
@@ -86,5 +87,5 @@ def test_the_plan_keeps_to_them() -> None:
         day = to_local(p.starts_at, PREFS.tz).date()
         per_day[day] = per_day.get(day, 0) + p.interval.minutes
     assert max(per_day.values()) <= 90
-    for one, two in zip(placed, placed[1:], strict=False):
+    for one, two in itertools.pairwise(placed):
         assert (two.starts_at - one.ends_at).total_seconds() >= 30 * 60

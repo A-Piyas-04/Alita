@@ -54,20 +54,22 @@ function Day({ day }: { day: Today }) {
   const needs = day.approvals.length + day.attention.length;
   const asks = day.check_ins.length + day.questions.length;
   const quiet = !needs && !day.check_ins.length && !day.next.length && !day.brief;
+  const beside = needs > 0 || asks > 0 || Boolean(day.suggestion ?? day.weekly);
   return (
     <div className="@container">
       <Hero day={day} quiet={quiet} />
       <div
         className={cx(
           "mt-9 grid items-start gap-x-8 gap-y-9",
-          (needs > 0 || asks > 0 || day.suggestion) && !quiet && "@3xl:grid-cols-2",
+          beside && !quiet && "@3xl:grid-cols-2",
         )}
       >
-        {(needs > 0 || asks > 0 || day.suggestion) && (
+        {beside && (
           <div className="space-y-9">
             {day.check_ins.length > 0 && <HowItWent items={day.check_ins} />}
             {needs > 0 && <NeedsYou day={day} />}
             {day.questions.length > 0 && <Curious questions={day.questions} />}
+            {day.weekly && <YourWeek review={day.weekly} />}
             {day.suggestion && (
               <Section title="ALITA suggests">
                 <div className="plate rounded-card p-5">
@@ -240,6 +242,35 @@ function Curious({ questions }: { questions: Question[] }) {
             ask(null);
           }}
         />
+      </div>
+    </Section>
+  );
+}
+
+/** The review of the week, while it is news. After that it is under Activity. */
+function YourWeek({ review }: { review: Review }) {
+  const [all, setAll] = useState(false);
+  return (
+    <Section title="Your week">
+      <div className="plate space-y-3 rounded-card p-5">
+        <p className="font-medium">{review.headline}</p>
+        <p className={cx("whitespace-pre-line", !all && "line-clamp-3")}>{review.body}</p>
+        {all && review.next_week_focus.length > 0 && (
+          <div>
+            <p className="text-label text-muted">Next week</p>
+            <ul className="list-disc space-y-1 pl-5">
+              {review.next_week_focus.map((f) => (
+                <li key={f}>{f}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button small look="bare" aria-expanded={all} onClick={() => setAll(!all)}>
+            {all ? "Show less" : "Read all of it"}
+          </Button>
+          <Listen brief={review} />
+        </div>
       </div>
     </Section>
   );

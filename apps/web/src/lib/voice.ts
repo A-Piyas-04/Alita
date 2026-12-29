@@ -1,38 +1,20 @@
 "use client";
 
-import { messageOf, pickVoice, speakable } from "@alita/api-client";
+import {
+  type EarRun,
+  type VoiceDraft,
+  joined,
+  messageOf,
+  pickVoice,
+  speakable,
+} from "@alita/api-client";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { calls } from "./data";
+import { createStored } from "./browser";
+import { browserEar, writeDown } from "./ear";
+import { type Piece, dropPiece, keptPieces } from "./recordings";
 
 // ---------------------------------------------------------------- listening
-interface Heard {
-  isFinal: boolean;
-  0: { transcript: string };
-}
-interface Recognition extends EventTarget {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  start(): void;
-  stop(): void;
-  abort(): void;
-  onresult: ((e: { resultIndex: number; results: ArrayLike<Heard> }) => void) | null;
-  onend: (() => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-}
-type RecognitionClass = new () => Recognition;
-
-const recognitionClass = () => {
-  if (typeof window === "undefined") return undefined;
-  const w = window as unknown as Record<string, RecognitionClass | undefined>;
-  return w.SpeechRecognition ?? w.webkitSpeechRecognition;
-};
-const canRecord = () =>
-  typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
-
-const NO_MICROPHONE = "I need the microphone for that. Allow it in the browser's address bar.";
 const QUIET_AFTER = 3000;
-const LONGEST = 60_000;
 
 export interface Listening {
   active: boolean;
@@ -54,130 +36,116 @@ const SILENT: Listening = {
   problem: null,
 };
 
-/** Live transcript where the browser can, a short recording where it can't. */
+/** What was said and not used yet. It outlives a cancel, a crash and a closed tab. */
+export const voiceDraft = createStored<VoiceDraft | null>("alita-voice-draft", null);
+
+/** Speech into words, for as long as it takes. Nothing that was heard is ever thrown away. */
 export function useListening(lang: string, onText: (text: string) => void) {
   const [state, setState] = useState<Listening>(SILENT);
-  const stopper = useRef<((keep: boolean) => void) | null>(null);
-  useEffect(() => () => stopper.current?.(false), []);
-
-  const recognise = useCallback(
-    (Speech: RecognitionClass) => {
-      const engine = new Speech();
-      let settled = "";
-      let interim = "";
-      let open = true;
-      let quietTimer: ReturnType<typeof setTimeout> | undefined;
-      const hush = () => {
-        clearTimeout(quietTimer);
-        quietTimer = setTimeout(
-          () => setState((s) => ({ ...s, quiet: true, level: 0 })),
-          QUIET_AFTER,
-        );
-      };
-      engine.lang = lang;
-      engine.continuous = true;
-      engine.interimResults = true;
-      engine.onresult = (e) => {
-        interim = "";
-        for (let i = e.resultIndex; i < e.results.length; i += 1) {
-          const part = e.results[i]!;
-          if (part.isFinal) settled = `${settled} ${part[0].transcript}`.trim();
-          else interim += part[0].transcript;
-        }
-        const text = `${settled} ${interim}`.trim();
-        setState((s) => ({ ...s, text, quiet: false, level: 0.35 + (text.length % 7) / 10 }));
-        hush();
-      };
-      engine.onerror = ({ error }) => {
-        if (error === "no-speech" || error === "aborted") return;
-        open = false;
-        const problem =
-          error === "not-allowed" || error === "service-not-allowed"
-            ? NO_MICROPHONE
-            : "I couldn't hear that. Try again, or type it.";
-        setState({ ...SILENT, problem });
-      };
-      // Browsers stop listening on their own after a pause. Keep going until the user says so.
-      engine.onend = () => {
-        if (interim) {
-          settled = `${settled} ${interim}`.trim();
-          interim = "";
-        }
-        if (open) engine.start();
-      };
-      stopper.current = (keep) => {
-        open = false;
-        clearTimeout(quietTimer);
-        stopper.current = null;
-        engine.onend = null;
-        engine.stop();
-        setState(SILENT);
-        const text = `${settled} ${interim}`.trim();
-        if (keep && text) onText(text);
-      };
-      setState({ ...SILENT, active: true });
-      engine.start();
-      hush();
+  const run = useRef<EarRun | null>(null);
+  const quiet = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(quiet.current);
+      run.current?.cancel();
     },
-    [lang, onText],
+    [],
   );
 
-  const record = useCallback(async () => {
-    let stream: MediaStream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch {
-      setState({ ...SILENT, problem: NO_MICROPHONE });
-      return;
-    }
-    const recorder = new MediaRecorder(stream);
-    const chunks: Blob[] = [];
-    const audio = new AudioContext();
-    const analyser = audio.createAnalyser();
-    audio.createMediaStreamSource(stream).connect(analyser);
-    const samples = new Uint8Array(analyser.fftSize);
-    const meter = setInterval(() => {
-      analyser.getByteTimeDomainData(samples);
-      const peak = samples.reduce((max, v) => Math.max(max, Math.abs(v - 128)), 0) / 128;
-      setState((s) => ({ ...s, level: Math.min(1, peak * 2) }));
-    }, 100);
-    const limit = setTimeout(() => stopper.current?.(true), LONGEST);
-    recorder.ondataavailable = (e) => chunks.push(e.data);
-    stopper.current = (keep) => {
-      clearInterval(meter);
-      clearTimeout(limit);
-      stopper.current = null;
-      recorder.onstop = async () => {
-        for (const track of stream.getTracks()) track.stop();
-        void audio.close();
-        if (!keep) return setState(SILENT);
-        setState({ ...SILENT, active: true, blind: true, busy: true });
-        try {
-          const { text } = await calls.transcribe(
-            new Blob(chunks, { type: recorder.mimeType }),
-            lang,
-          );
-          setState(text ? SILENT : { ...SILENT, problem: "I didn't hear anything." });
-          if (text) onText(text);
-        } catch (error) {
-          setState({ ...SILENT, problem: messageOf(error) });
-        }
-      };
-      recorder.stop();
-    };
-    recorder.start();
-    setState({ ...SILENT, active: true, blind: true });
-  }, [lang, onText]);
-
-  const start = useCallback(() => {
+  const deliver = useCallback(
+    (text: string) => {
+      voiceDraft.write(null);
+      if (text) onText(text);
+    },
+    [onText],
+  );
+  const start = useCallback(async () => {
+    if (run.current) return;
     speaker.stop();
-    const Speech = recognitionClass();
-    if (Speech) recognise(Speech);
-    else if (canRecord()) void record();
-    else setState({ ...SILENT, problem: "This browser can't use the microphone. Typing works." });
-  }, [recognise, record]);
-  const stop = useCallback((keep = true) => stopper.current?.(keep), []);
+    const ear = browserEar();
+    if (!ear)
+      return setState({
+        ...SILENT,
+        problem: "This browser can't use the microphone. Typing works.",
+      });
+    let heard = "";
+    const hush = () => {
+      clearTimeout(quiet.current);
+      quiet.current = setTimeout(() => setState((s) => ({ ...s, quiet: true })), QUIET_AFTER);
+    };
+    setState({ ...SILENT, active: true, blind: ear.blind });
+    hush();
+    run.current = await ear.start(
+      { lang },
+      {
+        onText: (text) => {
+          heard = text;
+          voiceDraft.write(text ? { text, at: new Date().toISOString() } : null);
+          setState((s) => ({ ...s, text, quiet: false }));
+          hush();
+        },
+        onLevel: (level) => setState((s) => ({ ...s, level })),
+        // A recogniser that gave up was replaced by a recording.
+        onWriting: () => setState((s) => ({ ...s, blind: true })),
+        onProblem: (problem) => {
+          // While stopping, whoever stopped it takes what was heard.
+          const alone = run.current !== null;
+          run.current = null;
+          clearTimeout(quiet.current);
+          setState({ ...SILENT, problem });
+          if (alone) deliver(heard);
+        },
+      },
+    );
+  }, [lang, deliver]);
+  const stop = useCallback(
+    async (keep = true) => {
+      const now = run.current;
+      run.current = null;
+      clearTimeout(quiet.current);
+      if (!now) return setState((s) => ({ ...SILENT, problem: s.problem }));
+      if (!keep) {
+        now.cancel();
+        return setState(SILENT);
+      }
+      setState((s) => ({ ...s, busy: s.blind, level: 0 }));
+      const text = await now.stop();
+      setState((s) => ({
+        ...SILENT,
+        problem: s.problem ?? (text || !s.blind ? null : "I didn't hear anything."),
+      }));
+      deliver(text);
+    },
+    [deliver],
+  );
   return { ...state, start, stop };
+}
+
+/** Recordings that couldn't be written down when they were made. */
+export function useKeptRecordings(onText: (text: string) => void) {
+  const [pieces, setPieces] = useState<Piece[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const look = useCallback(() => void keptPieces().then(setPieces), []);
+  useEffect(look, [look]);
+  const write = async () => {
+    setBusy(true);
+    setProblem(null);
+    let text = "";
+    try {
+      for (const piece of pieces) text = joined(text, await writeDown(piece));
+    } catch (error) {
+      setProblem(messageOf(error));
+    }
+    setBusy(false);
+    look();
+    if (text) onText(text);
+  };
+  const drop = async () => {
+    for (const { id } of pieces) await dropPiece(id);
+    look();
+  };
+  return { count: pieces.length, busy, problem, look, write, drop };
 }
 
 // ---------------------------------------------------------------- speaking

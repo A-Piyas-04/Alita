@@ -2,6 +2,7 @@ import { type Integration, ago, keys } from "@alita/api-client";
 import { useQuery } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
+import { Chips } from "@/components/form";
 import { Show } from "@/components/show";
 import { T } from "@/components/text";
 import { Button, Field, Input, Item, Stack, Wrap } from "@/components/ui";
@@ -59,6 +60,7 @@ function Source({ source: i }: { source: Integration }) {
     refresh: TOUCHES,
     say: "Checking your calendars now.",
   });
+  const choose = useAction(calls.chooseCalendars, { refresh: TOUCHES });
   const cut = useAction(calls.disconnect, {
     refresh: TOUCHES,
     say: "Disconnected. Its events are gone from here.",
@@ -91,6 +93,14 @@ function Source({ source: i }: { source: Integration }) {
           </Button>
         )}
       </Wrap>
+      {google && on && i.calendars.length > 1 && (
+        <Chips
+          label="Which of them count?"
+          options={i.calendars.map((x) => ({ value: x.id, label: x.label }))}
+          value={i.calendars.filter((x) => x.on).map((x) => x.id)}
+          onChange={(ids) => choose.mutate(ids)}
+        />
+      )}
       {!google && !on && <LinkForm />}
     </Item>
   );

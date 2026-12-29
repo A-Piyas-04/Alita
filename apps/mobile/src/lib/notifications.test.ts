@@ -2,7 +2,16 @@ import * as BackgroundTask from "expo-background-task";
 import * as Notifications from "expo-notifications";
 import { calls } from "./data";
 import { follow } from "./link";
-import { answer, device, releaseDevice, syncDevice } from "./notifications";
+import {
+  answer,
+  answers,
+  device,
+  releaseDevice,
+  silence,
+  syncDevice,
+  tellAnswers,
+} from "./notifications";
+import { ApiError } from "@alita/api-client";
 
 const mockExtra: { eas?: { projectId: string } } = {};
 jest.mock("expo-constants", () => ({
@@ -40,9 +49,7 @@ jest.mock("expo-notifications", () => ({
   dismissNotificationAsync: jest.fn(),
   dismissAllNotificationsAsync: jest.fn(),
   cancelAllScheduledNotificationsAsync: jest.fn(async () => mockPlanned.clear()),
-  getAllScheduledNotificationsAsync: jest.fn(async () =>
-    [...mockPlanned.keys()].map((identifier) => ({ identifier })),
-  ),
+  getAllScheduledNotificationsAsync: jest.fn(async () => [...mockPlanned.values()]),
   cancelScheduledNotificationAsync: jest.fn(async (id: string) => void mockPlanned.delete(id)),
   scheduleNotificationAsync: jest.fn(
     async (n: { identifier: string }) => void mockPlanned.set(n.identifier, n),
@@ -69,6 +76,7 @@ const plan = (...items: ReturnType<typeof reminder>[]) =>
 
 beforeEach(async () => {
   await releaseDevice();
+  answers.write([]);
   jest.clearAllMocks();
   mockPlanned.clear();
   delete mockExtra.eas;
@@ -162,12 +170,36 @@ test("one press counts once, also when Android reports it twice", async () => {
   expect(calls.completeTask).toHaveBeenCalledTimes(1);
 });
 
-test("a press that failed can be tried again", async () => {
+test("Done without a connection is kept, stops the ringing, and arrives later", async () => {
+  await syncDevice();
   jest.mocked(calls.completeTask).mockRejectedValueOnce(new Error("offline"));
-  const press = response("done");
-  await expect(answer(press)).rejects.toThrow("offline");
-  await answer(press);
+  await answer(response("done"));
+  expect(answers.read()).toEqual([{ id: "t1", how: "done" }]);
+  expect(mockPlanned.size).toBe(0);
+  expect(BackgroundTask.registerTaskAsync).toHaveBeenLastCalledWith("alita-reminders", {
+    minimumInterval: 15,
+  });
+  plan();
+  await syncDevice();
   expect(calls.completeTask).toHaveBeenCalledTimes(2);
+  expect(answers.read()).toEqual([]);
+});
+
+test("an answer that no longer matters doesn't hold up the others", async () => {
+  jest.mocked(calls.completeTask).mockRejectedValueOnce(new Error("offline"));
+  await answer(response("done"));
+  jest.mocked(calls.completeTask).mockRejectedValueOnce(new ApiError("not_found", "Gone.", 404));
+  await answer(response("missed", false, { check_in: "b1" }));
+  await tellAnswers();
+  expect(calls.checkIn).toHaveBeenCalledWith("b1", "missed");
+  expect(answers.read()).toEqual([]);
+});
+
+test("a session that ended elsewhere leaves nothing ringing", async () => {
+  await syncDevice();
+  await silence();
+  expect(mockPlanned.size).toBe(0);
+  expect(BackgroundTask.unregisterTaskAsync).toHaveBeenCalled();
 });
 
 test("In an hour survives the next refresh of the plan", async () => {

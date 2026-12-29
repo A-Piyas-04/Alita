@@ -14,6 +14,7 @@ from app.ai import gateway
 from app.ai.fake import FakeProvider
 from app.ai.gateway import Reply, TemporaryError
 from app.config import get_settings
+from app.engine import routing
 from app.services import team
 from tests.conftest import Person, dhaka
 
@@ -31,12 +32,15 @@ EVERYONE = dict.fromkeys(team.NAMES)
         ("Buy milk tomorrow", False),
         ("Move the meeting to 3", False),
         ("thanks", False),
-        (" ".join(["and then this happened"] * 20), True),
+        # Long isn't hard. Only what is asked for decides.
+        (" ".join(["and then this happened"] * 20), False),
+        (" ".join(["and then this happened"] * 20) + " so should I quit?", True),
+        (" ".join(["buy milk and call the bank about the balance"] * 9), False),
     ],
 )
 def test_what_deserves_the_team(message: str, yes: bool) -> None:
-    assert team.deserves(message) is yes
-    assert team.deserves(message, harder=True)
+    assert routing.route(message).team is yes
+    assert routing.route(message, harder=True).team
 
 
 def test_who_is_asked() -> None:

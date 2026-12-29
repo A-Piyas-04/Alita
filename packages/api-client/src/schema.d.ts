@@ -791,6 +791,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/integrations/google/calendars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Google Calendars */
+        put: operations["google_calendars"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/integrations/google/start": {
         parameters: {
             query?: never;
@@ -1454,6 +1471,8 @@ export interface components {
             enabled: boolean;
             /** Extra Instructions */
             extra_instructions: string | null;
+            /** Kept To */
+            kept_to: string[];
             /** Last Run At */
             last_run_at: string | null;
             /** Last Summary */
@@ -1828,6 +1847,22 @@ export interface components {
              * @default en-US
              */
             language?: string;
+        };
+        /** CalendarChoice */
+        CalendarChoice: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /** On */
+            on: boolean;
+            /** Writable */
+            writable: boolean;
+        };
+        /** CalendarsIn */
+        CalendarsIn: {
+            /** Ids */
+            ids: string[];
         };
         /** Capacity */
         Capacity: {
@@ -2400,6 +2435,8 @@ export interface components {
              * @default []
              */
             person_ids: string[];
+            /** Read Only */
+            read_only: boolean;
             /**
              * Source
              * @enum {string}
@@ -2824,6 +2861,11 @@ export interface components {
         };
         /** Integration */
         Integration: {
+            /**
+             * Calendars
+             * @default []
+             */
+            calendars: components["schemas"]["CalendarChoice"][];
             /** Label */
             label: string | null;
             /** Last Error */
@@ -4387,6 +4429,7 @@ export interface components {
             unread_notifications: number;
             /** Usable Minutes */
             usable_minutes: number;
+            weekly: components["schemas"]["Review"] | null;
         };
         /** Transcript */
         Transcript: {
@@ -6410,6 +6453,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Integration"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    google_calendars: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Integration"];
                 };
             };
             /** @description Validation Error */

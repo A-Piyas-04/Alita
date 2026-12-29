@@ -74,7 +74,13 @@ export function BlockDialog({ block, onClose }: { block: Block; onClose: () => v
               </Button>
               {openTask}
             </Wrap>
-            <MomentInput label="Starts" tz={tz} value={from} onChange={(v) => v && setFrom(v)} />
+            <MomentInput
+              label="Starts"
+              required
+              tz={tz}
+              value={from}
+              onChange={(v) => v && setFrom(v)}
+            />
             <DurationSelect
               label="How long?"
               value={minutes}
