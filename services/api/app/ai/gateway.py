@@ -36,6 +36,7 @@ Purpose = Literal[
     "weekly",
     "hard_decision",
     "transcribe",
+    "read_file",
 ]
 SMART: frozenset[Purpose] = frozenset({"weekly", "hard_decision"})
 INTERACTIVE: frozenset[Purpose] = frozenset({"chat", "hard_decision", "transcribe"})
@@ -94,12 +95,26 @@ class LivePass:
     expires_at: datetime
 
 
+@dataclass(frozen=True, slots=True)
+class Media:
+    """A picture, a scan or a recording that goes along with the words."""
+
+    data: bytes
+    mime: str
+
+
 class Provider(Protocol):
     # How alike two texts must be to be about the same thing: (worth a look, a clear match).
     likeness: tuple[float, float]
 
     def generate(
-        self, model: str, prompt: str, schema: dict[str, Any], smart: bool, purpose: str
+        self,
+        model: str,
+        prompt: str,
+        schema: dict[str, Any],
+        smart: bool,
+        purpose: str,
+        media: Sequence[Media] = (),
     ) -> Reply: ...
 
     def embed(self, model: str, texts: Sequence[str]) -> list[list[float]]: ...
@@ -167,7 +182,13 @@ class GeminiProvider:
         return Reply(r.text or "", (use.prompt_token_count or 0) if use else 0, out)
 
     def generate(
-        self, model: str, prompt: str, schema: dict[str, Any], smart: bool, purpose: str
+        self,
+        model: str,
+        prompt: str,
+        schema: dict[str, Any],
+        smart: bool,
+        purpose: str,
+        media: Sequence[Media] = (),
     ) -> Reply:
         level, limit = types.ThinkingLevel.MINIMAL, TIMEOUT
         if purpose in ("chat", "reflect", "advise"):
@@ -187,7 +208,11 @@ class GeminiProvider:
             thinking_config=types.ThinkingConfig(thinking_level=level),
             http_options=types.HttpOptions(timeout=int(limit * 1000)),
         )
-        return self._call(model, prompt, config)
+        if not media:
+            return self._call(model, prompt, config)
+        parts = [types.Part.from_bytes(data=x.data, mime_type=x.mime) for x in media]
+        parts.append(types.Part.from_text(text=prompt))
+        return self._call(model, [types.Content(role="user", parts=parts)], config)
 
     def embed(self, model: str, texts: Sequence[str]) -> list[list[float]]:
         contents = [types.Content(parts=[types.Part.from_text(text=t)]) for t in texts]
@@ -423,7 +448,12 @@ def _parse[T: BaseModel](text: str, schema: type[T]) -> T:
 
 
 def generate[T: BaseModel](
-    purpose: Purpose, prompt: str, schema: type[T], waiting: bool = False, seat: int = 0
+    purpose: Purpose,
+    prompt: str,
+    schema: type[T],
+    waiting: bool = False,
+    seat: int = 0,
+    media: Sequence[Media] = (),
 ) -> T:
     """One request. Raises `AiUnavailable` or `BadJson`; the caller decides what comes next.
 
@@ -433,7 +463,7 @@ def generate[T: BaseModel](
     wire = sendable(schema)
     reply = _attempt(
         purpose,
-        lambda model: provider().generate(model, prompt, wire, purpose in SMART, purpose),
+        lambda model: provider().generate(model, prompt, wire, purpose in SMART, purpose, media),
         waiting,
         seat,
     )

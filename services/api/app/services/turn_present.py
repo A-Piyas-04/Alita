@@ -68,11 +68,22 @@ def held_back(t: Turn, r: TurnResult) -> TurnResult:
 
 
 def _would_change(r: TurnResult) -> bool:
-    return r.replan != "none" or any(
-        getattr(r, name)
-        for name in (
-            *("tasks_create", "tasks_update", "events_create", "events_update", "moves", "week"),
-            *("commitments_create", "commitments_update", "profile_changes", "reminders"),
+    return (
+        r.replan != "none"
+        or bool(r.use)
+        or any(
+            getattr(r, name)
+            for name in (
+                *(
+                    "tasks_create",
+                    "tasks_update",
+                    "events_create",
+                    "events_update",
+                    "moves",
+                    "week",
+                ),
+                *("commitments_create", "commitments_update", "profile_changes", "reminders"),
+            )
         )
     )
 

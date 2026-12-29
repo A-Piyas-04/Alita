@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import secrets
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, time, timedelta
 from typing import Any
@@ -61,13 +62,13 @@ def new_verifier() -> str:
     return secrets.token_urlsafe(64)
 
 
-def auth_url(state: str, verifier: str) -> str:
+def auth_url(state: str, verifier: str, scopes: Sequence[str] = SCOPES) -> str:
     digest = hashlib.sha256(verifier.encode()).digest()
     query = {
         "client_id": get_settings().google_oauth_client_id,
         "redirect_uri": redirect_uri(),
         "response_type": "code",
-        "scope": " ".join(SCOPES),
+        "scope": " ".join(scopes),
         "access_type": "offline",
         "prompt": "consent",
         "state": state,

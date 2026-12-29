@@ -5,6 +5,7 @@ import { nowOpen } from "@/lib/place";
 import { ApprovalDialog, SendDialog } from "./approval";
 import { DialogContext, type Open } from "./context";
 import { BlockDialog, EventDialog } from "./event";
+import { FileDialog } from "./file";
 import { LifeDialog } from "./life";
 import { MemoryDialog } from "./memory";
 import { PlanDialog } from "./plan";
@@ -41,6 +42,8 @@ function Shown({ open, onClose }: { open: Open; onClose: () => void }) {
       return <LifeDialog type={open.type} id={open.id} onClose={onClose} />;
     case "memory":
       return <MemoryDialog id={open.id} draft={open.draft} onClose={onClose} />;
+    case "file":
+      return <FileDialog id={open.id} onClose={onClose} />;
   }
 }
 

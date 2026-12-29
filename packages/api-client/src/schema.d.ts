@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Actions */
+        get: operations["list_actions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/activity": {
         parameters: {
             query?: never;
@@ -637,6 +654,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Files */
+        get: operations["list_files"];
+        put?: never;
+        /**
+         * Add File
+         * @description `glance`: a picture of the screen or from the camera. It is gone after a day.
+         */
+        post: operations["add_file"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/{file_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read File */
+        get: operations["read_file"];
+        put?: never;
+        post?: never;
+        /** Delete File */
+        delete: operations["delete_file"];
+        options?: never;
+        head?: never;
+        /** Update File */
+        patch: operations["update_file"];
+        trace?: never;
+    };
+    "/v1/files/{file_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download File */
+        get: operations["download_file"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/files/{file_id}/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * File Text
+         * @description What was read from it, for a preview. The owner may see their private ones too.
+         */
+        get: operations["file_text"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/goals": {
         parameters: {
             query?: never;
@@ -811,6 +905,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/integrations/github": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Connect Github */
+        post: operations["connect_github"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/integrations/gmail/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gmail Start */
+        get: operations["gmail_start"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/integrations/google/calendars": {
         parameters: {
             query?: never;
@@ -910,6 +1038,58 @@ export interface paths {
         get: operations["overview"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp-servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Mcp Servers */
+        get: operations["list_mcp_servers"];
+        put?: never;
+        /** Add Mcp Server */
+        post: operations["add_mcp_server"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp-servers/{server_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Mcp Server */
+        delete: operations["remove_mcp_server"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp-servers/{server_id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Mcp Server */
+        post: operations["check_mcp_server"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1445,6 +1625,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/tools": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Tools */
+        get: operations["list_tools"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tools/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Tool */
+        put: operations["set_tool"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/voice/session": {
         parameters: {
             query?: never;
@@ -1499,6 +1713,44 @@ export interface components {
             proposal: components["schemas"]["Proposal"] | null;
             /** Route */
             route: string | null;
+        };
+        /**
+         * Action
+         * @description Something done outside, or about to be.
+         */
+        Action: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Result */
+            result: string | null;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "running" | "done" | "failed" | "unsure";
+            /** Title */
+            title: string;
+            /** Tool */
+            tool: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Url */
+            url: string | null;
         };
         /** Activity */
         Activity: {
@@ -1707,6 +1959,8 @@ export interface components {
         };
         /** ApproveOut */
         ApproveOut: {
+            /** Action Id */
+            action_id: string | null;
             /** Activity Id */
             activity_id: string | null;
             approval: components["schemas"]["Approval"];
@@ -1714,6 +1968,8 @@ export interface components {
             message: string;
             /** Replaced By */
             replaced_by: string | null;
+            /** Url */
+            url: string | null;
         };
         /** Area */
         Area: {
@@ -1908,6 +2164,28 @@ export interface components {
             /** Status */
             status?: ("planned" | "done" | "missed") | null;
         };
+        /** Body_add_file */
+        Body_add_file: {
+            /**
+             * File
+             * Format: binary
+             */
+            file: string;
+            /**
+             * Glance
+             * @default false
+             */
+            glance?: boolean;
+            /**
+             * Private
+             * @default false
+             */
+            private?: boolean;
+            /** Project Id */
+            project_id?: string | null;
+            /** Task Id */
+            task_id?: string | null;
+        };
         /** Body_transcribe */
         Body_transcribe: {
             /**
@@ -1970,14 +2248,14 @@ export interface components {
              */
             lines: components["schemas"]["CardLine"][];
             /** State */
-            state: ("undone" | "approved" | "rejected" | "expired" | "answered" | "skipped" | "done" | "missed" | "moved") | null;
+            state: ("undone" | "approved" | "rejected" | "expired" | "answered" | "skipped" | "done" | "missed" | "moved" | "working" | "failed" | "unsure") | null;
             /** Title */
             title: string;
             /**
              * Type
              * @enum {string}
              */
-            type: "question" | "check_in" | "week" | "profile" | "settings" | "task_created" | "task_updated" | "event_created" | "event_updated" | "commitment" | "plan_proposal" | "conflict" | "approval" | "draft" | "memory_saved" | "decision" | "research_queued" | "reminder" | "team" | "notice";
+            type: "question" | "check_in" | "week" | "profile" | "settings" | "task_created" | "task_updated" | "event_created" | "event_updated" | "commitment" | "plan_proposal" | "conflict" | "approval" | "draft" | "memory_saved" | "decision" | "research_queued" | "reminder" | "team" | "action" | "file" | "notice";
             /** Undo Activity Id */
             undo_activity_id: string | null;
         };
@@ -2021,6 +2299,11 @@ export interface components {
             client_message_id: string;
             /** Conversation Id */
             conversation_id?: string | null;
+            /**
+             * File Ids
+             * @default []
+             */
+            file_ids?: string[];
             /**
              * Input Mode
              * @default text
@@ -2645,12 +2928,92 @@ export interface components {
              */
             title?: string;
         };
+        /** File */
+        File: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pdf" | "document" | "spreadsheet" | "text" | "image" | "audio";
+            /** Mime */
+            mime: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+            /** Person Id */
+            person_id: string | null;
+            /** Private */
+            private: boolean;
+            /** Project Id */
+            project_id: string | null;
+            /** Size */
+            size: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "user" | "alita" | "capture";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "waiting" | "ready" | "unreadable";
+            /** Task Id */
+            task_id: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** FilePatch */
+        FilePatch: {
+            /**
+             * Name
+             * @default File
+             */
+            name?: string;
+            /** Person Id */
+            person_id?: string | null;
+            /**
+             * Private
+             * @default false
+             */
+            private?: boolean;
+            /** Project Id */
+            project_id?: string | null;
+            /** Task Id */
+            task_id?: string | null;
+        };
+        /** FileText */
+        FileText: {
+            /** Text */
+            text: string;
+        };
         /** Finding */
         Finding: {
             /** Claim */
             claim: string;
             /** Source Ids */
             source_ids: string[];
+        };
+        /** GithubIn */
+        GithubIn: {
+            /** Token */
+            token: string;
         };
         /** Goal */
         Goal: {
@@ -2755,6 +3118,14 @@ export interface components {
             title?: string;
             /** Why */
             why?: string | null;
+        };
+        /** GrantIn */
+        GrantIn: {
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "never" | "ask" | "auto";
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -2977,7 +3348,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "google_calendar" | "ics";
+            provider: "google_calendar" | "ics" | "github" | "gmail";
             /**
              * Status
              * @enum {string}
@@ -3004,6 +3375,50 @@ export interface components {
             responsibilities: components["schemas"]["Responsibility"][];
             /** Rhythms */
             rhythms: components["schemas"]["Rhythm"][];
+        };
+        /** McpServer */
+        McpServer: {
+            /** Checked At */
+            checked_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Error */
+            last_error: string | null;
+            /** Name */
+            name: string;
+            /** Slug */
+            slug: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "connected" | "needs_reauth" | "failing";
+            /** Tools */
+            tools: string[];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Url */
+            url: string;
+        };
+        /** McpServerIn */
+        McpServerIn: {
+            /** Name */
+            name: string;
+            /** Token */
+            token?: string | null;
+            /** Url */
+            url: string;
         };
         /** Memory */
         Memory: {
@@ -3142,6 +3557,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Files
+             * @default []
+             */
+            files: components["schemas"]["File"][];
             /**
              * Id
              * Format: uuid
@@ -3389,7 +3809,7 @@ export interface components {
              */
             rows: components["schemas"]["PanelRow"][];
             /** Screen */
-            screen: ("today" | "chat" | "planner" | "tasks" | "life" | "memory" | "approvals" | "activity" | "settings") | null;
+            screen: ("today" | "chat" | "planner" | "tasks" | "life" | "memory" | "files" | "work" | "approvals" | "activity" | "settings") | null;
             /** Title */
             title: string;
         };
@@ -3404,7 +3824,7 @@ export interface components {
             /** Entity Id */
             entity_id: string | null;
             /** Entity Type */
-            entity_type: ("task" | "event" | "block" | "commitment" | "goal" | "project" | "person" | "reminder") | null;
+            entity_type: ("task" | "event" | "block" | "commitment" | "goal" | "project" | "person" | "reminder" | "file" | "work") | null;
             /** Share */
             share: number | null;
             /** Title */
@@ -4717,6 +5137,29 @@ export interface components {
             usable_minutes: number;
             weekly: components["schemas"]["Review"] | null;
         };
+        /** ToolInfo */
+        ToolInfo: {
+            /** Choices */
+            choices: ("never" | "ask" | "auto")[];
+            /** Group */
+            group: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "never" | "ask" | "auto";
+            /** Name */
+            name: string;
+            /** Ready */
+            ready: boolean;
+            /**
+             * Risk
+             * @enum {string}
+             */
+            risk: "read" | "prepare" | "act" | "send";
+            /** What */
+            what: string;
+        };
         /** Transcript */
         Transcript: {
             /** Text */
@@ -4739,9 +5182,9 @@ export interface components {
             /** Entity Id */
             entity_id: string | null;
             /** Entity Type */
-            entity_type: ("task" | "event" | "block" | "commitment" | "goal" | "project" | "person" | "reminder") | null;
+            entity_type: ("task" | "event" | "block" | "commitment" | "goal" | "project" | "person" | "reminder" | "file" | "work") | null;
             /** Screen */
-            screen: ("today" | "chat" | "planner" | "tasks" | "life" | "memory" | "approvals" | "activity" | "settings") | null;
+            screen: ("today" | "chat" | "planner" | "tasks" | "life" | "memory" | "files" | "work" | "approvals" | "activity" | "settings") | null;
             /**
              * Type
              * @enum {string}
@@ -4821,9 +5264,9 @@ export interface components {
             /** Entity Id */
             entity_id?: string | null;
             /** Entity Type */
-            entity_type?: ("task" | "event" | "block" | "commitment" | "goal" | "project" | "person" | "reminder") | null;
+            entity_type?: ("task" | "event" | "block" | "commitment" | "goal" | "project" | "person" | "reminder" | "file" | "work") | null;
             /** Screen */
-            screen?: ("today" | "chat" | "planner" | "tasks" | "life" | "memory" | "approvals" | "activity" | "settings") | null;
+            screen?: ("today" | "chat" | "planner" | "tasks" | "life" | "memory" | "files" | "work" | "approvals" | "activity" | "settings") | null;
             /** Voice Mode */
             voice_mode?: ("quick" | "live" | "dump") | null;
         };
@@ -4876,6 +5319,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthDeep"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_actions: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Action"][];
                 };
             };
             /** @description Validation Error */
@@ -6377,6 +6851,247 @@ export interface operations {
             };
         };
     };
+    list_files: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                project_id?: string | null;
+                task_id?: string | null;
+                source?: ("user" | "alita") | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_file: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_file"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_file: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_file: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_file: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FilePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["File"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_file: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    file_text: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileText"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_goals: {
         parameters: {
             query?: never;
@@ -6861,6 +7576,72 @@ export interface operations {
             };
         };
     };
+    connect_github: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GithubIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Integration"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    gmail_start: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthStart"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     google_calendars: {
         parameters: {
             query?: never;
@@ -7000,7 +7781,7 @@ export interface operations {
                 authorization?: string | null;
             };
             path: {
-                provider: "google_calendar" | "ics";
+                provider: "google_calendar" | "ics" | "github" | "gmail";
             };
             cookie?: never;
         };
@@ -7044,6 +7825,138 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Life"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_mcp_servers: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServer"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_mcp_server: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpServerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServer"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_mcp_server: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_mcp_server: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                server_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["McpServer"];
                 };
             };
             /** @description Validation Error */
@@ -8724,6 +9637,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Today"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_tools: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolInfo"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_tool: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolInfo"];
                 };
             };
             /** @description Validation Error */

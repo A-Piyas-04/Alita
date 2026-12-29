@@ -92,3 +92,25 @@ def test_a_repeated_reminder_keeps_its_time_on_the_clock() -> None:
     assert quick.following(before, "daily", "America/New_York", before) == datetime(
         2027, 3, 14, 12, 0, tzinfo=UTC
     )
+
+
+@pytest.mark.parametrize(
+    ("said", "means"),
+    [
+        ("Yes, do it", "yes"),
+        ("approve that", "yes"),
+        ("ok go ahead, please", "yes"),
+        ("Yes.", "yes"),
+        ("sounds good", "yes"),
+        ("No, leave it as it is", "no"),
+        ("no thanks", "no"),
+        ("don't do that", "no"),
+        ("yes, but on Friday", None),
+        ("do it tomorrow", None),
+        ("yes and also call Rafi", None),
+        ("Okay", None),
+        ("not yet", None),
+    ],
+)
+def test_a_plain_yes_or_no(said: str, means: str | None) -> None:
+    assert quick.consent(said) == means

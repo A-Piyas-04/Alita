@@ -46,6 +46,7 @@ class FakeProvider:
         self.advice: Callable[[str], Any] = lambda _: {"sees": "", "ideas": []}
         self.prompts: list[str] = []
         self.embedded: list[str] = []
+        self.media: list[Any] = []  # pictures and recordings it was shown
         self.calls: list[tuple[str, str]] = []
         self.live: list[Any] = []
         self.live_token: str | None = None  # the demo brain has no voice of its own
@@ -59,7 +60,13 @@ class FakeProvider:
         return Reply(text, 100, 50)
 
     def generate(
-        self, model: str, prompt: str, schema: dict[str, Any], smart: bool, purpose: str
+        self,
+        model: str,
+        prompt: str,
+        schema: dict[str, Any],
+        smart: bool,
+        purpose: str,
+        media: Sequence[Any] = (),
     ) -> Any:
         if purpose == "advise":  # several at once, so they don't stand in the queue
             self.specialists.append(prompt)
@@ -69,6 +76,7 @@ class FakeProvider:
             return self._reply(json.dumps(answer))
         self.prompts.append(prompt)
         self.calls.append((purpose, model))
+        self.media.extend(media)
         if self.scripts:
             answer = self.scripts.popleft()
             if callable(answer) and not isinstance(answer, Exception):
@@ -97,6 +105,8 @@ class FakeProvider:
             return read_message(prompt)
         if purpose == "summary":
             return {"summary": "Earlier messages were about plans and tasks."}
+        if purpose == "read_file":
+            return {"what": "The demo brain can't look at pictures or listen to recordings."}
         if purpose == "research":
             return {
                 "summary": "The demo brain can't weigh sources. Add a Gemini key for that.",

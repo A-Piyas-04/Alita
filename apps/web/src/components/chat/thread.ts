@@ -2,6 +2,7 @@
 
 import {
   type AgentSlug,
+  type Attached,
   type ChatOut,
   type ChatStep,
   type Message,
@@ -22,8 +23,9 @@ import { useCallback, useEffect, useState } from "react";
 import { panel, threadOf } from "@/lib/ask";
 import { createStored, useOnline, useWide } from "@/lib/browser";
 import { calls, useMe } from "@/lib/data";
-import { type Waiting, deliver, outbox, put } from "@/lib/outbox";
+import { type Waiting, attach, deliver, outbox, put } from "@/lib/outbox";
 import { follow, here } from "@/lib/place";
+import { sight } from "@/lib/sight";
 import { talk } from "@/lib/talk";
 import { speaker } from "@/lib/voice";
 import { useDialog } from "../dialogs/context";
@@ -38,6 +40,7 @@ interface SendOptions {
   harder?: boolean;
   /** The question this answers. */
   answering?: string;
+  files?: Attached[];
 }
 type Page = { items: Message[]; next_cursor?: string | null };
 type Pages = InfiniteData<Page, string | undefined>;
@@ -89,6 +92,11 @@ export function useDelivery() {
       message: Waiting,
       { quiet, onStep }: { quiet?: boolean; onStep?: (step: ChatStep) => void } = {},
     ) => {
+      // One look at what they show her, taken now. A message that waited doesn't get a later one.
+      if (sight.read().source && !message.since) {
+        const seen = await sight.look();
+        if (seen) attach(message.id, [seen]);
+      }
       const out = await deliver(message, onStep);
       if (out) land(out, { thread: message.thread, quiet });
       return out;
@@ -154,10 +162,21 @@ export function useThread(agent: AgentSlug | null) {
   );
 
   const send = useCallback(
-    (text: string, { voice = false, harder = false, answering }: SendOptions = {}) => {
+    (text: string, { voice = false, harder = false, answering, files }: SendOptions = {}) => {
       speaker.stop();
       void go(
-        put({ thread, conversation, fresh, text, voice, harder, agent, answering, where: here() }),
+        put({
+          thread,
+          conversation,
+          fresh,
+          text,
+          voice,
+          harder,
+          agent,
+          answering,
+          files,
+          where: here(),
+        }),
       );
     },
     [go, thread, conversation, fresh, agent],
@@ -173,6 +192,7 @@ export function useThread(agent: AgentSlug | null) {
         agent,
         think_harder: false,
         where: here(),
+        file_ids: m.files.map((f) => f.id),
       });
       land(out, { thread });
     },

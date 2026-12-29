@@ -16,6 +16,7 @@ import {
   type Style,
   TONES,
   type SettingsPart,
+  isCalendar,
   isSettingsPart,
   VOICE_PRIVACY,
   WEEKDAYS,
@@ -32,6 +33,7 @@ import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
+import { ConnectionsPart } from "@/components/connections";
 import { Chips } from "@/components/form";
 import { LookPicker } from "@/components/look";
 import { Back, Page } from "@/components/shell";
@@ -68,6 +70,7 @@ const VIEWS: Record<SettingsPart, React.FC<Part>> = {
   notifications: NotificationsPart,
   autonomy: AutonomyPart,
   calendar: CalendarPart,
+  connections: ConnectionsPart,
   ai: AiPart,
   privacy: PrivacyPart,
 };
@@ -667,7 +670,11 @@ function AutonomyPart({ me, save }: Part) {
       </div>
       <p className="mt-4 max-w-prose text-label text-muted">
         Some things always need your yes: messages, promises, cancelling with other people, and
-        changes to who you are. I never send anything myself.
+        changes to who you are. What I may use outside is under{" "}
+        <Link className="underline" href="/settings?tab=connections">
+          Connections and tools
+        </Link>
+        .
       </p>
     </div>
   );
@@ -704,7 +711,7 @@ function CalendarPart({ me }: Part) {
       {(all) => (
         <div className="space-y-6">
           {back && BACK[back] && <p role="status">{BACK[back]}</p>}
-          {all.map((i) => {
+          {all.filter(isCalendar).map((i) => {
             const isGoogle = i.provider === "google_calendar";
             const on = i.status === "connected" || i.status === "needs_reauth";
             return (

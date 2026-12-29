@@ -9,6 +9,7 @@ import { speaker, useSpeaking } from "@/lib/voice";
 import { useDialog } from "../dialogs/context";
 import { useToast } from "../toast";
 import { Button, IconButton, cx } from "../ui";
+import { FileChips } from "./attach";
 import { ResultCard } from "./card";
 import { Sight } from "./sight";
 
@@ -44,7 +45,10 @@ export function MessageRow({
     <li className="group/message">
       <p className="sr-only">{mine ? "You said" : "ALITA said"}</p>
       {mine ? (
-        <Bubble>{m.content}</Bubble>
+        <>
+          <FileChips files={m.files} />
+          <Bubble>{m.content}</Bubble>
+        </>
       ) : (
         <div className="max-w-[92%]">
           <p className={cx("whitespace-pre-wrap wrap-anywhere", fresh && "arrive")}>{m.content}</p>
@@ -164,6 +168,7 @@ export function WaitingRow({
   return (
     <li className="said">
       <p className="sr-only">You said</p>
+      <FileChips files={w.files ?? []} loose />
       <Bubble faded={w.state !== "refused"}>{w.text}</Bubble>
       {w.state !== "sending" && (
         <div className="mt-1 flex flex-wrap items-center justify-end gap-1 text-caption">

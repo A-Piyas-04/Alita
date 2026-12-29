@@ -483,6 +483,15 @@ def test_scheduler_guarantees(w, scope):
     assert not again.changes, "planning twice changes nothing"
 
 
+def test_a_wish_that_never_fits_keeps_its_week_when_the_first_one_is_about_to_start():
+    daily = replace(task("t"), daily_minutes=20, part="evening", role="bank", estimate_minutes=None)
+    w = world(prefs=replace(PREFS, frames=WEEK), tasks=[daily])
+    p = plan(w, NOW, "week")
+    assert len(p.add) > 1
+    assert p.add[0].starts_at < NOW + timedelta(hours=1)
+    assert not plan(apply(w, p), NOW, "week").changes
+
+
 def test_sixty_tasks_plan_quickly():
     tasks = [
         task(

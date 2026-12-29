@@ -8,7 +8,7 @@ import { calls } from "./data";
 export type { Waiting };
 
 export const outbox = createStored<Waiting[]>("alita-outbox", []);
-export const { put, deliver, forget } = createOutbox(
+export const { put, deliver, forget, attach } = createOutbox(
   outbox,
   streamOrSend(stream, (body) => calls.send(body)),
 );

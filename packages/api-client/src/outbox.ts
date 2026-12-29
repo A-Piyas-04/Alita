@@ -1,5 +1,8 @@
 import { ApiError, messageOf, newId } from "./client";
-import type { AgentSlug, ChatIn, ChatOut, ChatStep, Where } from "./types";
+import type { AgentSlug, ChatIn, ChatOut, ChatStep, FileItem, Where } from "./types";
+
+/** A file that is ready to go with a message. */
+export type Attached = Pick<FileItem, "id" | "name" | "kind">;
 
 /** A chat message the server hasn't confirmed yet. */
 export interface Waiting {
@@ -17,6 +20,8 @@ export interface Waiting {
   answering?: string;
   /** What was open when it was said, so "move this" means something. */
   where?: Where;
+  /** What goes with it. Already with the server, so only its name travels. */
+  files?: Attached[];
   at: string;
   /** When it last went out. */
   since?: string;
@@ -76,6 +81,7 @@ export function createOutbox(box: Kept<Waiting[]>, send: Send) {
         agent: message.agent,
         answering: message.answering,
         where: message.where,
+        file_ids: message.files?.map((f) => f.id) ?? [],
         written_at: message.at,
       };
       const out = await send(body, (step) => {
@@ -113,7 +119,13 @@ export function createOutbox(box: Kept<Waiting[]>, send: Send) {
     return turn;
   }
 
-  return { put, deliver, forget };
+  /** Something that goes along after all, before it leaves. */
+  const attach = (id: string, more: readonly Attached[]) =>
+    box.write(
+      box.read().map((w) => (w.id === id ? { ...w, files: [...(w.files ?? []), ...more] } : w)),
+    );
+
+  return { put, deliver, forget, attach };
 }
 
 /** A phone says "online" a moment before it really is, so look again soon, then now and then. */

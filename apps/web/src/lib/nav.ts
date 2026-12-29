@@ -3,6 +3,7 @@ import {
   Brain,
   CalendarDays,
   Compass,
+  Files,
   LayoutGrid,
   MessageCircle,
   Settings,
@@ -15,6 +16,7 @@ const chat = { href: "/chat", label: "Chat", icon: MessageCircle };
 const planner = { href: "/planner", label: "Planner", icon: CalendarDays };
 const life = { href: "/life", label: "Life Hub", icon: Compass };
 const memory = { href: "/memory", label: "Memory", icon: Brain };
+const files = { href: "/files", label: "Files", icon: Files };
 const agents = { href: "/agents", label: "Agents", icon: Users };
 const activity = { href: "/activity", label: "Activity", icon: Activity };
 const settings = { href: "/settings", label: "Settings", icon: Settings };
@@ -22,7 +24,7 @@ const settings = { href: "/settings", label: "Settings", icon: Settings };
 /** What you do every day, what ALITA knows about you, and what she does for you. */
 export const SIDEBAR = [
   [today, chat, planner],
-  [life, memory],
+  [life, memory, files],
   [agents, activity],
 ] as const;
 export const SETTINGS = settings;
@@ -41,6 +43,7 @@ export const NESTED = [
   { ...agents, hint: "Who does what for you" },
   { ...activity, hint: "What changed, and why" },
   { ...memory, hint: "Everything I know" },
+  { ...files, hint: "Yours, and what I made" },
   { ...settings, hint: "Voice, times, privacy" },
 ] as const;
 
@@ -55,9 +58,10 @@ export const ORDER = [
   "/life",
   "/profile",
   "/memory",
+  "/files",
   "/agents",
   "/activity",
   "/settings",
 ];
 /** On phones these open from More, so they lie one step deeper than their address says. */
-export const DEEPER = ["/memory", "/agents", "/activity", "/settings"];
+export const DEEPER = ["/memory", "/files", "/agents", "/activity", "/settings"];

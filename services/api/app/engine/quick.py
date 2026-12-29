@@ -92,6 +92,29 @@ SEVERAL = re.compile(r"\b(?:and|then|unless|if|before|after|when|but)\b", re.IGN
 LONGEST = 120
 
 
+YES = re.compile(
+    r"(?:yes|yeah|yep|sure|ok(?:ay)?|fine|perfect|great)?[\s,]*"
+    r"(?:(?:please )?(?:do (?:it|that|so)|go (?:ahead|for it)|approve(?:d| (?:it|that|this))?"
+    r"|make it so|sounds good|that's (?:fine|right|ok|okay|good))|yes(?: please)?|yeah|yep)",
+)
+NO = re.compile(
+    r"(?:no|nope|nah)?[\s,]*(?:(?:please )?(?:don't(?: do (?:it|that))?|do not(?: do (?:it|that))?"
+    r"|leave it(?: (?:as it is|alone))?|reject(?: (?:it|that|this))?|cancel that|rather not)"
+    r"|no(?: thanks| thank you)?|nope|nah)",
+)
+
+
+def consent(message: str) -> Literal["yes", "no"] | None:
+    """A whole sentence that can only be a yes or a no. "Yes, but on Friday" needs a head."""
+    text = " ".join(message.split())
+    if len(text) > 40:
+        return None
+    plain = POLITE.sub("", text.strip(" .!")).strip(" .!,").lower().replace("’", "'")
+    if YES.fullmatch(plain):
+        return "yes"
+    return "no" if NO.fullmatch(plain) else None
+
+
 def read(message: str, now: datetime, prefs: Prefs) -> Quick | None:
     text = " ".join(message.split())
     if len(text) > LONGEST:

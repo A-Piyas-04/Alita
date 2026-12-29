@@ -27,7 +27,8 @@ export type Open =
   | { kind: "promise"; id?: string }
   | { kind: "reminder"; id?: string; reminder?: OwnReminder }
   | { kind: "life"; type: LifeForm; id?: string }
-  | { kind: "memory"; id?: string; draft?: Partial<MemoryIn> };
+  | { kind: "memory"; id?: string; draft?: Partial<MemoryIn> }
+  | { kind: "file"; id: string };
 
 /** What `?task=…` and its siblings open. The server writes these links, both apps follow them. */
 export const LINKS = {
@@ -42,12 +43,13 @@ export const LINKS = {
   memory: (id) => ({ kind: "memory", id }),
   approval: (id) => ({ kind: "approval", id }),
   reminder: (id) => ({ kind: "reminder", id }),
+  file: (id) => ({ kind: "file", id }),
 } satisfies Record<string, (id: string) => Open>;
 export type LinkName = keyof typeof LINKS;
 export const LINK_NAMES = Object.keys(LINKS) as LinkName[];
 
 type Thing = NonNullable<Where["entity_type"]>;
-const THINGS: Record<Exclude<Thing, "block">, (id: string) => Open> = {
+const THINGS: Record<Exclude<Thing, "block" | "work">, (id: string) => Open> = {
   task: LINKS.task,
   event: LINKS.event,
   commitment: LINKS.promise,
@@ -55,10 +57,11 @@ const THINGS: Record<Exclude<Thing, "block">, (id: string) => Open> = {
   project: (id) => ({ kind: "life", type: "projects", id }),
   person: LINKS.person,
   reminder: LINKS.reminder,
+  file: LINKS.file,
 };
 /** What to open for something she names. Planned time has nothing of its own to open. */
 export const openingOf = (type: Thing, id: string): Open | null =>
-  type === "block" ? null : THINGS[type](id);
+  type === "block" || type === "work" ? null : THINGS[type](id);
 
 /** What is open, in the words the server uses. */
 export function thingOpen(open: Open | null): Pick<Where, "entity_type" | "entity_id"> {
@@ -75,6 +78,8 @@ export function thingOpen(open: Open | null): Pick<Where, "entity_type" | "entit
       return as("commitment", open.id);
     case "reminder":
       return as("reminder", open.id ?? open.reminder?.id);
+    case "file":
+      return as("file", open.id);
     case "life": {
       const type = ({ goals: "goal", projects: "project", people: "person" } as const)[
         open.type as "goals"

@@ -85,6 +85,18 @@ ENTITIES = {
         ),
         Entity("reminder", "reminders", "reminder", refs={"task_id": "tasks"}),
         Entity(
+            "file",
+            "files",
+            "file",
+            "name",
+            refs={
+                "project_id": "projects",
+                "task_id": "tasks",
+                "person_id": "people",
+                "conversation_id": "conversations",
+            },
+        ),
+        Entity(
             "decision",
             "decisions",
             "decision",

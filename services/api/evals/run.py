@@ -51,12 +51,18 @@ def main() -> int:
 
     class Recorder:
         def generate(
-            self, model: str, prompt: str, schema: dict[str, Any], smart: bool, purpose: str
+            self,
+            model: str,
+            prompt: str,
+            schema: dict[str, Any],
+            smart: bool,
+            purpose: str,
+            media: Any = (),
         ) -> gateway.Reply:
             if len(calls) >= MAX_CALLS:
                 raise SystemExit("Stopped: this run has used its share of the quota.")
             started = time.monotonic()
-            reply = real.generate(model, prompt, schema, smart, purpose)
+            reply = real.generate(model, prompt, schema, smart, purpose, media)
             calls.append((purpose, reply.text, time.monotonic() - started))
             return reply
 

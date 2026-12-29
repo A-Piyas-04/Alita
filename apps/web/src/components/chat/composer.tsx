@@ -1,9 +1,10 @@
 "use client";
 
-import { LANGUAGES, MESSAGE_CHARS, inParts, withSpoken } from "@alita/api-client";
+import { LANGUAGES, MESSAGE_CHARS, inParts, withFiles, withSpoken } from "@alita/api-client";
 import { ArrowUp, Check, Mic, Sparkles } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { composer, onFocusAsked } from "@/lib/ask";
+import { attached, setAttached, useAttach, useAttached } from "@/lib/attached";
 import { useOnline } from "@/lib/browser";
 import { useMe } from "@/lib/data";
 import { talk } from "@/lib/talk";
@@ -17,6 +18,7 @@ import {
 import { OrbitButton, type OrbitState } from "../orbit";
 import { useUsage } from "../status";
 import { Button, Dialog, IconButton, cx } from "../ui";
+import { AttachButton, AttachedRow } from "./attach";
 import type { Thread } from "./thread";
 
 export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
@@ -42,10 +44,17 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
   }, [text]);
 
   const { send } = thread;
+  const files = useAttached(thread.thread);
+  const { busy, add } = useAttach(thread.thread);
   const submit = (value: string, voice: boolean) => {
-    const clean = value.trim();
+    // Read now: something may have been added since this was drawn.
+    const along = attached.read()[thread.thread] ?? [];
+    const clean = value.trim() || (along.length ? withFiles(along.map((f) => f.name)) : "");
     if (!clean) return;
-    for (const part of inParts(clean)) send(part, { voice, harder });
+    inParts(clean).forEach((part, i) =>
+      send(part, { voice, harder, files: i ? undefined : along }),
+    );
+    setAttached(thread.thread, []);
     setText("");
     setSpoken(false);
     setHarder(false);
@@ -80,6 +89,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
   const smart = usage?.models.find((m) => m.role === "smart");
   const canThinkHarder = Boolean(smart?.available) && usage?.status.state === "ready";
   const parts = inParts(text).length;
+  const ready = !busy && Boolean(text.trim() || files.length);
 
   return (
     <div>
@@ -108,8 +118,15 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
           onDrop={() => void recordings.drop()}
         />
       )}
+      <AttachedRow thread={thread.thread} busy={busy} />
       <form
-        className="well field flex items-end gap-1 rounded-sheet p-1.5"
+        className="well field flex flex-wrap items-end gap-1 rounded-sheet p-1.5 sm:flex-nowrap"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          if (!e.dataTransfer.files.length) return;
+          e.preventDefault();
+          void add([...e.dataTransfer.files]);
+        }}
         onSubmit={(e) => {
           e.preventDefault();
           submit(text, spoken);
@@ -120,7 +137,7 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
           state={state}
           size={big ? 50 : 46}
           onClick={() => void talk.start()}
-          className="float size-12"
+          className="float mr-auto size-12 sm:mr-0"
         />
         <label htmlFor={`say-${thread.thread}`} className="sr-only">
           Message to ALITA
@@ -132,14 +149,20 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
           value={text}
           placeholder="What's on your plate?"
           onChange={(e) => setText(e.target.value)}
+          onPaste={(e) => {
+            if (!e.clipboardData.files.length) return;
+            e.preventDefault();
+            void add([...e.clipboardData.files]);
+          }}
           onKeyDown={(e) => {
             if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit(text, spoken);
             }
           }}
-          className="max-h-[220px] min-h-12 flex-1 resize-none transition-none bg-transparent px-2 py-3 outline-none"
+          className="order-first max-h-[220px] min-h-12 min-w-0 basis-full resize-none sm:order-none sm:flex-1 sm:basis-auto transition-none bg-transparent px-2 py-3 outline-none"
         />
+        <AttachButton add={(picked) => void add(picked)} />
         <IconButton
           label="Dictate"
           size="size-12"
@@ -151,9 +174,9 @@ export function Composer({ thread, big }: { thread: Thread; big?: boolean }) {
         <IconButton
           label="Send"
           type="submit"
-          disabled={!text.trim()}
+          disabled={!ready}
           size="size-12"
-          className={cx("rounded-full", text.trim() && "key key-ink !text-bg [--deep:2px]")}
+          className={cx("rounded-full", ready && "key key-ink !text-bg [--deep:2px]")}
         >
           <ArrowUp size={20} aria-hidden />
         </IconButton>

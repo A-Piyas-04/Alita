@@ -20,6 +20,8 @@ from ..services import (
     briefs,
     chat,
     connections,
+    doing,
+    files,
     followup,
     insights,
     learn,
@@ -161,6 +163,18 @@ def embed(job: Job, now: datetime) -> None:
             memories.store_embedding(tx, row["id"], vector, model)
 
 
+def read_file(job: Job, now: datetime) -> None:
+    if not files.look(job.user_id, job.payload["id"]):
+        raise Retry("nobody to read it now")
+
+
+def act(job: Job, now: datetime) -> None:
+    """Somebody wrote it down and was gone before doing it, or while doing it."""
+    row = doing.run(job.user_id, job.payload["id"])
+    if row["status"] == "running":
+        raise Retry("still under way")
+
+
 def retry_chat(job: Job, now: datetime) -> None:
     with user_tx(job.user_id) as tx:
         row = tx.one(
@@ -260,6 +274,13 @@ def give_up(job: Job) -> None:
     """The last attempt failed: leave things in a state the user can understand."""
     if job.type == "research.run":
         research.fail(job.user_id, job.payload["id"])
+    if job.type == "file.read":
+        with user_tx(job.user_id) as tx:
+            tx.run(
+                """update files set state = 'unreadable', note = 'I couldn''t read it.'
+                   where id = %(id)s and user_id = %(uid)s and state = 'waiting'""",
+                {"id": job.payload["id"]},
+            )
     if job.type == "chat.retry":
         with user_tx(job.user_id) as tx:
             tx.run(
@@ -294,6 +315,8 @@ HANDLERS: dict[str, Callable[[Job, datetime], None]] = {
     "plan.adapt": adapt,
     "team.think": think,
     "memory.embed": embed,
+    "file.read": read_file,
+    "action.run": act,
     "chat.retry": retry_chat,
     "conversation.summarize": summarize,
     "research.run": look_up,

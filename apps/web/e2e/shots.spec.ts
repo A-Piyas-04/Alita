@@ -20,6 +20,8 @@ const SCREENS = [
   ["notifications", "/settings?tab=notifications"],
   ["you", "/settings?tab=profile"],
   ["profile", "/profile"],
+  ["files", "/files"],
+  ["connections", "/settings?tab=connections"],
 ] as const satisfies [string, string][];
 
 /** The demo brain works alone, so this is what a team leaves behind. */
@@ -55,6 +57,14 @@ test("pictures", async ({ browser }) => {
     at: at(1, "08:00"),
     repeats: "daily",
   });
+  const notes = [
+    "Chapter seven: photosynthesis",
+    "The light reactions happen in the thylakoid. The Calvin cycle happens in the stroma.",
+    "Exam on Thursday, questions 4 to 9 matter most.",
+  ].join("\n\n");
+  const file = await user.calls.addFile(new Blob([notes]), "Biology notes.md");
+  await user.calls.addFile(new Blob(["Item,Count\nRice,40\nLentils,12"]), "Stock for the shop.csv");
+  await user.calls.addFile(new Blob(["Rent and deposit"]), "Lease.txt", { private: true });
   const feature = (await user.calls.tasks()).items.find((t) => t.title.includes("filters"))!;
   const { approval_id: approval } = await user.calls.recoverTask(late);
   const life = await user.calls.life();
@@ -79,11 +89,31 @@ test("pictures", async ({ browser }) => {
     ["d-decision", `/life?decision=${life.decisions[0]!.id}`],
     ["d-person", `/life?person=${life.people[0]!.id}`],
     ["d-rhythm", `/life?rhythm=${life.rhythms[0]!.id}`],
+    ["d-file", `/files?file=${file.id}`],
     ["d-memory", `/memory?memory=${memory.id}`],
     ["d-plan", "/today", press("Plan my day")],
     ["tasks", "/planner", press("Tasks")],
     ["promises", "/planner", press("Promises")],
     ["reminders", "/planner?tab=reminders"],
+    [
+      "attached",
+      "/chat",
+      async (page) => {
+        await page
+          .locator('input[type="file"]')
+          .setInputFiles({ name: "Slides.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
+        await page.getByRole("list", { name: "Goes with your message" }).waitFor();
+        await press("Add a file, or show me something")(page);
+      },
+    ],
+    [
+      "tools",
+      "/settings?tab=connections",
+      async (page) => {
+        await page.getByText("GitHub, not connected").click();
+        await page.getByText("GitHub, not connected").scrollIntoViewIfNeeded();
+      },
+    ],
     [
       "talking",
       "/planner",
@@ -185,6 +215,8 @@ test("pictures", async ({ browser }) => {
     await stranger.waitForTimeout(2_200);
     await stranger.screenshot({ path: `${folder}/team-390-${theme}.png` });
     busy = [];
+    // The card is added to what the server sends, so it has to be asked again.
+    await stranger.reload();
     await stranger.getByText("How I got there").click();
     await stranger.waitForTimeout(600);
     await stranger.screenshot({ path: `${folder}/reason-390-${theme}.png` });

@@ -10,6 +10,7 @@ import {
 } from "@alita/api-client";
 import { Check, Mic, MicOff, PhoneOff, VolumeX } from "lucide-react";
 import { useRef } from "react";
+import { ShowScreen } from "./chat/attach";
 import { useLeaving } from "@/lib/motion";
 import { talk, useLevel, useTalk } from "@/lib/talk";
 import { Orbit, type OrbitState } from "./orbit";
@@ -99,6 +100,7 @@ export function LiveCard({ className }: { className?: string }) {
           onChange={talk.setMode}
           options={VOICE_MODES}
         />
+        <ShowScreen />
         {voice.mode === "dump" && (
           <Button small look="primary" onClick={() => void talk.finishDump()}>
             <Check size={16} aria-hidden /> That&apos;s it

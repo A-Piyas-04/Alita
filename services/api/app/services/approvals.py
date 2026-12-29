@@ -11,10 +11,23 @@ from uuid import UUID
 from psycopg.types.json import Jsonb
 
 from .. import models as m
-from ..db import Row, Tx
+from ..db import Row, Tx, user_tx
 from ..engine.dates import when_text
 from ..errors import ApiError, not_found
-from . import clock, commitments, drafts, entities, memories, planner, queue, runs, tasks, world
+from ..toolbox.base import ToolTrouble
+from . import (
+    clock,
+    commitments,
+    doing,
+    drafts,
+    entities,
+    memories,
+    planner,
+    queue,
+    runs,
+    tasks,
+    world,
+)
 from .entities import By
 
 Payload = dict[str, Any]
@@ -32,6 +45,7 @@ class Stale(Exception):
 class Outcome:
     message: str
     activity_id: UUID | None = None
+    action_id: UUID | None = None  # happens outside, after this is saved
 
 
 def line(label: str, before: str | None = None, after: str | None = None) -> dict[str, Any]:
@@ -162,6 +176,8 @@ def reject(tx: Tx, approval_id: UUID) -> Row:
 def approve(tx: Tx, approval_id: UUID, edits: m.ApprovalEdit | None) -> m.ApproveOut:
     row = _open(tx, approval_id)
     payload: Payload = dict(row["payload"])
+    if row["action_type"] == "tool.run":
+        payload |= {"approval_id": row["id"], "message_id": row["message_id"]}
     changes = edits.model_dump(exclude_unset=True, exclude_none=True) if edits else {}
     execute = EXECUTORS.get(row["action_type"])
     if execute is None:
@@ -192,10 +208,30 @@ def approve(tx: Tx, approval_id: UUID, edits: m.ApprovalEdit | None) -> m.Approv
             raise
         failed = _settle(tx, approval_id, "failed", {"message": exc.message})
         return m.ApproveOut(approval=model(tx, failed), message=exc.message)
+    if outcome.action_id:
+        said = {"message": outcome.message, "action_id": str(outcome.action_id)}
+        waiting = _settle(tx, approval_id, "approved", said)
+        return m.ApproveOut(
+            approval=model(tx, waiting), message=outcome.message, action_id=outcome.action_id
+        )
     done = _settle(tx, approval_id, "executed", {"message": outcome.message})
     return m.ApproveOut(
         approval=model(tx, done), message=outcome.message, activity_id=outcome.activity_id
     )
+
+
+def say_yes(user_id: UUID, approval_id: UUID, edits: m.ApprovalEdit | None = None) -> m.ApproveOut:
+    """Approve, and then do what happens outside. That never runs inside our transaction."""
+    with user_tx(user_id) as tx:
+        out = approve(tx, approval_id, edits)
+    if out.action_id is None:
+        return out
+    row = doing.run(user_id, out.action_id)
+    with user_tx(user_id) as tx:
+        out.approval = model(tx, one(tx, approval_id))
+    out.message = row["result"] or out.message
+    out.url = row["url"]
+    return out
 
 
 # ---------------------------------------------------------------- what each kind of approval does
@@ -410,6 +446,26 @@ def _week_change(tx: Tx, p: Payload, _: Mapping[str, Any], by: By) -> Outcome:
     return Outcome(text, activity)
 
 
+def _tool_run(tx: Tx, p: Payload, edits: Mapping[str, Any], by: By) -> Outcome:
+    tool = doing.allowed(tx).get(p["tool"])
+    if tool is None:
+        raise ApiError("conflict", "That isn't allowed or connected any more.")
+    given = {**p["args"], **{k: v for k, v in edits.items() if k in p["args"]}}
+    try:
+        args = doing.check(tool, given)
+    except ToolTrouble as exc:
+        raise ApiError("invalid", exc.message) from exc
+    row = doing.plan(
+        tx,
+        tool,
+        args,
+        doing.key_of("approval", p["approval_id"]),
+        approval_id=p["approval_id"],
+        message_id=p["message_id"],
+    )
+    return Outcome("On it.", action_id=row["id"])
+
+
 Executor = Callable[[Tx, Payload, Mapping[str, Any], By], Outcome]
 EXECUTORS: dict[str, Executor] = {
     "profile.change": change_profile,
@@ -424,4 +480,5 @@ EXECUTORS: dict[str, Executor] = {
     "plan.apply": _plan_apply,
     "calendar.push": _calendar_push,
     "bulk": _bulk,
+    "tool.run": _tool_run,
 }

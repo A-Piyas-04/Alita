@@ -1,4 +1,4 @@
-import { type Integration, ago, keys } from "@alita/api-client";
+import { type Integration, ago, isCalendar, keys } from "@alita/api-client";
 import { useQuery } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
@@ -34,7 +34,7 @@ export function CalendarPart({ me }: Part) {
     <Show query={list} lines={2}>
       {(all) => (
         <Stack>
-          {all.map((i) => (
+          {all.filter(isCalendar).map((i) => (
             <Source key={i.provider} source={i} />
           ))}
           <T size="label" tone="faint">

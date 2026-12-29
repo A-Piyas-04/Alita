@@ -454,6 +454,8 @@
             "tasks",
             "life",
             "memory",
+            "files",
+            "work",
             "approvals",
             "activity",
             "settings"
@@ -1359,6 +1361,54 @@
       "title": "TaskUpdate",
       "type": "object"
     },
+    "ToolArg": {
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "value": {
+          "description": "As text. Several values with commas between them",
+          "title": "Value",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "value"
+      ],
+      "title": "ToolArg",
+      "type": "object"
+    },
+    "ToolUse": {
+      "description": "One of the TOOLS. What reads runs at once, and you answer after seeing what it found.",
+      "properties": {
+        "tool": {
+          "description": "Its exact name",
+          "title": "Tool",
+          "type": "string"
+        },
+        "args": {
+          "items": {
+            "$ref": "#/$defs/ToolArg"
+          },
+          "maxItems": 12,
+          "title": "Args",
+          "type": "array"
+        },
+        "why": {
+          "default": "",
+          "description": "What for, in a few words the user reads",
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "tool"
+      ],
+      "title": "ToolUse",
+      "type": "object"
+    },
     "WeekChange": {
       "description": "One stretch of their ordinary week. A second job, or another time on other days, is its own entry.",
       "properties": {
@@ -1661,6 +1711,15 @@
       "description": "True when this deserves your specialists: a whole day or week, a hard choice, being overwhelmed or stuck. Then leave the lists empty and give a first answer in reply",
       "title": "Needs Team",
       "type": "boolean"
+    },
+    "use": {
+      "description": "Tools this needs, only from TOOLS in CONTEXT",
+      "items": {
+        "$ref": "#/$defs/ToolUse"
+      },
+      "maxItems": 4,
+      "title": "Use",
+      "type": "array"
     },
     "show": {
       "description": "What helps to see beside your answer",

@@ -168,11 +168,20 @@ class _Board:
         ends += [b.ends_at for b in self.movable.values() if b.task_id == task_id]
         return ends + [p.ends_at for p in self.placed if p.task_id == task_id]
 
-    def scheduled(self, task_id: str) -> int:
+    def spans(self, task_id: str) -> list[Interval]:
         spans = [b.interval for b in self.fixed if b.task_id == task_id]
         spans += [b.interval for b in self.movable.values() if b.task_id == task_id]
-        spans += [p.interval for p in self.placed if p.task_id == task_id]
-        return sum(iv.minutes for iv in spans)
+        return spans + [p.interval for p in self.placed if p.task_id == task_id]
+
+    def scheduled(self, task_id: str) -> int:
+        return sum(iv.minutes for iv in self.spans(task_id))
+
+    def has_at(self, task_id: str, part: PartOfDay) -> bool:
+        prefs = self.world.prefs
+        return any(
+            _cut([iv], self.world, user_day(iv.start, prefs), part, only=True)
+            for iv in self.spans(task_id)
+        )
 
 
 def _ceil(moment: datetime) -> datetime:
@@ -443,7 +452,8 @@ def plan(
         left -= _sum(
             _place(board, task, left, earliest, latest, False, wish or likes, wish is not None)
         )
-        never = scope == "week" and board.scheduled(task.id) == 0
+        # One at another time, about to start, doesn't mean that their time has room.
+        never = scope == "week" and not (wish and board.has_at(task.id, wish))
         if left > 0 and wish and (close or never):
             # If no morning has room for it, another time beats no time.
             left -= _sum(_place(board, task, left, earliest, latest, False))

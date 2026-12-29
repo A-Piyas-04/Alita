@@ -641,6 +641,8 @@ CardType = Literal[
     "research_queued",
     "reminder",
     "team",
+    "action",
+    "file",
     "notice",
 ]
 
@@ -677,6 +679,9 @@ class Card(Out):
             "done",
             "missed",
             "moved",
+            "working",
+            "failed",
+            "unsure",
         ]
         | None
     ) = None
@@ -685,10 +690,20 @@ class Card(Out):
 
 
 EntityKind = Literal[
-    "task", "event", "block", "commitment", "goal", "project", "person", "reminder"
+    "task", "event", "block", "commitment", "goal", "project", "person", "reminder", "file", "work"
 ]
 ScreenName = Literal[
-    "today", "chat", "planner", "tasks", "life", "memory", "approvals", "activity", "settings"
+    "today",
+    "chat",
+    "planner",
+    "tasks",
+    "life",
+    "memory",
+    "files",
+    "work",
+    "approvals",
+    "activity",
+    "settings",
 ]
 
 
@@ -736,6 +751,38 @@ class Where(In):
     voice_mode: Literal["quick", "live", "dump"] | None = None
 
 
+# ---------------------------------------------------------------- files
+class FileLinks(BaseModel):
+    """What a file belongs to."""
+
+    project_id: UUID | None = None
+    task_id: UUID | None = None
+    person_id: UUID | None = None
+
+
+class File(FileLinks, Row):
+    name: str
+    kind: Literal["pdf", "document", "spreadsheet", "text", "image", "audio"]
+    mime: str
+    size: int
+    source: Literal["user", "alita", "capture"]
+    state: Literal["waiting", "ready", "unreadable"]
+    note: str | None
+    private: bool
+    expires_at: datetime | None
+
+
+class FilePatch(FileLinks, In):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=190)] = (
+        "File"
+    )
+    private: bool = False
+
+
+class FileText(Out):
+    text: str
+
+
 class Message(Out):
     id: UUID
     conversation_id: UUID
@@ -746,6 +793,7 @@ class Message(Out):
     panels: list[Panel] = []
     input_mode: Literal["text", "voice", "proactive"]
     cards: list[Card]
+    files: list[File] = []
     status: Literal["complete", "queued", "processing", "failed"]
     client_message_id: UUID | None
     reply_to: UUID | None
@@ -766,6 +814,8 @@ class ChatIn(In):
     written_at: datetime | None = None
     """When the user pressed send, if the device had to hold on to it."""
     where: Where | None = None
+    file_ids: Annotated[list[UUID], Field(max_length=5)] = []
+    """Files that go with it, uploaded before."""
 
 
 class AiStatus(Out):
@@ -965,6 +1015,8 @@ class ApproveOut(Out):
     message: str
     replaced_by: UUID | None = None
     activity_id: UUID | None = None
+    action_id: UUID | None = None
+    url: str | None = None
 
 
 class Activity(Out):
@@ -1155,7 +1207,7 @@ class CalendarsIn(In):
 
 
 class Integration(Out):
-    provider: Literal["google_calendar", "ics"]
+    provider: Literal["google_calendar", "ics", "github", "gmail"]
     status: Literal["connected", "needs_reauth", "disconnected", "unavailable"]
     last_synced_at: datetime | None = None
     last_error: str | None = None
@@ -1169,6 +1221,66 @@ class IcsIn(In):
 
 class AuthStart(Out):
     url: str
+
+
+class GithubIn(In):
+    token: Annotated[
+        str,
+        StringConstraints(
+            strip_whitespace=True,
+            min_length=20,
+            max_length=300,
+            pattern=r"^(gh[a-z]_|github_pat_)\w+$",
+        ),
+    ]
+
+
+# ---------------------------------------------------------------- tools
+Level = Literal["never", "ask", "auto"]
+
+
+class ToolInfo(Out):
+    name: str
+    group: str
+    what: str
+    risk: Literal["read", "prepare", "act", "send"]
+    level: Level
+    choices: list[Level]
+    ready: bool
+    """False: what it needs isn't connected, or the installation doesn't allow it."""
+
+
+class GrantIn(In):
+    level: Level
+
+
+class McpServerIn(In):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+    url: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=2000)]
+    token: Annotated[str, StringConstraints(strip_whitespace=True, max_length=4000)] | None = None
+
+
+class McpServer(Row):
+    slug: str
+    """What its tools start with: `mcp.<slug>.`"""
+    name: str
+    url: str
+    status: Literal["connected", "needs_reauth", "failing"]
+    last_error: str | None
+    checked_at: datetime | None
+    tools: list[str]
+
+
+class Action(Row):
+    """Something done outside, or about to be."""
+
+    tool: str
+    title: str
+    status: Literal["waiting", "running", "done", "failed", "unsure"]
+    result: str | None
+    url: str | None
+    started_at: datetime | None
+    finished_at: datetime | None
 
 
 class ModelUse(Out):

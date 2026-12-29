@@ -27,6 +27,8 @@ const SCREENS: Record<string, Screen> = {
   goals: "life",
   memory: "memory",
   memories: "memory",
+  files: "files",
+  documents: "files",
   approvals: "approvals",
   activity: "activity",
   settings: "settings",

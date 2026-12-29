@@ -79,6 +79,9 @@ EXPORTED = (
     "notifications",
     "reviews",
     "devices",
+    "files",
+    "tool_grants",
+    "actions",
 )
 HORIZON = timedelta(hours=48)
 

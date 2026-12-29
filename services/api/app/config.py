@@ -58,6 +58,8 @@ class Settings(BaseSettings):
     google_oauth_client_id: str = ""
     google_oauth_client_secret: SecretStr | None = None
     tavily_api_key: SecretStr | None = None
+    # Off: she prepares email and the user sends it. On: she sends what they approved, each time.
+    email_sending: bool = False
 
     @property
     def is_local(self) -> bool:

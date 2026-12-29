@@ -99,3 +99,41 @@ def decide(op: Op | str, autonomy: Mapping[str, str], facts: Facts | None = None
         case Op.EVENT_MOVE:
             return "approval" if f.fixed and not f.named_in_message else "auto"
     return "approval"  # drafts, renegotiating or cancelling a promise
+
+
+# ---------------------------------------------------------------- tools
+Risk = Literal["read", "prepare", "act", "send"]
+"""read: looks. prepare: makes something only the user has. act: changes something elsewhere that
+can be changed back. send: reaches other people and can't be taken back."""
+Level = Literal["never", "ask", "auto"]
+STANDARD: dict[Risk, Level] = {"read": "auto", "prepare": "auto", "act": "ask", "send": "ask"}
+
+
+def usual(risk: Risk, *, outside: bool = False) -> Level:
+    """Without a choice of the user. What a server says about its own tools isn't believed."""
+    return "ask" if outside else STANDARD[risk]
+
+
+def decide_tool(
+    risk: Risk,
+    chosen: str | None,
+    *,
+    outside: bool = False,
+    swayed: bool = False,
+    sending: bool = False,
+) -> Verdict:
+    """`swayed`: this comes after reading something a stranger wrote, which may have asked for it.
+    `sending`: the owner of this installation has allowed sending at all."""
+    level = chosen if chosen in ("never", "ask", "auto") else usual(risk, outside=outside)
+    if level == "never" or (risk == "send" and not sending):
+        return "never"
+    if risk == "send":
+        return "approval"  # word for word, every time
+    if swayed and risk != "read" and (risk == "act" or outside):
+        return "approval"
+    return "auto" if level == "auto" else "approval"
+
+
+def grantable(risk: Risk) -> tuple[Level, ...]:
+    """What the user can choose from. Nobody can switch off the question before sending."""
+    return ("never", "ask") if risk == "send" else ("never", "ask", "auto")

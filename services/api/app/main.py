@@ -13,6 +13,7 @@ from .config import get_settings
 from .routes import (
     chat,
     connect,
+    files,
     life,
     me,
     mind,
@@ -57,7 +58,7 @@ def create_app() -> FastAPI:
     app.add_middleware(log.RequestLog)
     app.include_router(system.public)
     app.include_router(system.internal)
-    for module in (me, chat, planner, reminders, life, mind, trust, proactive, connect):
+    for module in (me, chat, planner, reminders, life, mind, trust, proactive, connect, files):
         app.include_router(module.router, prefix="/v1")
     return app
 

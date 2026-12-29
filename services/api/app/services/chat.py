@@ -18,13 +18,16 @@ from ..ai import context, gateway, ledger, prompt
 from ..ai.redact import redact
 from ..ai.schemas import CheckIn, PlanMove, TaskUpdate, TurnResult
 from ..db import Row, Tx, user_tx
-from ..engine import conversation, routing
+from ..engine import conversation, quick, routing
 from ..engine.dates import clock_text
 from ..engine.templates import OFFLINE_REPLY, queued_reply
 from ..errors import ApiError, not_found
 from . import (
     apply_turn,
+    approvals,
     clock,
+    doing,
+    files,
     instant,
     progress,
     questions,
@@ -32,6 +35,7 @@ from . import (
     runs,
     status,
     team,
+    turn_tools,
     world,
 )
 from .turn_present import remember
@@ -66,7 +70,17 @@ CardState = Literal[
     "done",
     "missed",
     "moved",
+    "working",
+    "failed",
+    "unsure",
 ]
+ACTION_STATES: dict[str, CardState] = {
+    "waiting": "working",
+    "running": "working",
+    "done": "done",
+    "failed": "failed",
+    "unsure": "unsure",
+}
 SETTLED: dict[str, CardState] = {
     "executed": "approved",
     "approved": "approved",
@@ -77,6 +91,9 @@ SETTLED: dict[str, CardState] = {
 def message_models(tx: Tx, rows: Sequence[Row]) -> list[m.Message]:
     """Messages with cards that say what is true now, not when they were written."""
     out = [m.Message(**r) for r in rows]
+    known = files.of(tx, [i for r in rows for i in r["file_ids"]])
+    for message, r in zip(out, rows, strict=True):
+        message.files = [known[i] for i in r["file_ids"] if i in known]
     cards = [c for message in out for c in message.cards]
     undoable = [c.undo_activity_id for c in cards if c.undo_activity_id]
     asked = [c.entity_id for c in cards if c.entity_id and _asks(c)]
@@ -111,6 +128,7 @@ def message_models(tx: Tx, rows: Sequence[Row]) -> list[m.Message]:
             else []
         )
     }
+    doings = _doings(tx, [c for c in cards if c.type == "action" and c.entity_id])
     went = _went(tx, [c.entity_id for c in cards if c.type == "check_in" and c.entity_id])
     gone = {r["id"] for r in undone}
     now = clock.now()
@@ -127,10 +145,26 @@ def message_models(tx: Tx, rows: Sequence[Row]) -> list[m.Message]:
         elif c.type == "question" and c.entity_id in replies:
             settled_now = replies[c.entity_id]
             c.state, c.answer, c.actions = settled_now["status"], settled_now["answer"], []
+        elif c.type == "action" and c.entity_id in doings:
+            act = doings[c.entity_id]
+            c.state, c.detail = ACTION_STATES[act["status"]], act["result"]
+            if act["url"]:
+                c.actions = [m.CardAction(kind="open_link", label="Open", target=act["url"])]
         elif c.type == "check_in" and c.entity_id:
             c.state = went.get(c.entity_id, "expired")
             c.actions = c.actions if c.state is None else []
     return out
+
+
+def _doings(tx: Tx, cards: Sequence[m.Card]) -> dict[UUID, Row]:
+    if not cards:
+        return {}
+    rows = tx.all(
+        """select id, status, result, url from actions
+           where user_id = %(uid)s and id = any(%(ids)s)""",
+        {"ids": [c.entity_id for c in cards]},
+    )
+    return {r["id"]: r for r in rows}
 
 
 def _went(tx: Tx, blocks: list[UUID]) -> dict[UUID, CardState | None]:
@@ -245,12 +279,13 @@ def send(user_id: UUID, body: m.ChatIn) -> m.ChatOut:
         if earlier is not None:
             return earlier
         _limit(tx)
+        attached = [files.one(tx, i)["id"] for i in dict.fromkeys(body.file_ids)]
         conversation_id = _conversation(tx, body)
         row = tx.one(
             """insert into messages (user_id, conversation_id, role, content, input_mode, status,
-                 client_message_id, written_at)
+                 client_message_id, written_at, file_ids)
                values (%(uid)s, %(conv)s, 'user', %(text)s, %(mode)s, 'processing', %(client)s,
-                 %(written)s)
+                 %(written)s, %(files)s)
                returning *""",
             {
                 "conv": conversation_id,
@@ -258,9 +293,11 @@ def send(user_id: UUID, body: m.ChatIn) -> m.ChatOut:
                 "mode": body.input_mode,
                 "client": body.client_message_id,
                 "written": _written(body.written_at, clock.now()),
+                "files": attached,
             },
         )
         assert row is not None
+        _belongs_here(tx, attached, conversation_id)
         if body.answering:
             question = questions.one(tx, body.answering)
             questions.settle(tx, question["id"], "answered", clock.now(), text, row["id"])
@@ -281,6 +318,14 @@ def send(user_id: UUID, body: m.ChatIn) -> m.ChatOut:
         raise
     with user_tx(user_id) as tx:
         return _out(tx, row, reply)
+
+
+def _belongs_here(tx: Tx, attached: Sequence[UUID], conversation_id: UUID) -> None:
+    tx.run(
+        """update files set conversation_id = %(conv)s where user_id = %(uid)s
+             and id = any(%(ids)s) and conversation_id is null""",
+        {"conv": conversation_id, "ids": list(attached)},
+    )
 
 
 def _mark(tx: Tx, message_id: Any, status: str) -> None:
@@ -386,12 +431,13 @@ def _keep_in_mind(tx: Tx, conversation_id: Any, said: instant.Answer, now: datet
 
 
 def _think(
-    prompt_text: str, handles: context.Handles, harder: bool, hurry: Callable[[], bool]
+    prompt_text: str, ctx: context.Context, harder: bool, hurry: Callable[[], bool]
 ) -> TurnResult | None:
     """One call, plus one repair if the JSON or a handle is wrong. None if it still is."""
+    handles, seen = ctx.handles, ctx.media
     purpose: gateway.Purpose = "hard_decision" if harder else "chat"
     try:
-        result = _sort_out(gateway.generate(purpose, prompt_text, TurnResult), handles)
+        result = _sort_out(gateway.generate(purpose, prompt_text, TurnResult, media=seen), handles)
         problem = _unknown_handles(result, handles)
         if not problem:
             return result
@@ -402,7 +448,9 @@ def _think(
         return fallback
     log.info("turn needs repair: %s", re.sub(r"'[^']*'|input_value.*", "…", problem)[:200])
     try:
-        again = gateway.generate("chat", prompt.repair(prompt_text, problem), TurnResult)
+        again = gateway.generate(
+            "chat", prompt.repair(prompt_text, problem), TurnResult, media=seen
+        )
         return _sort_out(again, handles)
     except (gateway.BadJson, gateway.AiUnavailable):
         return fallback
@@ -458,8 +506,8 @@ def answer(
     now = clock.now()
     text = row["content"]
     progress.tell("heard")
-    if not agent and not think_harder:
-        ready = _at_once(user_id, row, now)
+    if not agent and not think_harder and not row["file_ids"]:
+        ready = _yes_or_no(user_id, row) or _at_once(user_id, row, now)
         if ready is not None:
             return ready
     vector = gateway.embed_query(text)
@@ -471,6 +519,8 @@ def answer(
         thread = tx.one(
             "select agent from conversations where id = %(id)s", {"id": row["conversation_id"]}
         )
+        tools = turn_tools.on(doing.allowed(tx), enabled)
+        chosen = doing.grants(tx)
         ctx = context.build(
             tx,
             conversation_id=row["conversation_id"],
@@ -482,11 +532,14 @@ def answer(
             written_at=row["written_at"],
             wide=path.wide or (where is not None and where.voice_mode == "dump"),
             where=where,
+            file_ids=row["file_ids"],
+            tools=doing.menu(tools),
         )
     first = agent or (thread["agent"] if thread else None)
     parts = prompt.fragments(enabled, first)
     name = profile["display_name"]
     views: list[team.View] = []
+    seen: list[doing.Seen] = []
 
     started = time.monotonic()
 
@@ -494,10 +547,12 @@ def answer(
         return time.monotonic() - started > SECOND_THOUGHTS
 
     def think(harder: bool) -> TurnResult | None:
-        """One pass by ALITA herself, with whatever her team has said so far."""
+        """One pass by ALITA herself, with what her team said and her tools found so far."""
         progress.tell("thinking")
-        text = ctx.heard(team.words(views)) if views else ctx.text
-        return _think(prompt.chat(name, parts, text), ctx.handles, harder, hurry)
+        so_far = [team.words(views)] if views else []
+        so_far += [doing.found(seen)] if seen else []
+        text = ctx.heard("\n\n".join(so_far)) if so_far else ctx.text
+        return _think(prompt.chat(name, parts, text), ctx, harder, hurry)
 
     def gather() -> None:
         who = team.pick(row["content"], enabled, first)
@@ -514,6 +569,26 @@ def answer(
             )
         )
 
+    def look(first: TurnResult) -> TurnResult:
+        """Once per message. What she wants done is only taken from her answer afterwards."""
+        wishes, trouble = turn_tools.lookups(first.use, tools, chosen, ctx.handles.find)
+        if not wishes:
+            if trouble:
+                first.reply = f"{first.reply} {trouble[0]}".strip()
+            return first
+        seen.extend(doing.look(user_id, wishes, {"conversation_id": row["conversation_id"]}))
+        with suppress(gateway.AiUnavailable):
+            again = think(False)
+            if again is not None:
+                again.use = [u for u in again.use if not _reads(u.tool)]
+                return again
+        lost = "I looked it up, but couldn't sum it up just now. Ask me again in a moment."
+        return TurnResult(topic=first.topic, intent="question", reply=lost)
+
+    def _reads(name: str) -> bool:
+        tool = tools.get(name.strip())
+        return tool is None or (tool.risk == "read" and doing.verdict(tool, chosen) == "auto")
+
     can_ask = team.available()
     if can_ask and path.team:
         gather()
@@ -523,6 +598,8 @@ def answer(
         if views:
             with suppress(gateway.AiUnavailable):  # her first answer still stands
                 result = think(think_harder) or result
+    if result is not None and result.use and not hurry():
+        result = look(result)
     with user_tx(user_id) as tx:
         if result is None:
             _mark(tx, row["id"], "complete")
@@ -537,6 +614,9 @@ def answer(
             now=now,
             enabled=enabled,
             autonomy=profile["autonomy"],
+            conversation_id=row["conversation_id"],
+            tools=tools,
+            swayed=bool(row["file_ids"]) or any(s.out and s.out.foreign for s in seen),
         )
         progress.tell("doing")
         done = apply_turn.apply(turn, result)
@@ -548,7 +628,48 @@ def answer(
         _maybe_summarise(tx, row["conversation_id"])
         fresh = tx.one("select * from messages where id = %(id)s", {"id": reply_row["id"]})
         assert fresh is not None
-        return {**fresh, "ui": done.ui}
+    for action_id in turn.actions:
+        doing.run(user_id, action_id)
+    return {**fresh, "ui": done.ui}
+
+
+def _yes_or_no(user_id: UUID, row: Row) -> Row | None:
+    """ "Yes, do it" right after a question of hers, when there is only one it can mean."""
+    answer = quick.consent(row["content"])
+    if answer is None:
+        return None
+    with user_tx(user_id) as tx:
+        asked = tx.all(
+            """select * from approvals where user_id = %(uid)s and status = 'pending'
+                 and expires_at > %(now)s and message_id = (
+                   select id from messages where user_id = %(uid)s and role = 'alita'
+                     and conversation_id = %(conv)s and status = 'complete'
+                   order by created_at desc limit 1)
+                 and not exists (select 1 from questions q where q.user_id = %(uid)s
+                   and q.message_id = approvals.message_id and q.status = 'open')""",
+            {"conv": row["conversation_id"], "now": clock.now()},
+        )
+        tools = doing.tools(tx)
+    if len(asked) != 1:
+        return None
+    one = asked[0]
+    ui: list[m.UiAction] = []
+    tool = tools.get(one["payload"].get("tool", ""))
+    if answer == "yes" and tool is not None and (tool.risk == "send" or tool.outside):
+        # A voice in the room or a word misheard must not send anything.
+        said = "That one I only do after you've looked at it and tapped it yourself."
+        ui = [m.UiAction(type="navigate", screen="approvals")]
+    elif answer == "yes":
+        progress.tell("doing")
+        said = approvals.say_yes(user_id, one["id"]).message
+    else:
+        with user_tx(user_id) as tx:
+            approvals.reject(tx, one["id"])
+        said = "All right, I've left it."
+    with user_tx(user_id) as tx:
+        reply = _insert_reply(tx, row, said, [])
+        _mark(tx, row["id"], "complete")
+    return {**reply, "ui": ui}
 
 
 def _maybe_summarise(tx: Tx, conversation_id: Any) -> None:

@@ -172,6 +172,10 @@ function useCardAction(said?: string) {
           await calls.updateCommitment(id!, { status: "fulfilled" });
           toast({ text: "Good. That promise is closed." });
           return void client.invalidateQueries();
+        case "open_file":
+          return open({ kind: "file", id: id! });
+        case "open_link":
+          return void window.open(a.target!, "_blank", "noopener,noreferrer");
         case "open_planner":
           return router.push("/planner");
         case "open_week":

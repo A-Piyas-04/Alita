@@ -37,6 +37,7 @@ from ..engine.policy import MAX_UPDATES_PER_TURN, Facts, Op, decide
 from ..engine.spoken import aloud
 from ..engine.types import Prefs
 from ..errors import ApiError
+from ..toolbox.base import Tool
 from . import (
     approvals,
     commitments,
@@ -54,6 +55,7 @@ from . import (
     turn_life,
     turn_plan,
     turn_present,
+    turn_tools,
     world,
 )
 from .approvals import line
@@ -124,6 +126,10 @@ class Turn:
     bulk: list[dict[str, Any]] | None = None  # collects changes when there are too many at once
     renegotiated: dict[str, datetime | None] = field(default_factory=dict)
     wishes: list[PlanMove] = field(default_factory=list)  # times she picked, not the user
+    conversation_id: Any = None
+    tools: Mapping[str, Tool] = field(default_factory=dict)  # what she may use now
+    swayed: bool = False  # she has read something a stranger wrote
+    actions: list[UUID] = field(default_factory=list)  # to be done outside once this is saved
 
     # ------------------------------------------------------------ small helpers
     @property
@@ -1216,6 +1222,7 @@ def apply(t: Turn, result: TurnResult) -> Result:
     _memories(t, result.memories)
     _decision(t, result.decision)
     _research(t, result.research_question)
+    turn_tools.carry_out(t, result.use)
     turn_plan.moves(t, [*result.moves, *t.wishes])
     clash = _conflicts(t)
     if t.plan_week:

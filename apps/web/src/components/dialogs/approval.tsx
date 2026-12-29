@@ -29,6 +29,8 @@ const AFTER = [
   "life",
   "memories",
   "messages",
+  "actions",
+  "files",
 ] as const;
 
 export function ApprovalDialog({ id, onClose }: { id: string; onClose: () => void }) {
@@ -57,9 +59,11 @@ function Decide({ approval, onClose }: { approval: Approval; onClose: () => void
   const open = useDialog();
   const refresh = useRefresh();
   const offered = (approval.payload.proposed_due_at as string | undefined) ?? null;
+  // What a tool will write somewhere, for them to change before it does.
+  const words = (approval.payload.args as { body?: string } | undefined)?.body;
   const start: ApprovalEdit = {
     subject: approval.draft?.subject,
-    body: approval.draft?.body,
+    body: approval.draft?.body ?? words,
     proposed_due_at: offered,
   };
   const [form, setForm] = useState(start);
@@ -112,7 +116,7 @@ function Decide({ approval, onClose }: { approval: Approval; onClose: () => void
       <p className="text-muted">
         {approval.rationale} <span className="text-faint">Asked {ago(approval.created_at)}.</span>
       </p>
-      <Lines lines={approval.lines} />
+      <Lines lines={approval.lines.filter((l) => words === undefined || l.label !== "Body")} />
       {offered && (
         <MomentInput
           label="Offer this date instead"
@@ -150,6 +154,19 @@ function Decide({ approval, onClose }: { approval: Approval; onClose: () => void
             )}
           </Field>
         </>
+      )}
+      {words !== undefined && (
+        <Field label="Text" hint="Change it if you like. It goes out the way it stands here.">
+          {(p) => (
+            <Textarea
+              {...p}
+              rows={8}
+              required
+              value={form.body ?? ""}
+              onChange={(e) => setForm({ ...form, body: e.target.value })}
+            />
+          )}
+        </Field>
       )}
       <Actions>
         <Button type="submit" look="accent" busy={yes.isPending}>

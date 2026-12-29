@@ -14,9 +14,11 @@ import { useNews } from "@/lib/news";
 import { NESTED, SETTINGS, SIDEBAR, TABS, isActive } from "@/lib/nav";
 import { useRealtime } from "@/lib/realtime";
 import { useSession } from "@/lib/session";
+import { sight } from "@/lib/sight";
 import { talk, useTalk } from "@/lib/talk";
 import { applyTheme } from "@/lib/theme";
 import { useWake } from "@/lib/wake";
+import { SightRow } from "./chat/attach";
 import { useVoiceHands } from "./chat/hands";
 import { ChatPanel } from "./chat/panel";
 import { DialogsProvider } from "./dialogs";
@@ -68,6 +70,7 @@ function Frame({ children }: { children: React.ReactNode }) {
   useWake();
   const talking = useTalk().phase !== "off";
   useEffect(watchPresses, []);
+  useEffect(() => sight.stop, []);
   // Here, because the page that leaves is gone before the next one is there to say it.
   useLayoutEffect(() => goTo(path), [path]);
 
@@ -125,6 +128,7 @@ function Frame({ children }: { children: React.ReactNode }) {
         )}
       >
         <StatusBanner />
+        <SightRow className="float sticky top-3 z-20 mx-4 mt-3" />
         {children}
       </main>
       {beside && <ChatPanel />}

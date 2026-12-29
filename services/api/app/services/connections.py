@@ -20,8 +20,15 @@ from ..tools import fetch, google_calendar, ics
 from ..tools.ics import CalendarEvent
 from . import audit, clock, queue, world
 
+GMAIL_SCOPES = (
+    "https://www.googleapis.com/auth/gmail.readonly",
+    "https://www.googleapis.com/auth/gmail.compose",
+)
+NAMES = {"google_calendar": "Google Calendar", "gmail": "Gmail"}
+
 log = logging.getLogger("alita")
-Provider = Literal["google_calendar", "ics"]
+Provider = Literal["google_calendar", "ics", "github", "gmail"]
+ALL: tuple[Provider, ...] = ("google_calendar", "ics", "gmail", "github")
 PAST = timedelta(days=1)
 AHEAD = timedelta(days=60)
 FULL_EVERY = timedelta(days=7)
@@ -31,7 +38,7 @@ CALENDAR_BYTES = 5_000_000
 SOURCE = {"google_calendar": "google", "ics": "ics"}
 
 
-def _load(tx: Tx, provider: str) -> Row | None:
+def load(tx: Tx, provider: str) -> Row | None:
     with tx.elevated():
         return tx.one(
             "select * from integrations where user_id = %(uid)s and provider = %(p)s",
@@ -53,12 +60,12 @@ def _store(tx: Tx, provider: str, **values: Any) -> None:
 
 def listing(tx: Tx) -> list[m.Integration]:
     out = []
-    for provider in ("google_calendar", "ics"):
-        row = _load(tx, provider)
+    for provider in ALL:
+        row = load(tx, provider)
         if row is not None:
             out.append(_model(row))
         else:
-            ready = provider == "ics" or get_settings().google_enabled
+            ready = provider in ("ics", "github") or get_settings().google_enabled
             out.append(
                 m.Integration(provider=provider, status="disconnected" if ready else "unavailable")
             )
@@ -72,10 +79,22 @@ def _model(row: Row) -> m.Integration:
 
 
 def connected(tx: Tx) -> bool:
+    """Is there a calendar to keep in step with?"""
     with tx.elevated():
         return bool(
-            tx.one("select 1 from integrations where user_id = %(uid)s and status = 'connected'")
+            tx.one(
+                """select 1 from integrations where user_id = %(uid)s and status = 'connected'
+                     and provider in ('google_calendar', 'ics')"""
+            )
         )
+
+
+def usable(tx: Tx) -> set[str]:
+    with tx.elevated():
+        rows = tx.all(
+            "select provider from integrations where user_id = %(uid)s and status = 'connected'"
+        )
+    return {r["provider"] for r in rows}
 
 
 def _log(tx: Tx, action: str, summary: str, reason: str | None = None) -> None:
@@ -111,7 +130,7 @@ def connect_ics(user_id: UUID, url: str) -> m.Integration:
         _log(tx, "integration.connect", f"Connected a calendar from {host}")
         _write(tx, "ics", events, now, whole=True)
         _keep_syncing(tx, now)
-        row = _load(tx, "ics")
+        row = load(tx, "ics")
     assert row is not None
     return _model(row)
 
@@ -131,46 +150,52 @@ def _read_ics(link: str, tz: str, now: datetime) -> list[CalendarEvent]:
 
 
 # ---------------------------------------------------------------- Google
-def google_start(tx: Tx) -> str:
+def google_start(tx: Tx, provider: Literal["google_calendar", "gmail"] = "google_calendar") -> str:
     if not get_settings().google_enabled:
-        raise ApiError("conflict", "Google Calendar isn't set up yet. A private link works too.")
+        more = " A private link works too." if provider == "google_calendar" else ""
+        raise ApiError("conflict", f"{NAMES[provider]} isn't set up yet.{more}")
     state, verifier = secrets.token_urlsafe(32), google_calendar.new_verifier()
     with tx.elevated():
         tx.run(
-            """insert into oauth_states (state, user_id, code_verifier_enc)
-               values (%(state)s, %(uid)s, %(verifier)s)""",
-            {"state": state, "verifier": crypto.seal(verifier)},
+            """insert into oauth_states (state, user_id, code_verifier_enc, provider)
+               values (%(state)s, %(uid)s, %(verifier)s, %(provider)s)""",
+            {"state": state, "verifier": crypto.seal(verifier), "provider": provider},
         )
-    return google_calendar.auth_url(state, verifier)
+    scopes = GMAIL_SCOPES if provider == "gmail" else google_calendar.SCOPES
+    return google_calendar.auth_url(state, verifier, scopes)
 
 
-def google_finish(state: str, code: str) -> UUID:
-    """The state is used up whatever happens next, so a link can't be replayed."""
+def google_finish(state: str, code: str) -> str:
+    """Which of the two was connected. The state is used up whatever happens next, so a link
+    can't be replayed."""
     with system() as conn:
         row = conn.execute(
             """delete from oauth_states where state = %s and created_at > now() - %s
-               returning user_id, code_verifier_enc""",
+               returning user_id, code_verifier_enc, provider""",
             (state, STATE_LIFE),
         ).fetchone()
     if row is None:
         raise ApiError("conflict", "That connection link has expired. Start again from Settings.")
     user_id: UUID = row["user_id"]
+    provider = row["provider"]
     with google_calendar.client() as http:
         token = google_calendar.exchange(http, code, crypto.unseal(row["code_verifier_enc"]))
     now = clock.now()
     with user_tx(user_id) as tx:
         _store(
             tx,
-            "google_calendar",
+            provider,
             credentials_enc=crypto.seal(token),
             status="connected",
             last_error=None,
-            settings=Jsonb({"label": "Google Calendar"}),
+            settings=Jsonb({"label": NAMES[provider]}),
         )
-        _log(tx, "integration.connect", "Connected Google Calendar")
+        _log(tx, "integration.connect", f"Connected {NAMES[provider]}")
+        if provider == "gmail":
+            return "gmail"
         queue.enqueue(tx, "calendar.sync", now, {"once": True}, "calendar.sync:soon")
         _keep_syncing(tx, now)
-    return user_id
+    return str(provider)
 
 
 # ---------------------------------------------------------------- syncing
@@ -179,7 +204,7 @@ def sync(user_id: UUID, now: datetime) -> int:
     changed = 0
     for provider in ("google_calendar", "ics"):
         with user_tx(user_id) as tx:
-            row = _load(tx, provider)
+            row = load(tx, provider)
             tz = world.profile(tx)["timezone"]
         if row is None or row["status"] != "connected":
             continue
@@ -204,7 +229,38 @@ def sync(user_id: UUID, now: datetime) -> int:
 
 def _mark(user_id: UUID, provider: str, status: str, error: str) -> None:
     with user_tx(user_id) as tx:
-        _store(tx, provider, status=status, last_error=error)
+        mark(tx, provider, status, error)
+
+
+def mark(tx: Tx, provider: str, status: str, error: str) -> None:
+    _store(tx, provider, status=status, last_error=error)
+
+
+# ---------------------------------------------------------------- GitHub
+def connect_github(user_id: UUID, token: str) -> m.Integration:
+    """With a token they made themselves, for the repositories they chose."""
+    from ..toolbox import github
+    from ..toolbox.base import ToolTrouble
+
+    sealed = crypto.seal(token)
+    try:
+        with github.client(token) as http:
+            who = github.ask(http, "GET", "/user")["login"]
+    except ToolTrouble as exc:
+        raise ApiError("invalid", "GitHub doesn't accept that token.") from exc
+    with user_tx(user_id) as tx:
+        _store(
+            tx,
+            "github",
+            credentials_enc=sealed,
+            status="connected",
+            last_error=None,
+            settings=Jsonb({"label": who}),
+        )
+        _log(tx, "integration.connect", f"Connected GitHub as {who}")
+        row = load(tx, "github")
+    assert row is not None
+    return _model(row)
 
 
 def _sync_ics(user_id: UUID, row: Row, tz: str, now: datetime) -> int:
@@ -217,7 +273,7 @@ def _sync_ics(user_id: UUID, row: Row, tz: str, now: datetime) -> int:
 
 def choose_calendars(tx: Tx, ids: Sequence[str]) -> m.Integration:
     """Which calendars of the account count. The next sync brings them in or takes them out."""
-    row = _load(tx, "google_calendar")
+    row = load(tx, "google_calendar")
     if row is None:
         raise ApiError("conflict", "Connect Google Calendar first.")
     known = row["settings"].get("calendars", [])
@@ -229,7 +285,7 @@ def choose_calendars(tx: Tx, ids: Sequence[str]) -> m.Integration:
     names = [c["label"] for c in chosen if c["on"]]
     _log(tx, "integration.update", f"Reads {', '.join(names) or 'none'} from Google Calendar")
     queue.enqueue(tx, "calendar.sync", clock.now(), {"once": True}, "calendar.sync:soon")
-    fresh = _load(tx, "google_calendar")
+    fresh = load(tx, "google_calendar")
     assert fresh is not None
     return _model(fresh)
 
@@ -383,7 +439,7 @@ def _write(
 def push(user_id: UUID, event_id: str, now: datetime) -> None:
     """Writes one event to Google. Only called for approved or user-made changes."""
     with user_tx(user_id) as tx:
-        connection = _load(tx, "google_calendar")
+        connection = load(tx, "google_calendar")
         tz = world.profile(tx)["timezone"]
         event = tx.one(
             "select * from events where id = %(id)s and user_id = %(uid)s", {"id": event_id}
@@ -429,10 +485,13 @@ def push(user_id: UUID, event_id: str, now: datetime) -> None:
 def disconnect(user_id: UUID, provider: Provider) -> None:
     """Takes the permission back, and the imported events with it."""
     with user_tx(user_id) as tx:
-        row = _load(tx, provider)
+        row = load(tx, provider)
     if row is None:
         return
-    if provider == "google_calendar" and row["credentials_enc"]:
+    with user_tx(user_id) as tx:
+        # Google takes back everything at once, so not while the other one is still in use.
+        alone = len(usable(tx) & set(NAMES)) < 2
+    if provider in NAMES and row["credentials_enc"] and alone:
         try:
             token = crypto.unseal(row["credentials_enc"])
         except ApiError:
@@ -441,10 +500,11 @@ def disconnect(user_id: UUID, provider: Provider) -> None:
             with google_calendar.client() as http:
                 google_calendar.revoke(http, token)
     with user_tx(user_id) as tx:
-        tx.run(
-            "delete from events where user_id = %(uid)s and source = %(source)s",
-            {"source": SOURCE[provider]},
-        )
+        if provider in SOURCE:
+            tx.run(
+                "delete from events where user_id = %(uid)s and source = %(source)s",
+                {"source": SOURCE[provider]},
+            )
         if provider == "google_calendar":
             tx.run(
                 """update events set external_id = null, external_etag = null
@@ -455,5 +515,7 @@ def disconnect(user_id: UUID, provider: Provider) -> None:
                 "delete from integrations where user_id = %(uid)s and provider = %(p)s",
                 {"p": provider},
             )
-        _log(tx, "integration.disconnect", "Disconnected a calendar and removed its events")
+        what = {"github": "GitHub", "gmail": "Gmail"}.get(provider)
+        gone = f"Disconnected {what}" if what else "Disconnected a calendar and removed its events"
+        _log(tx, "integration.disconnect", gone)
         queue.scan_soon(tx)

@@ -13,6 +13,7 @@ import { useColors } from "@/lib/theme";
 import { AccountPart } from "./account";
 import { AiPart } from "./ai";
 import { CalendarPart } from "./calendar";
+import { ConnectionsPart } from "./connections";
 import { NotificationsPart } from "./notifications";
 import { AutonomyPart, ProfilePart } from "./profile";
 import { VoicePart } from "./voice";
@@ -23,6 +24,7 @@ const VIEWS: Record<SettingsPart, React.FC<{ me: Profile; save: Save }>> = {
   notifications: NotificationsPart,
   autonomy: AutonomyPart,
   calendar: CalendarPart,
+  connections: ConnectionsPart,
   ai: AiPart,
   privacy: AccountPart,
 };

@@ -17,6 +17,8 @@ const ADDRESS: Record<Screen, string> = {
   tasks: "/planner?tab=tasks",
   life: "/life",
   memory: "/memory",
+  files: "/files",
+  work: "/activity",
   approvals: "/activity?tab=approvals",
   activity: "/activity",
   settings: "/settings",

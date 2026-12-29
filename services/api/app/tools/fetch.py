@@ -112,6 +112,45 @@ def get(
     raise Blocked("That link redirects too many times.")
 
 
+def post(
+    url: str,
+    body: bytes,
+    headers: dict[str, str],
+    *,
+    resolver: Resolver = resolve,
+    transport: httpx.BaseTransport | None = None,
+    timeout: float = 30.0,
+) -> tuple[int, httpx.Headers, str]:
+    """To a server the user named: the same rules, never redirected, whatever it answers.
+
+    `httpx.ConnectError` means it was never reached. Anything else may have arrived.
+    """
+    with httpx.Client(
+        timeout=timeout, follow_redirects=False, transport=transport, trust_env=False
+    ) as client:
+        host, address = check(url, resolver)
+        parts = urlsplit(url)
+        literal = f"[{address}]" if ":" in address else address
+        target = urlunsplit(("https", literal, parts.path or "/", parts.query, ""))
+        request = client.build_request(
+            "POST",
+            target,
+            content=body,
+            headers={"Host": host, "User-Agent": AGENT, **headers},
+            extensions={"sni_hostname": host},
+        )
+        response = client.send(request, stream=True)
+        try:
+            read = b""
+            for chunk in response.iter_bytes():
+                read += chunk
+                if len(read) > MAX_BYTES:
+                    raise Blocked("That server sent more than I can read.")
+        finally:
+            response.close()
+        return response.status_code, response.headers, read.decode("utf-8", "replace")
+
+
 def _read(url: str, response: httpx.Response, types: Collection[str], max_bytes: int) -> Page:
     if response.status_code != 200:
         raise Blocked(f"That link answered with an error ({response.status_code}).")

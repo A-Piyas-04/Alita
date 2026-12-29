@@ -31,6 +31,11 @@ export const SETTINGS_PARTS = [
         : "I ask before I move anything",
   },
   { id: "calendar", label: "Calendar", now: () => "Google, or a private link" },
+  {
+    id: "connections",
+    label: "Connections and tools",
+    now: () => "GitHub, Gmail, and your own servers",
+  },
   { id: "ai", label: "AI status", now: () => "What I've used today" },
   { id: "privacy", label: "Privacy and account", now: () => "Your data, sign out, delete" },
 ] as const;

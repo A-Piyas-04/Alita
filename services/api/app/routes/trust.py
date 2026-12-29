@@ -144,8 +144,7 @@ def get_approval(approval_id: UUID, user: CurrentUser) -> m.Approval:
 
 @router.post("/approvals/{approval_id}/approve")
 def approve(approval_id: UUID, body: m.ApproveIn, user: CurrentUser) -> m.ApproveOut:
-    with user_tx(user.id) as tx:
-        return approvals.approve(tx, approval_id, body.edits)
+    return approvals.say_yes(user.id, approval_id, body.edits)
 
 
 @router.post("/approvals/{approval_id}/reject")

@@ -1,8 +1,10 @@
+from typing import Any
+
 import pytest
 
 from app.engine.conflicts import find_conflicts
 from app.engine.graph import creates_cycle
-from app.engine.policy import Facts, Op, decide
+from app.engine.policy import Facts, Op, decide, decide_tool, grantable, usual
 from app.engine.recovery import recover
 from app.engine.types import Commitment
 
@@ -176,3 +178,39 @@ def test_nothing_is_displaced_when_the_day_has_room():
     r = recover(w, "t", NOW)
     assert r.message == '"Auth" fits today at 9 AM.'
     assert r.proposal and r.proposal.keep == ("ba",)
+
+
+# ---------------------------------------------------------------- tools
+@pytest.mark.parametrize(
+    ("risk", "chosen", "more", "expected"),
+    [
+        ("read", None, {}, "auto"),
+        ("read", "ask", {}, "approval"),
+        ("read", "never", {}, "never"),
+        ("prepare", None, {}, "auto"),
+        ("act", None, {}, "approval"),
+        ("act", "auto", {}, "auto"),
+        # A page or a mail that was just read may have asked for it.
+        ("act", "auto", {"swayed": True}, "approval"),
+        ("prepare", None, {"swayed": True}, "auto"),
+        ("read", None, {"swayed": True}, "auto"),
+        # Nobody vouches for a server the user added.
+        ("act", None, {"outside": True}, "approval"),
+        ("act", "auto", {"outside": True}, "auto"),
+        # Sending is asked about every time, and only where the owner switched it on.
+        ("send", None, {}, "never"),
+        ("send", None, {"sending": True}, "approval"),
+        ("send", "auto", {"sending": True}, "approval"),
+        ("send", "never", {"sending": True}, "never"),
+        ("act", "nonsense", {}, "approval"),
+    ],
+)
+def test_tools_ask_when_they_should(
+    risk: Any, chosen: str | None, more: dict[str, bool], expected: str
+) -> None:
+    assert decide_tool(risk, chosen, **more) == expected
+
+
+def test_the_question_before_sending_cannot_be_switched_off() -> None:
+    assert "auto" not in grantable("send")
+    assert usual("read", outside=True) == "ask"

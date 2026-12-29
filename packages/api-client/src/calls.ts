@@ -8,10 +8,12 @@ import type {
   ProfilePatch,
   TaskIn,
   TaskPatch,
+  ToolLevel,
 } from "./types";
 
 type S = components["schemas"];
 type Scope = S["ReplanIn"]["scope"];
+type NewFile = Partial<S["Body_add_file"]>;
 
 /** Things in the Life Hub that share the same three calls. */
 export interface LifeKinds {
@@ -281,11 +283,65 @@ export function createCalls(api: Api) {
     integrations: () => unwrap(api.GET("/v1/integrations")),
     connectIcs: (url: string) => unwrap(api.POST("/v1/integrations/ics", { body: { url } })),
     googleStart: () => unwrap(api.GET("/v1/integrations/google/start")),
-    disconnect: (provider: "google_calendar" | "ics") =>
+    gmailStart: () => unwrap(api.GET("/v1/integrations/gmail/start")),
+    connectGithub: (token: string) =>
+      unwrap(api.POST("/v1/integrations/github", { body: { token } })),
+    disconnect: (provider: S["Integration"]["provider"]) =>
       unwrap(api.DELETE("/v1/integrations/{provider}", { params: { path: { provider } } })),
     chooseCalendars: (ids: string[]) =>
       unwrap(api.PUT("/v1/integrations/google/calendars", { body: { ids } })),
     syncNow: () => unwrap(api.POST("/v1/integrations/sync")),
+
+    // ---- files
+    files: (query: paths["/v1/files"]["get"]["parameters"]["query"] = {}) =>
+      unwrap(api.GET("/v1/files", { params: { query } })),
+    file: (file_id: string) =>
+      unwrap(api.GET("/v1/files/{file_id}", { params: { path: { file_id } } })),
+    fileText: (file_id: string) =>
+      unwrap(api.GET("/v1/files/{file_id}/text", { params: { path: { file_id } } })),
+    fileContent: (file_id: string): Promise<Blob> =>
+      unwrap(
+        api.GET("/v1/files/{file_id}/content", {
+          params: { path: { file_id } },
+          parseAs: "blob",
+        }),
+      ) as Promise<Blob>,
+    /** `glance`: a look at the screen or through the camera, which isn't kept. */
+    addFile: (file: Blob, name: string, options: Omit<NewFile, "file"> = {}, key = newId()) =>
+      unwrap(
+        api.POST("/v1/files", {
+          params: { header: { "idempotency-key": key } },
+          body: { file: "", private: false, glance: false, ...options },
+          bodySerializer: () => {
+            const form = new FormData();
+            form.append("file", file, name);
+            for (const [field, value] of Object.entries(options))
+              if (value != null) form.append(field, String(value));
+            return form;
+          },
+        }),
+      ),
+    updateFile: (file_id: string, body: Partial<S["FilePatch"]>) =>
+      unwrap(
+        api.PATCH("/v1/files/{file_id}", {
+          params: { path: { file_id } },
+          body: body as S["FilePatch"],
+        }),
+      ),
+    deleteFile: (file_id: string) =>
+      unwrap(api.DELETE("/v1/files/{file_id}", { params: { path: { file_id } } })),
+
+    // ---- tools, and who may use them
+    tools: () => unwrap(api.GET("/v1/tools")),
+    setTool: (name: string, level: ToolLevel) =>
+      unwrap(api.PUT("/v1/tools/{name}", { params: { path: { name } }, body: { level } })),
+    actions: () => unwrap(api.GET("/v1/actions")),
+    servers: () => unwrap(api.GET("/v1/mcp-servers")),
+    addServer: (body: S["McpServerIn"]) => unwrap(api.POST("/v1/mcp-servers", { body })),
+    checkServer: (server_id: string) =>
+      unwrap(api.POST("/v1/mcp-servers/{server_id}/check", { params: { path: { server_id } } })),
+    removeServer: (server_id: string) =>
+      unwrap(api.DELETE("/v1/mcp-servers/{server_id}", { params: { path: { server_id } } })),
   };
 }
 

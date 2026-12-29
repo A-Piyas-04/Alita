@@ -292,7 +292,17 @@ class ReminderSet(M):
 
 
 Screen = Literal[
-    "today", "chat", "planner", "tasks", "life", "memory", "approvals", "activity", "settings"
+    "today",
+    "chat",
+    "planner",
+    "tasks",
+    "life",
+    "memory",
+    "files",
+    "work",
+    "approvals",
+    "activity",
+    "settings",
 ]
 
 
@@ -332,6 +342,19 @@ class DecisionAnalysis(M):
     user_asked_to_choose: bool = Field(
         True, description="False if they didn't ask which option to take. Then leave this out"
     )
+
+
+class ToolArg(M):
+    name: str
+    value: str = Field(description="As text. Several values with commas between them")
+
+
+class ToolUse(M):
+    """One of the TOOLS. What reads runs at once, and you answer after seeing what it found."""
+
+    tool: str = Field(description="Its exact name")
+    args: list[ToolArg] = Field(default_factory=list, max_length=12)
+    why: str = Field("", description="What for, in a few words the user reads")
 
 
 class Idea(M):
@@ -401,6 +424,11 @@ class TurnResult(M):
         False,
         description="True when this deserves your specialists: a whole day or week, a hard choice, "
         "being overwhelmed or stuck. Then leave the lists empty and give a first answer in reply",
+    )
+    use: list[ToolUse] = Field(
+        default_factory=list,
+        max_length=4,
+        description="Tools this needs, only from TOOLS in CONTEXT",
     )
     show: list[Show] = Field(
         default_factory=list, max_length=3, description="What helps to see beside your answer"

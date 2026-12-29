@@ -293,4 +293,7 @@ export const CARD_STATE: Record<NonNullable<Card["state"]>, string> = {
   done: "Done",
   missed: "Didn't happen",
   moved: "Planned again",
+  working: "On it",
+  failed: "It didn't work",
+  unsure: "I can't tell whether it happened. Please look for yourself.",
 };
