@@ -106,7 +106,7 @@ Open `https://<your API>/health`. It should answer `{"status":"ok"}`. If it show
 ## 3. Connect the pieces
 
 ### Supabase needs to know the web address
-**Authentication > URL Configuration**: Site URL = your `WEB_ORIGIN`. Add `<WEB_ORIGIN>/**` to the redirect URLs.
+**Authentication > URL Configuration**: Site URL = your `WEB_ORIGIN`. Add `<WEB_ORIGIN>/**` to the redirect URLs. Links for a forgotten password lead there, also for the phone.
 
 ### The scheduler needs to know the API
 Without this step ALITA never speaks first. Open the **SQL Editor** in Supabase and run this with your own two values. `WORKER_SECRET` is in `.env`.
@@ -182,6 +182,12 @@ Each one works on its own. ALITA runs without them.
 4. Put `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` in `.env`, send the API settings again and deploy the API again.
 
 **Better research.** Create a free key at [tavily.com](https://tavily.com), put it in `TAVILY_API_KEY`, send the API settings again and deploy the API again. Without it, research uses Wikipedia and links you give, and says so.
+
+**A computer of your own instead of Vercel for the API.** For one that is always on, with Docker. Supabase stays in the cloud.
+1. Fill in `.env` as in steps 1 and 2. ALITA refuses to start when `SUPABASE_URL`, `DATABASE_URL`, `ALLOWED_EMAILS`, `WORKER_SECRET` or `CREDENTIALS_KEY` is missing.
+2. `docker compose up -d --build`. This starts the API on port 8000 and a worker that looks for due jobs all the time. Both start again after a crash and with Docker.
+3. The phone and the web app need an `https` address for it, for example from a free Cloudflare Tunnel or Tailscale Funnel. Put it in `API_URL`, `NEXT_PUBLIC_API_URL` and `EXPO_PUBLIC_API_URL`.
+4. Leave out "The scheduler needs to know the API" in step 3: the worker does that work.
 
 ## 6. Check that it really works
 Do these once, on the deployed system. Nothing here could be tested before deployment.

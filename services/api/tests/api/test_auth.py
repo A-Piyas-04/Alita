@@ -92,9 +92,10 @@ def test_worker_needs_the_secret(http: TestClient, clean: None) -> None:
     assert http.get("/internal/keepalive", headers=right).status_code == 200
 
 
-def test_hosted_settings_must_be_complete() -> None:
+@pytest.mark.parametrize("where", ["VERCEL", "ALITA_ALWAYS_ON"])
+def test_hosted_settings_must_be_complete(where: str) -> None:
     with pytest.raises(ConfigError) as missing:
-        Settings(_env_file=None, VERCEL=True, worker_secret="short", allowed_emails="")
+        Settings(_env_file=None, **{where: True}, worker_secret="short", allowed_emails="")
     for name in ("SUPABASE_URL", "DATABASE_URL", "ALLOWED_EMAILS", "WORKER_SECRET"):
         assert name in str(missing.value) or name == "DATABASE_URL"
 

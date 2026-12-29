@@ -42,6 +42,8 @@ Vercel detects FastAPI from `app/main.py`. Env: everything server-side in `env.e
 
 **Android:** `eas init`, then an `eas.json` profile `preview` with `distribution: internal`, `android.buildType: apk`. If an Android SDK is installed, build locally (free, no queue); otherwise `eas build -p android --profile preview --non-interactive`. Let EAS keep the signing key: losing it means reinstalling the app. Put the APK link in `HANDOFF.md`. There is no over-the-air update: a new version is a new APK.
 
+**Without Vercel:** `compose.yml` runs the API and `python -m app.jobs.serve`, a worker that asks for due jobs itself, on a computer that is always on. `services/api/Dockerfile` sets `ALITA_ALWAYS_ON`, which makes the same settings compulsory as on Vercel. Steps in `DEPLOY.md`, part 5.
+
 ## C. Installing the APK from 2027
 Android developer verification began on 30 September 2026 for participating stores in Brazil, Indonesia, Singapore and Thailand, and is due to expand to all certified devices during 2027. An app from an unregistered developer will then need one of: installation by USB with `adb install`, Android's advanced flow for unregistered apps, or a free limited-distribution developer account meant for students and hobbyists. Check https://developer.android.com/developer-verification for the current rules when handing off.
 
