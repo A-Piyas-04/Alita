@@ -1,0 +1,56 @@
+{
+ "intent": "request",
+ "topic": "Weekly perovskite research",
+ "tasks_create": [],
+ "tasks_update": [],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [],
+ "profile_changes": [],
+ "week": [],
+ "settings": null,
+ "reminders": [],
+ "drafts": [],
+ "decision": null,
+ "research_question": null,
+ "moves": [],
+ "replan": "none",
+ "answered": [],
+ "check_ins": [],
+ "questions": [
+  {
+   "question": "What fills your days? Tell me about every job, study or side work you have.",
+   "why": "So I can understand your schedule and protect your time."
+  },
+  {
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "To ensure we make progress on what matters most to you."
+  },
+  {
+   "question": "Is there something you do regularly that I should protect?",
+   "why": "I'll keep that time free and plan around it."
+  }
+ ],
+ "needs_team": false,
+ "use": [],
+ "work": [
+  {
+   "title": "Weekly perovskite solar cells research",
+   "goal": "Search for new research papers on perovskite solar cells published in the last week. Provide a summary with five key points and links to the papers.",
+   "skill": "research-paper",
+   "every": "week",
+   "at": "08:00",
+   "days": [
+    1
+   ],
+   "first_at": "2027-01-18T08:00",
+   "output": "message",
+   "notify": "always"
+  }
+ ],
+ "work_changes": [],
+ "show": [],
+ "reply": "I've set that up for you. Every Monday morning at 8:00, I'll scan for the latest research on perovskite solar cells and send you a summary with five key points and links. Since we're just getting started, I'd love to learn a bit more about your life to help you better."
+}

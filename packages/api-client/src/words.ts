@@ -110,6 +110,7 @@ export const NUDGES: readonly { kinds: readonly string[]; label: string; hint?: 
   { kinds: ["deadline_soon", "deadline_at_risk"], label: "Deadlines" },
   { kinds: ["commitment_overdue", "follow_up_due"], label: "Promises and answers you wait for" },
   { kinds: ["conflict", "overload"], label: "Overlaps and days that are too full" },
+  { kinds: ["work_done", "work_ask"], label: "Work I did for you, and what needs your OK" },
   { kinds: ["postponed", "blocking"], label: "Work that keeps slipping" },
   { kinds: ["brief.morning"], label: "Morning brief" },
   { kinds: ["review.evening"], label: "Evening review" },
@@ -296,4 +297,5 @@ export const CARD_STATE: Record<NonNullable<Card["state"]>, string> = {
   working: "On it",
   failed: "It didn't work",
   unsure: "I can't tell whether it happened. Please look for yourself.",
+  stopped: "Stopped",
 };

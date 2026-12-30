@@ -1,12 +1,23 @@
 {
  "intent": "report",
- "topic": "Backend work progress",
+ "topic": "Backend work",
  "tasks_create": [],
  "tasks_update": [
   {
    "id": "T1",
-   "user_confirmed": true,
-   "reason": "User reported working on the backend a bit"
+   "status": null,
+   "title": null,
+   "due": null,
+   "importance": null,
+   "estimate_minutes": null,
+   "actual_minutes": null,
+   "daily_minutes": null,
+   "part_of_day": null,
+   "role": null,
+   "not_before": null,
+   "work_at": null,
+   "user_confirmed": false,
+   "reason": "User reported working on it a bit"
   }
  ],
  "events_create": [],
@@ -28,12 +39,18 @@
  "questions": [
   {
    "about": "Q1",
-   "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "Each of them gets its own hours, instead of one box for everything.",
+   "question": "What fills your days? Tell me about your work or studies.",
+   "why": "So I can give each job its own hours.",
    "options": []
   }
  ],
  "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [],
- "reply": "Good to see you making a start on the backend integration. Whenever you have a quiet moment, I'd still love to know what jobs or studies fill your days, so I can set up your ordinary week properly."
+ "go": {
+  "to": "today"
+ },
+ "reply": "Good to hear you made some progress on the backend. By the way, what fills your days? I'd love to know about your work or studies so I can set up your hours properly."
 }

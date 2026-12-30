@@ -42,6 +42,10 @@ def a_token(p: Person) -> str:
     return f"Bearer {token(p.id, p.email)}"
 
 
+def test_a_name_a_phone_has_encoded_is_read(a: Person) -> None:
+    assert up(a, "biology%20notes.txt", PLAN)["name"] == "biology notes.txt"
+
+
 def test_the_same_upload_twice_is_one_file(a: Person) -> None:
     key = {"Idempotency-Key": "upload-number-1"}
     for _ in range(2):

@@ -6,9 +6,10 @@ import json
 import logging
 import re
 import time
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
-from contextvars import copy_context
+from contextlib import contextmanager
+from contextvars import ContextVar, copy_context
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import lru_cache
@@ -37,6 +38,7 @@ Purpose = Literal[
     "hard_decision",
     "transcribe",
     "read_file",
+    "work",
 ]
 SMART: frozenset[Purpose] = frozenset({"weekly", "hard_decision"})
 INTERACTIVE: frozenset[Purpose] = frozenset({"chat", "hard_decision", "transcribe"})
@@ -47,6 +49,7 @@ SMART_TIMEOUT: dict[str, float] = {"hard_decision": 30.0, "weekly": 60.0}
 QUICK = 5.0
 PATIENCE = 8.0
 ADVICE_TIMEOUT = 14.0
+WORK_TIMEOUT = 40.0  # a whole document takes a while to write, and nobody is waiting beside it
 # Seconds a model gets alone while someone watches, before the next one is asked as well.
 COMPANY: dict[str, float] = {"chat": 9.0, "advise": 7.0, "hard_decision": 18.0}
 DIMENSIONS = 768
@@ -60,6 +63,28 @@ class AiUnavailable(Exception):
     def __init__(self, out_of_quota: bool) -> None:
         super().__init__("no model available")
         self.out_of_quota = out_of_quota
+
+
+@dataclass
+class Meter:
+    """What one conversation turn or one run of a job has used."""
+
+    calls: int = 0
+    tokens_in: int = 0
+    tokens_out: int = 0
+
+
+_meter: ContextVar[Meter | None] = ContextVar("meter", default=None)
+
+
+@contextmanager
+def metered() -> Iterator[Meter]:
+    meter = Meter()
+    token = _meter.set(meter)
+    try:
+        yield meter
+    finally:
+        _meter.reset(token)
 
 
 class BadJson(Exception):
@@ -124,6 +149,15 @@ class Provider(Protocol):
     def open_live(self, model: str, words: LiveWords) -> str | None: ...
 
     def exists(self, model: str) -> bool: ...
+
+
+def _count(reply: Reply) -> None:
+    """Also from the threads that ask several models: they share the same meter."""
+    meter = _meter.get()
+    if meter is not None:
+        meter.calls += 1
+        meter.tokens_in += reply.tokens_in
+        meter.tokens_out += reply.tokens_out
 
 
 class QuotaError(Exception):
@@ -191,10 +225,12 @@ class GeminiProvider:
         media: Sequence[Media] = (),
     ) -> Reply:
         level, limit = types.ThinkingLevel.MINIMAL, TIMEOUT
-        if purpose in ("chat", "reflect", "advise"):
+        if purpose in ("chat", "reflect", "advise", "work"):
             level = types.ThinkingLevel.LOW
         if purpose == "advise":
             limit = ADVICE_TIMEOUT
+        if purpose == "work":
+            limit = WORK_TIMEOUT
         if smart:
             level = types.ThinkingLevel.MEDIUM
             if model == get_settings().gemini_model_smart:
@@ -402,6 +438,7 @@ def _ask(purpose: Purpose, model: str, bucket: ledger.Bucket, call: Any) -> Repl
         except errors.APIError as exc:
             raise _Failed(False) from exc
         ledger.add_tokens(model, bucket, reply.tokens_in, reply.tokens_out)
+        _count(reply)
         log.info(
             "model call: purpose=%s model=%s in=%s out=%s seconds=%.1f",
             *(purpose, model, reply.tokens_in, reply.tokens_out, time.monotonic() - asked),

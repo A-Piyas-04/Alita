@@ -5,6 +5,7 @@ import {
   type Command,
   type VoiceAnswer,
   type VoicePorts,
+  addressOf,
   aloud,
   inParts,
   keys,
@@ -16,7 +17,8 @@ import { threadOf } from "@/lib/ask";
 import { calls, useLife, useMe } from "@/lib/data";
 import { put } from "@/lib/outbox";
 import { calm } from "@/lib/motion";
-import { addressOf, here } from "@/lib/place";
+import { useGo } from "@/lib/go";
+import { here } from "@/lib/place";
 import { lend, talk, useTalk } from "@/lib/talk";
 import { useDialog } from "../dialogs/context";
 import { useToast } from "../toast";
@@ -42,6 +44,7 @@ const scroller = () =>
 export function useVoiceHands() {
   const client = useQueryClient();
   const router = useRouter();
+  const push = useGo();
   const open = useDialog();
   const toast = useToast();
   const me = useMe().data;
@@ -102,7 +105,7 @@ export function useVoiceHands() {
           return router.back();
         case "go":
           open(null);
-          return router.push(addressOf(c.screen));
+          return push(addressOf(c.screen));
         case "scroll": {
           const el = scroller();
           if (!el) return;
@@ -113,7 +116,7 @@ export function useVoiceHands() {
         }
       }
     },
-    [open, router],
+    [open, push, router],
   );
 
   const lang = me?.voice_lang ?? "en-US";

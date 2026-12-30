@@ -1,10 +1,9 @@
 "use client";
 
-import { type Panel, type PanelRow, clock, openingOf } from "@alita/api-client";
+import { type Panel, type PanelRow, addressOf, clock, openingOf } from "@alita/api-client";
 import { ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { useTz } from "@/lib/data";
-import { addressOf } from "@/lib/place";
 import { useDialog } from "../dialogs/context";
 import { cx } from "../ui";
 

@@ -341,9 +341,13 @@ def test_reading_a_429() -> None:
     assert not minute.daily
 
 
-def test_too_many_messages_a_minute(a: Person, fake: FakeProvider) -> None:
+def test_too_many_messages_a_minute(
+    a: Person, fake: FakeProvider, sql: psycopg.Connection[Any]
+) -> None:
     for i in range(20):
         a.say(f"note {i}")
+    # All within this minute, however long a busy computer took for them.
+    sql.execute("update messages set created_at = now() where user_id = %s", (a.id,))
     body = {"text": "one more", "client_message_id": str(uuid4())}
     assert a.post("/chat", body, expect=429)["error"]["code"] == "rate_limited"
 

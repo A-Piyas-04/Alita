@@ -12,11 +12,12 @@ from uuid import UUID, uuid4
 
 import yaml
 
+from app import models
 from app.ai.schemas import TurnResult
 from app.db import Tx, user_tx
 from app.engine.dates import to_utc
 from app.jobs import worker
-from app.services import entities, memories, voice
+from app.services import devices, entities, memories, voice
 
 FILE = Path(__file__).resolve().parents[3] / "spec" / "evals" / "scenarios.yaml"
 RECORDED = Path(__file__).parent / "recorded"
@@ -133,6 +134,9 @@ def arrange(user_id: UUID, s: Scenario, now: datetime, tz: str) -> UUID | None:
                     "ends_at": now + timedelta(hours=12),
                 },
             )
+        if "phone" in c:
+            hands = models.DeviceHands(platform="android", name="My phone", can=c["phone"])
+            devices.show_up(tx, uuid4(), hands)
         conversation = voice.say(tx, s.after_alita)["conversation_id"] if s.after_alita else None
     worker.run_due()  # memories get their embeddings
     return conversation
@@ -179,6 +183,19 @@ def judge(s: Scenario, r: TurnResult, reply: str, cards: Sequence[dict[str, Any]
         elif key == "settings":
             got = r.settings.model_dump(exclude_none=True) if r.settings else {}
             need(got.items() >= want.items(), f"settings {got}")
+        elif key == "use":
+            got = [(x.tool, {a.name: a.value for a in x.args}) for x in r.use]
+            fits = [
+                t
+                for t, args in got
+                if want and t == want["tool"] and args.items() >= want["args"].items()
+            ]
+            need(len(fits) == len(got) == 1 if want else not got, f"used {got}")
+        elif key == "work":
+            orders = [x.model_dump() for x in r.work]
+            need(len(orders) == 1 and orders[0].items() >= want.items(), f"work {orders}")
+        elif key == "card_not":
+            need(all(c["type"] != want for c in cards), f"a card of type {want}")
         elif key == "task_pace":
             for t, pace in want.items():
                 found = [x.daily_minutes for x in r.tasks_create if _like(x.title, t)]

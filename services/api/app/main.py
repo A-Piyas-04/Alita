@@ -13,6 +13,7 @@ from .config import get_settings
 from .routes import (
     chat,
     connect,
+    devices,
     files,
     life,
     me,
@@ -22,6 +23,7 @@ from .routes import (
     reminders,
     system,
     trust,
+    work,
 )
 
 LOCAL = r"^http://(localhost|127\.0\.0\.1)(:\d+)?$"
@@ -58,7 +60,21 @@ def create_app() -> FastAPI:
     app.add_middleware(log.RequestLog)
     app.include_router(system.public)
     app.include_router(system.internal)
-    for module in (me, chat, planner, reminders, life, mind, trust, proactive, connect, files):
+    modules = (
+        me,
+        chat,
+        planner,
+        reminders,
+        life,
+        mind,
+        trust,
+        proactive,
+        connect,
+        devices,
+        files,
+        work,
+    )
+    for module in modules:
         app.include_router(module.router, prefix="/v1")
     return app
 

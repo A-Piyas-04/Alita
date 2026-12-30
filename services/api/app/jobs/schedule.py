@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 
 from ..db import Row, Tx
 from ..engine.dates import in_daily_window, next_occurrence
-from ..services import connections, queue, world
+from ..services import connections, queue, work, world
 
 RECURRING = (
     "brief.morning",
@@ -68,6 +68,7 @@ def ensure(tx: Tx, now: datetime) -> None:
     """Puts back any recurring job that went missing, so the chain can't break for good."""
     for kind in RECURRING:
         chain(tx, kind, now)
+    work.mend(tx, now)
 
 
 def restart(tx: Tx, now: datetime) -> None:
@@ -77,4 +78,5 @@ def restart(tx: Tx, now: datetime) -> None:
             """delete from jobs where user_id = %(uid)s and status = 'queued'
                and payload ? 'recurring'"""
         )
+    work.new_clock(tx)
     ensure(tx, now)

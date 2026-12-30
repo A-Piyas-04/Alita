@@ -1,0 +1,34 @@
+{
+ "intent": "request",
+ "tasks_create": [],
+ "tasks_update": [],
+ "events_create": [],
+ "events_update": [],
+ "commitments_create": [],
+ "commitments_update": [],
+ "memories": [],
+ "profile_changes": [],
+ "week": [],
+ "settings": null,
+ "reminders": [],
+ "drafts": [],
+ "decision": null,
+ "research_question": null,
+ "moves": [],
+ "replan": "none",
+ "answered": [],
+ "check_ins": [],
+ "questions": [
+  {
+   "about": "Q1",
+   "question": "I can't open apps on your phone directly, but I'm here to help you manage your time and tasks. To get us started, could you tell me a bit about what fills your days—any jobs, studies, or projects you're working on?",
+   "why": "So I can understand how your time is structured and help you plan effectively."
+  }
+ ],
+ "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
+ "show": [],
+ "reply": "I can't open apps on your phone directly, but I'm here to help you manage your time and tasks. To get us started, could you tell me a bit about what fills your days—any jobs, studies, or projects you're working on?"
+}

@@ -9,7 +9,7 @@ from .. import models as m
 from ..ai.schemas import ToolUse
 from ..errors import ApiError
 from ..toolbox.base import Call, Tool, ToolTrouble
-from . import doing
+from . import devices, doing
 
 if TYPE_CHECKING:
     from .apply_turn import Turn
@@ -23,7 +23,7 @@ def on(tools: Mapping[str, Tool], enabled: Mapping[str, str | None]) -> dict[str
     def belongs_to(tool: Tool) -> str:
         if tool.group in RESEARCH:
             return "research"
-        return "" if tool.local else "automation"
+        return "" if tool.local or tool.device else "automation"
 
     return {n: t for n, t in tools.items() if belongs_to(t) in {"", *enabled}}
 
@@ -66,14 +66,17 @@ def _one(t: Turn, w: doing.Wish, chosen: Mapping[str, str], n: int) -> None:
     elif tool.local:
         _here(t, w)
     else:
+        target = devices.pick(t.tx, tool, w.args, t.device) if tool.device else None
         row = doing.plan(
             t.tx,
             tool,
             w.args,
             doing.key_of("turn", t.reply_id, n),
             message_id=t.reply_id,
+            device_id=target,
         )
-        t.actions.append(row["id"])
+        if target is None:
+            t.actions.append(row["id"])
         t.by("automation", w.why)
         t.did_it("automation", row["title"].lower())
         t.card("action", row["title"], entity_id=row["id"])
@@ -90,7 +93,12 @@ def _ask(t: Turn, w: doing.Wish) -> None:
         action_type="tool.run",
         title=doing.title(w.tool, w.args),
         why=why,
-        payload={"tool": w.tool.name, "args": given, "lines": doing.lines(w.tool, w.args)},
+        payload={
+            "tool": w.tool.name,
+            "args": given,
+            "lines": doing.lines(w.tool, w.args),
+            "device": str(t.device) if t.device else None,
+        },
     )
 
 

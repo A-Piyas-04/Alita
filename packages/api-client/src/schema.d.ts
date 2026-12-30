@@ -531,6 +531,23 @@ export interface paths {
         patch: operations["update_decision"];
         trace?: never;
     };
+    "/v1/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Devices */
+        get: operations["list_devices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/devices/{device_id}": {
         parameters: {
             query?: never;
@@ -544,6 +561,60 @@ export interface paths {
         post?: never;
         /** Drop Device */
         delete: operations["drop_device"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/devices/{device_id}/hands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Show Up */
+        put: operations["show_up"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/devices/{device_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report Job */
+        post: operations["report_job"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/devices/{device_id}/take": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take Jobs
+         * @description What waits for this device. Each is handed out once.
+         */
+        post: operations["take_jobs"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -814,6 +885,26 @@ export interface paths {
         put?: never;
         /** Log Habit */
         post: operations["log_habit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/hooks/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Call Hook
+         * @description No sign-in: whoever has the address may start this one thing, and learns nothing.
+         */
+        post: operations["call_hook"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1503,6 +1594,43 @@ export interface paths {
         patch: operations["update_rhythm"];
         trace?: never;
     };
+    "/v1/skills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Skills */
+        get: operations["list_skills"];
+        put?: never;
+        /** Add Skill */
+        post: operations["add_skill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/skills/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Skill */
+        put: operations["update_skill"];
+        post?: never;
+        /** Delete Skill */
+        delete: operations["delete_skill"];
+        options?: never;
+        head?: never;
+        /** Switch Skill */
+        patch: operations["switch_skill"];
+        trace?: never;
+    };
     "/v1/tasks": {
         parameters: {
             query?: never;
@@ -1693,10 +1821,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/work": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Work */
+        get: operations["list_work"];
+        put?: never;
+        /** Create Work */
+        post: operations["create_work"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/{work_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Work */
+        get: operations["read_work"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update Work */
+        patch: operations["update_work"];
+        trace?: never;
+    };
+    "/v1/work/{work_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Work */
+        post: operations["cancel_work"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/{work_id}/hook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Hook
+         * @description A new address, and the old one stops working. It can't be shown a second time.
+         */
+        post: operations["make_hook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/{work_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause Work */
+        post: operations["pause_work"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/{work_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Work */
+        post: operations["resume_work"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/work/{work_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Work */
+        post: operations["run_work"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** Accepted */
+        Accepted: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+        };
         /** ActIn */
         ActIn: {
             /** Action */
@@ -2199,6 +2459,26 @@ export interface components {
              */
             language?: string;
         };
+        /** Cadence */
+        Cadence: {
+            /** At */
+            at: string;
+            /**
+             * Days
+             * @default []
+             */
+            days: number[];
+            /**
+             * Every
+             * @enum {string}
+             */
+            every: "day" | "week" | "month";
+            /**
+             * Month Day
+             * @default 1
+             */
+            month_day: number;
+        };
         /** CalendarChoice */
         CalendarChoice: {
             /** Id */
@@ -2248,14 +2528,14 @@ export interface components {
              */
             lines: components["schemas"]["CardLine"][];
             /** State */
-            state: ("undone" | "approved" | "rejected" | "expired" | "answered" | "skipped" | "done" | "missed" | "moved" | "working" | "failed" | "unsure") | null;
+            state: ("undone" | "approved" | "rejected" | "expired" | "answered" | "skipped" | "done" | "missed" | "moved" | "working" | "failed" | "unsure" | "stopped") | null;
             /** Title */
             title: string;
             /**
              * Type
              * @enum {string}
              */
-            type: "question" | "check_in" | "week" | "profile" | "settings" | "task_created" | "task_updated" | "event_created" | "event_updated" | "commitment" | "plan_proposal" | "conflict" | "approval" | "draft" | "memory_saved" | "decision" | "research_queued" | "reminder" | "team" | "action" | "file" | "notice";
+            type: "question" | "check_in" | "week" | "profile" | "settings" | "task_created" | "task_updated" | "event_created" | "event_updated" | "commitment" | "plan_proposal" | "conflict" | "approval" | "draft" | "memory_saved" | "decision" | "research_queued" | "reminder" | "team" | "action" | "file" | "work" | "notice";
             /** Undo Activity Id */
             undo_activity_id: string | null;
         };
@@ -2522,6 +2802,11 @@ export interface components {
             /** Agent */
             agent: ("planning" | "memory" | "monitoring" | "decision" | "communication" | "goal" | "research" | "personal_life" | "automation") | null;
             /**
+             * Ai Calls
+             * @default 0
+             */
+            ai_calls: number;
+            /**
              * Created At
              * Format: date-time
              */
@@ -2537,6 +2822,16 @@ export interface components {
             preview: string | null;
             /** Title */
             title: string | null;
+            /**
+             * Tokens In
+             * @default 0
+             */
+            tokens_in: number;
+            /**
+             * Tokens Out
+             * @default 0
+             */
+            tokens_out: number;
             /**
              * Updated At
              * Format: date-time
@@ -2666,6 +2961,10 @@ export interface components {
         };
         /** Device */
         Device: {
+            /** Can */
+            can: string[];
+            /** Here At */
+            here_at: string | null;
             /**
              * Id
              * Format: uuid
@@ -2676,16 +2975,45 @@ export interface components {
              * Format: date-time
              */
             last_seen_at: string;
+            /** Name */
+            name: string | null;
+            offers: components["schemas"]["DeviceOffers"];
             /**
              * Platform
              * @enum {string}
              */
-            platform: "android" | "ios" | "web";
+            platform: "android" | "ios" | "web" | "desktop";
             /**
              * Push Mode
              * @enum {string}
              */
             push_mode: "remote" | "local" | "none";
+        };
+        /**
+         * DeviceHands
+         * @description What she may do on this device. The device decides, and checks it again itself.
+         */
+        DeviceHands: {
+            /**
+             * Can
+             * @default []
+             */
+            can?: string[];
+            /** Name */
+            name: string;
+            /**
+             * @default {
+             *       "apps": [],
+             *       "folders": [],
+             *       "scripts": []
+             *     }
+             */
+            offers?: components["schemas"]["DeviceOffers"];
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "web" | "android" | "desktop";
         };
         /** DeviceIn */
         DeviceIn: {
@@ -2702,6 +3030,56 @@ export interface components {
              * @enum {string}
              */
             push_mode?: "remote" | "local" | "none";
+        };
+        /**
+         * DeviceJob
+         * @description Something to do on this device, now and once.
+         */
+        DeviceJob: {
+            /** Args */
+            args: {
+                [key: string]: unknown;
+            };
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Tool */
+            tool: string;
+        };
+        /**
+         * DeviceOffers
+         * @description Names only. Where they are stays on the device.
+         */
+        DeviceOffers: {
+            /**
+             * Apps
+             * @default []
+             */
+            apps?: string[];
+            /**
+             * Folders
+             * @default []
+             */
+            folders?: string[];
+            /**
+             * Scripts
+             * @default []
+             */
+            scripts?: string[];
+        };
+        /** DeviceReport */
+        DeviceReport: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ok */
+            ok: boolean;
+            /** Words */
+            words: string;
         };
         /** Done */
         Done: {
@@ -3276,6 +3654,11 @@ export interface components {
             };
             /** Ok */
             ok: boolean;
+        };
+        /** Hook */
+        Hook: {
+            /** Url */
+            url: string;
         };
         /** IcsIn */
         IcsIn: {
@@ -4861,6 +5244,38 @@ export interface components {
              */
             title?: string;
         };
+        /** Skill */
+        Skill: {
+            /** Built In */
+            built_in: boolean;
+            /** Enabled */
+            enabled: boolean;
+            /** Instructions */
+            instructions: string;
+            /** Name */
+            name: string;
+            /**
+             * Output
+             * @enum {string}
+             */
+            output: "message" | "docx" | "xlsx" | "md";
+            /** Slug */
+            slug: string;
+            /** Tools */
+            tools: string[];
+            /** What */
+            what: string;
+        };
+        /** SkillIn */
+        SkillIn: {
+            /** Text */
+            text: string;
+        };
+        /** SkillPatch */
+        SkillPatch: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /** SnoozeIn */
         SnoozeIn: {
             /** Until */
@@ -5253,6 +5668,8 @@ export interface components {
          * @description What the user has in front of them while they talk.
          */
         Where: {
+            /** App */
+            app?: string | null;
             /** Day */
             day?: string | null;
             /**
@@ -5261,6 +5678,8 @@ export interface components {
              * @enum {string}
              */
             device?: "web" | "android" | "desktop";
+            /** Device Id */
+            device_id?: string | null;
             /** Entity Id */
             entity_id?: string | null;
             /** Entity Type */
@@ -5269,6 +5688,224 @@ export interface components {
             screen?: ("today" | "chat" | "planner" | "tasks" | "life" | "memory" | "files" | "work" | "approvals" | "activity" | "settings") | null;
             /** Voice Mode */
             voice_mode?: ("quick" | "live" | "dump") | null;
+        };
+        /** Work */
+        Work: {
+            cadence: components["schemas"]["Cadence"] | null;
+            /** Conversation Id */
+            conversation_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Event */
+            event: ("calendar" | "file" | "task_done" | "task_missed" | "hook") | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Goal */
+            goal: string;
+            /** Has Hook */
+            has_hook: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Next Run At */
+            next_run_at: string | null;
+            /**
+             * Notify
+             * @enum {string}
+             */
+            notify: "always" | "changes" | "never";
+            /**
+             * Output
+             * @enum {string}
+             */
+            output: "message" | "docx" | "xlsx" | "md";
+            /**
+             * Recent
+             * @default []
+             */
+            recent: components["schemas"]["WorkRun"][];
+            /**
+             * Repeats
+             * @enum {string}
+             */
+            repeats: "once" | "schedule" | "event";
+            /** Runs */
+            runs: number;
+            /** Skill */
+            skill: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "finished" | "cancelled";
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** When */
+            when: string;
+        };
+        /** WorkIn */
+        WorkIn: {
+            /** At */
+            at?: string | null;
+            /**
+             * Days
+             * @default []
+             */
+            days?: number[];
+            /** Event */
+            event?: ("calendar" | "file" | "task_done" | "task_missed" | "hook") | null;
+            /** Every */
+            every?: ("day" | "week" | "month") | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** First At */
+            first_at?: string | null;
+            /** Goal */
+            goal: string;
+            /** Month Day */
+            month_day?: number | null;
+            /**
+             * Notify
+             * @default always
+             * @enum {string}
+             */
+            notify?: "always" | "changes" | "never";
+            /** Output */
+            output?: ("message" | "docx" | "xlsx" | "md") | null;
+            /** Skill */
+            skill?: string | null;
+            /** Title */
+            title: string;
+        };
+        /** WorkPatch */
+        WorkPatch: {
+            /** At */
+            at?: string | null;
+            /** Days */
+            days?: number[] | null;
+            /** Every */
+            every?: ("day" | "week" | "month") | null;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Goal */
+            goal?: string | null;
+            /** Month Day */
+            month_day?: number | null;
+            /** Notify */
+            notify?: ("always" | "changes" | "never") | null;
+            /** Output */
+            output?: ("message" | "docx" | "xlsx" | "md") | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** WorkRun */
+        WorkRun: {
+            /** Because */
+            because: string | null;
+            /** Calls */
+            calls: number;
+            /** Changed */
+            changed: boolean | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** File Id */
+            file_id: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /** Headline */
+            headline: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
+            /** Result */
+            result: string | null;
+            /** Resumes At */
+            resumes_at: string | null;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planning" | "running" | "waiting" | "checking" | "done" | "partly" | "failed" | "cancelled";
+            /**
+             * Steps
+             * @default []
+             */
+            steps: components["schemas"]["WorkStep"][];
+            /** Tokens In */
+            tokens_in: number;
+            /** Tokens Out */
+            tokens_out: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** WorkStep */
+        WorkStep: {
+            /** Approval Id */
+            approval_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** File Id */
+            file_id: string | null;
+            /** Finished At */
+            finished_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "think" | "tool";
+            /** N */
+            n: number;
+            /** Said */
+            said: string | null;
+            /** Started At */
+            started_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "waiting" | "running" | "asking" | "done" | "failed" | "skipped";
+            /** Title */
+            title: string;
+            /** Tool */
+            tool: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
     };
     responses: never;
@@ -6472,6 +7109,37 @@ export interface operations {
             };
         };
     };
+    list_devices: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     save_device: {
         parameters: {
             query?: never;
@@ -6529,6 +7197,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    show_up: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceHands"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Device"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_job: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeviceReport"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_jobs: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                device_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeviceJob"][];
                 };
             };
             /** @description Validation Error */
@@ -7394,6 +8169,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    call_hook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Accepted"];
                 };
             };
             /** @description Validation Error */
@@ -9297,6 +10103,179 @@ export interface operations {
             };
         };
     };
+    list_skills: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Skill"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_skill: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Skill"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_skill: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Skill"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_skill: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Done"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    switch_skill: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkillPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Skill"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_tasks: {
         parameters: {
             query?: {
@@ -9775,6 +10754,308 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Transcript"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_work: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_work: {
+        parameters: {
+            query?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_work: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_work: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_work: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_hook: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hook"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_work: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_work: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_work: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                work_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Work"];
                 };
             };
             /** @description Validation Error */

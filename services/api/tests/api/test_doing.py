@@ -104,12 +104,15 @@ def test_when_looking_fails_she_says_so(
     a: Person, fake: FakeProvider, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(search, "gather", lambda q, n: [])
-    fake.script(
-        {"reply": "Let me look.", "use": [use("web.search", question="x")]},
-        {"reply": "I found nothing I'd trust."},
-    )
+    look = {"reply": "Let me look.", "use": [use("web.search", question="x")]}
+    fake.script(look, {"reply": "I can't search the web yet."})
     a.say("Who won the village cup in 1931?")
-    assert "It didn't work: I found no source" in fake.prompts[1]
+    assert "It didn't work: I can't search the open web yet" in fake.prompts[1]
+
+    monkeypatch.setattr(get_settings(), "wikipedia_contact", "https://example.com")
+    fake.script(look, {"reply": "I found nothing I'd trust."})
+    a.say("Who won the village cup in 1931?")
+    assert "It didn't work: I found no source" in fake.prompts[-1]
 
 
 def test_an_action_outside_waits_for_a_yes_and_happens_once(

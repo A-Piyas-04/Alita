@@ -8,6 +8,7 @@
    "ref": "E1",
    "title": "Lunch with Sam",
    "start": "2027-01-13T13:00",
+   "end": "2027-01-13T14:00",
    "flexibility": "fixed",
    "area": "Social"
   }
@@ -29,26 +30,30 @@
  "check_ins": [],
  "questions": [
   {
+   "about": "Q1",
    "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "So that each of them gets its own hours, instead of one box for everything.",
-   "options": [
-    "Full-time job",
-    "Student",
-    "Freelance",
-    "Other"
-   ]
+   "why": "So that each of them gets its own hours, instead of one box for everything."
   },
   {
-   "question": "Who is Sam to you?",
-   "why": "To understand who you want to stay close to, so I can help protect that time."
+   "about": "Q2",
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "So there's always a little time for it, even in busy weeks."
+  },
+  {
+   "about": "Q3",
+   "question": "Is there something you do regularly that I should protect?",
+   "why": "I'll keep that time free and plan around it."
   }
  ],
  "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [
   {
    "what": "day",
    "day": "2027-01-13"
   }
  ],
- "reply": "I've put lunch with Sam on Wednesday at 1:00 PM. To help me get a better sense of your schedule and priorities, could you tell me a bit about what fills your days and who Sam is to you?"
+ "reply": "I've scheduled lunch with Sam for Wednesday at 1:00 PM. Since we're just getting started, I'd love to learn a bit more about how you spend your time so I can support you better."
 }

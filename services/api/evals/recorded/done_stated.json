@@ -1,14 +1,23 @@
 {
  "intent": "report",
- "topic": "Backend integration",
+ "topic": "Backend integration finished",
  "tasks_create": [],
  "tasks_update": [
   {
    "id": "T1",
    "status": "done",
+   "title": null,
+   "due": null,
+   "importance": null,
+   "estimate_minutes": null,
    "actual_minutes": 240,
+   "daily_minutes": null,
+   "part_of_day": null,
+   "role": null,
+   "not_before": null,
+   "work_at": null,
    "user_confirmed": true,
-   "reason": "User reported task is finished and took 4 hours"
+   "reason": "User stated that backend integration is finished and took about 4 hours."
   }
  ],
  "events_create": [],
@@ -26,21 +35,23 @@
  "moves": [],
  "replan": "none",
  "answered": [],
- "check_ins": [
-  {
-   "id": "T1",
-   "how": "finished",
-   "minutes": 240
-  }
- ],
+ "check_ins": [],
  "questions": [
   {
    "about": "Q1",
-   "question": "What fills your days? Tell me about your job, studies, or any side work you have.",
-   "why": "So that each of them gets its own hours, instead of one box for everything."
+   "question": "What fills your days? Tell me about every job, study or side work you have.",
+   "why": "So that each of them gets its own hours, instead of one box for everything.",
+   "options": []
   }
  ],
  "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [],
- "reply": "That's wrapped up nicely. What fills your days? Tell me about your job, studies, or any side work you have."
+ "go": {
+  "to": "tasks"
+ },
+ "speech": "I have marked the backend integration as done.",
+ "reply": "Well done getting that backend integration wrapped up. Four hours well spent. Whenever you have a moment, I'd still love to know what fills your days so I can help structure your time properly."
 }

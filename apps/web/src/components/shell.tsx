@@ -17,6 +17,8 @@ import { useSession } from "@/lib/session";
 import { sight } from "@/lib/sight";
 import { talk, useTalk } from "@/lib/talk";
 import { applyTheme } from "@/lib/theme";
+import { useDevice } from "@/lib/device";
+import { useGo, useShortcut } from "@/lib/go";
 import { useWake } from "@/lib/wake";
 import { SightRow } from "./chat/attach";
 import { useVoiceHands } from "./chat/hands";
@@ -68,6 +70,8 @@ function Frame({ children }: { children: React.ReactNode }) {
   useNews();
   useVoiceHands();
   useWake();
+  useDevice(useGo());
+  useShortcut();
   const talking = useTalk().phase !== "off";
   useEffect(watchPresses, []);
   useEffect(() => sight.stop, []);

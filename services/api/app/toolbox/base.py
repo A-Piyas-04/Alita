@@ -78,6 +78,7 @@ class Tool:
     args: type[Args]
     run: Callable[[Call, Any], Out]
     local: bool = False  # only touches our own database, so it can be part of a turn
+    device: bool = False  # one of their devices does it, never this server
     outside: bool = False  # from a server the user added: nobody vouches for what it does
     title: Callable[[Any], str] | None = None  # what it says on the card
     schema: Mapping[str, Any] | None = None  # for tools whose input we don't know in advance

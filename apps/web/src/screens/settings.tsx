@@ -27,6 +27,7 @@ import {
   pickVoice,
   relativeDay,
   midSentence,
+  whereItWent,
 } from "@alita/api-client";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { ChevronRight } from "lucide-react";
@@ -38,6 +39,7 @@ import { Chips } from "@/components/form";
 import { LookPicker } from "@/components/look";
 import { Back, Page } from "@/components/shell";
 import { Show } from "@/components/show";
+import { SkillsPart } from "@/components/skills";
 import { useUsage } from "@/components/status";
 import { useToast } from "@/components/toast";
 import {
@@ -71,6 +73,7 @@ const VIEWS: Record<SettingsPart, React.FC<Part>> = {
   autonomy: AutonomyPart,
   calendar: CalendarPart,
   connections: ConnectionsPart,
+  skills: SkillsPart,
   ai: AiPart,
   privacy: PrivacyPart,
 };
@@ -832,9 +835,31 @@ function AiPart({ me }: Part) {
             {clock(u.resets_at, me.timezone)}. When it runs out, your plan, reminders and briefs
             keep working, and I answer messages later.
           </p>
+          <Spent />
         </div>
       )}
     </Show>
+  );
+}
+
+/** Where the thinking went lately: conversations, and work done alone. */
+function Spent() {
+  const talks = useQuery({ queryKey: keys.conversations, queryFn: () => calls.conversations() });
+  const works = useQuery({ queryKey: keys.work, queryFn: calls.works });
+  const all = whereItWent(talks.data?.items ?? [], works.data ?? []);
+  if (!all.length) return null;
+  return (
+    <div className="mt-6">
+      <h3 className="font-medium">What it went to</h3>
+      <ul className="grooves mt-1">
+        {all.map((x) => (
+          <li key={x.id} className="flex min-h-12 items-center justify-between gap-4 py-2">
+            <span className="min-w-0 truncate">{x.name}</span>
+            <span className="num shrink-0 text-label text-muted">{x.words}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

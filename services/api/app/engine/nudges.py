@@ -22,7 +22,10 @@ FOLLOW_UP_MAX = {"light": 4, "steady": 8, "close": 20}
 # Things the user asked for by name or by asking a question. A limit on interruptions is about
 # what she brings up herself, so it never swallows one of these, and they don't use it up.
 REQUESTED = frozenset(
-    {"reminder", "event_reminder", "decision_reminder", "chat_reply", "research_done"}
+    {
+        *("reminder", "event_reminder", "decision_reminder", "chat_reply", "research_done"),
+        *("work_done", "work_ask"),
+    }
 )
 # "Remind me at eleven" names its own moment. Quiet hours and pauses are for everything else.
 EXACT = frozenset({"reminder"})

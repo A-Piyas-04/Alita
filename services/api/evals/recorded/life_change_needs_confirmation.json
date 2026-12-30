@@ -9,14 +9,8 @@
  "commitments_update": [],
  "memories": [
   {
-   "kind": "episode",
-   "content": "Graduated on 2027-01-10.",
-   "importance": 5,
-   "confidence": 1.0
-  },
-  {
    "kind": "fact",
-   "content": "Starts full-time job at BrightSoft on 2027-02-01.",
+   "content": "Graduated in January 2027 and starts full-time at BrightSoft on February 1, 2027.",
    "importance": 5,
    "confidence": 1.0
   }
@@ -25,12 +19,13 @@
   {
    "kind": "responsibility",
    "change": "add",
+   "id": null,
    "title": "Full-time at BrightSoft",
-   "details": "Starts on February 1st",
+   "details": "Starting February 1, 2027",
    "area": "Professional",
    "target_date": "2027-02-01",
    "user_said": true,
-   "evidence": "Starting full time at BrightSoft on the first of February."
+   "evidence": "I graduated yesterday! Starting full time at BrightSoft on the first of February."
   }
  ],
  "week": [],
@@ -41,17 +36,28 @@
  "research_question": null,
  "moves": [],
  "replan": "none",
- "answered": [],
+ "answered": [
+  {
+   "id": "Q1",
+   "answer": "Graduated and starting full-time at BrightSoft on February 1."
+  }
+ ],
  "check_ins": [],
  "questions": [
   {
    "about": "Q1",
-   "question": "What are your usual working hours at BrightSoft gonna be once you start?",
-   "why": "So I can plan your days around your new schedule.",
+   "question": "What will your working hours at BrightSoft be?",
+   "why": "So I can plan your schedule around your new job.",
    "options": []
   }
  ],
  "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [],
- "reply": "Congratulations on graduating! That is wonderful news. I've noted down your new role at BrightSoft starting February 1st. What will your usual hours be there?"
+ "go": {
+  "to": "life"
+ },
+ "reply": "Congratulations on graduating! That is wonderful news. I have noted your new role at BrightSoft starting February 1st. What will your working hours be there?"
 }

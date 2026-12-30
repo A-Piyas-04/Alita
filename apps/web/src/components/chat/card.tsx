@@ -34,7 +34,8 @@ export function ResultCard({
     onError: (error) => toast({ text: messageOf(error), bad: true }),
   });
   const asks = card.actions.some((a) => a.kind === "review");
-  const over = Boolean(card.state);
+  // Work can be looked at while it goes on and long after.
+  const over = Boolean(card.state) && card.type !== "work";
   if (card.type === "team") return <Team card={card} />;
   if (card.type === "question" && !over)
     return (
@@ -66,6 +67,9 @@ export function ResultCard({
         <div className="mt-2">
           <Lines lines={card.lines} />
         </div>
+      )}
+      {card.type === "work" && card.state && (
+        <p className="mt-0.5 text-label text-faint">{CARD_STATE[card.state]}</p>
       )}
       {over ? (
         <p className="mt-2 text-label text-faint">
@@ -174,6 +178,8 @@ function useCardAction(said?: string) {
           return void client.invalidateQueries();
         case "open_file":
           return open({ kind: "file", id: id! });
+        case "open_work":
+          return open({ kind: "work", id: id! });
         case "open_link":
           return void window.open(a.target!, "_blank", "noopener,noreferrer");
         case "open_planner":

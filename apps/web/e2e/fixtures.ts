@@ -56,15 +56,21 @@ export async function enter(page: Page, user: User) {
   );
 }
 
-/** Makes this user's waiting background jobs due, and lets the worker do them. */
-export async function runJobs(user: User, kind = "%") {
-  const sql = `update jobs set run_at = now() where user_id = '${user.id}' and status = 'queued' and type like '${kind}'`;
+/** Straight into the local test database, for what no client may do. */
+export function database(sql: string) {
   const done = spawnSync(
     "docker",
     ["exec", "-i", "supabase_db_alita", "psql", "-U", "postgres", "-q", "-v", "ON_ERROR_STOP=1"],
     { input: sql, encoding: "utf8" },
   );
   if (done.status !== 0) throw new Error(done.stderr);
+}
+
+/** Makes this user's waiting background jobs due, and lets the worker do them. */
+export async function runJobs(user: User, kind = "%") {
+  database(
+    `update jobs set run_at = now() where user_id = '${user.id}' and status = 'queued' and type like '${kind}'`,
+  );
   const run = await fetch(`${API}/internal/worker/run`, {
     method: "POST",
     headers: { Authorization: `Bearer ${SECRET}` },
@@ -289,3 +295,56 @@ export async function hear(page: Page, text: string, final = true) {
   await page.waitForFunction(() => !!(window as unknown as Ear).hear); // the microphone is open
   await page.evaluate(([t, f]) => (window as unknown as Ear).hear!(t, f), [text, final] as const);
 }
+
+/** Stands in for the desktop app around the page. */
+export const computer = (page: Page) =>
+  page.addInitScript(() => {
+    const asked: unknown[][] = [];
+    const note =
+      (what: string) =>
+      async (...rest: unknown[]) =>
+        void asked.push([what, ...rest]);
+    const kept = JSON.parse(localStorage.getItem("fake-computer") ?? "null") as null | {
+      apps: string[];
+      folders: string[];
+      scripts: string[];
+    };
+    const offers = kept ?? { apps: [], folders: [], scripts: [] };
+    const about = async () => {
+      localStorage.setItem("fake-computer", JSON.stringify(offers));
+      return {
+        name: "Desk",
+        can: ["computer.open", "computer.find", "device.continue"],
+        offers: structuredClone(offers),
+        shortcut: "Control+Shift+Space",
+        listening: true,
+        atLogin: false,
+        tellsWindow: false,
+      };
+    };
+    Object.assign(window, {
+      asked,
+      alitaDesktop: {
+        about,
+        perform: async (job: unknown) => {
+          asked.push(["perform", job]);
+          return { ok: true, words: "Opened Thesis" };
+        },
+        pick: async (kind: keyof typeof offers) => {
+          offers[kind].push("Thesis");
+          return about();
+        },
+        drop: async (kind: keyof typeof offers, name: string) => {
+          offers[kind] = offers[kind].filter((n) => n !== name);
+          return about();
+        },
+        change: about,
+        front: note("front"),
+        floating: note("floating"),
+        fit: note("fit"),
+        onTalk: (listener: (front: null) => void) =>
+          Object.assign(window, { shortcut: () => listener(null) }),
+        onGo: () => undefined,
+      },
+    });
+  });

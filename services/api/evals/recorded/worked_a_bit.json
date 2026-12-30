@@ -17,7 +17,7 @@
    "not_before": null,
    "work_at": null,
    "user_confirmed": true,
-   "reason": "User worked on the backend integration for an hour"
+   "reason": "User reported working on the backend task for an hour."
   }
  ],
  "events_create": [],
@@ -40,11 +40,24 @@
   {
    "about": "Q1",
    "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "Each of them gets its own hours, instead of one box for everything.",
+   "why": "So that each of them gets its own hours, instead of one box for everything.",
+   "options": []
+  },
+  {
+   "about": "Q2",
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "So there's always a little time for it, even in busy weeks.",
    "options": []
   }
  ],
  "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [],
- "reply": "Good job getting started on the backend integration. Since we've just met, could you tell me about what fills your days, like your jobs or studies, so I can plan around them properly?"
+ "go": {
+  "to": "today"
+ },
+ "speech": "Good job getting started on the backend. Let's keep chipping away at it.",
+ "reply": "Good job getting started on the backend. Taking it an hour at a time adds up. Since we're just getting started, tell me a bit about what fills your days so I can help structure things better."
 }

@@ -18,6 +18,7 @@ from ..toolbox.base import ToolTrouble
 from . import (
     clock,
     commitments,
+    devices,
     doing,
     drafts,
     entities,
@@ -26,6 +27,7 @@ from . import (
     queue,
     runs,
     tasks,
+    work_wake,
     world,
 )
 from .entities import By
@@ -138,6 +140,8 @@ def _settle(tx: Tx, approval_id: UUID, status: str, result: Mapping[str, Any]) -
         },
     )
     assert row is not None
+    if row["payload"].get("step_id"):
+        work_wake.wake(tx, row["payload"]["step_id"])
     return row
 
 
@@ -447,12 +451,14 @@ def _week_change(tx: Tx, p: Payload, _: Mapping[str, Any], by: By) -> Outcome:
 
 
 def _tool_run(tx: Tx, p: Payload, edits: Mapping[str, Any], by: By) -> Outcome:
-    tool = doing.allowed(tx).get(p["tool"])
+    here = UUID(p["device"]) if p.get("device") else None
+    tool = doing.allowed(tx, devices.able(devices.around(tx, here), here)).get(p["tool"])
     if tool is None:
         raise ApiError("conflict", "That isn't allowed or connected any more.")
     given = {**p["args"], **{k: v for k, v in edits.items() if k in p["args"]}}
     try:
         args = doing.check(tool, given)
+        target = devices.pick(tx, tool, args, here) if tool.device else None
     except ToolTrouble as exc:
         raise ApiError("invalid", exc.message) from exc
     row = doing.plan(
@@ -462,6 +468,8 @@ def _tool_run(tx: Tx, p: Payload, edits: Mapping[str, Any], by: By) -> Outcome:
         doing.key_of("approval", p["approval_id"]),
         approval_id=p["approval_id"],
         message_id=p["message_id"],
+        step_id=p.get("step_id"),
+        device_id=target,
     )
     return Outcome("On it.", action_id=row["id"])
 

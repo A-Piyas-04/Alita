@@ -16,11 +16,16 @@
  "reminders": [],
  "drafts": [],
  "decision": null,
+ "research_question": null,
  "moves": [],
  "replan": "none",
  "answered": [],
  "check_ins": [],
  "questions": [],
+ "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [],
  "reply": "Understood. I'll keep things brief and won't disturb you until 3 PM."
 }

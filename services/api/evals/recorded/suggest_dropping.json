@@ -1,6 +1,6 @@
 {
  "intent": "talk",
- "topic": "Blog redesign struggle",
+ "topic": "blog redesign",
  "tasks_create": [],
  "tasks_update": [],
  "events_create": [],
@@ -13,18 +13,8 @@
  "settings": null,
  "reminders": [],
  "drafts": [],
- "decision": {
-  "title": "Blog Redesign",
-  "options": [
-   "Break it down into 30-minute chunks",
-   "Archive it and focus on other things",
-   "Keep it as is"
-  ],
-  "recommendation": "Break it down into smaller pieces if it still matters, or archive it if it doesn't.",
-  "confidence": "medium",
-  "what_would_change_it": "If you tell me it's not actually important.",
-  "user_asked_to_choose": true
- },
+ "decision": null,
+ "research_question": null,
  "moves": [],
  "replan": "none",
  "answered": [],
@@ -32,19 +22,21 @@
  "questions": [
   {
    "about": "T1",
-   "question": "Does this project still excite you, or is it just a weight on your list?",
-   "why": "To decide whether to break it down or archive it.",
+   "question": "Since it's been pushed five times, would you like to break the redesign into tiny, 30-minute tasks, or should we archive it for now?",
    "options": [
-    "It's important, let's break it down",
-    "It's not worth it, let's archive it"
+    "Break it down",
+    "Archive it"
    ]
   }
  ],
  "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [
   {
    "what": "tasks"
   }
  ],
- "reply": "It's been moved five times, which usually means it's either too big or not a priority right now. If it still matters, we should break it into tiny, manageable pieces. If it's just a should that's weighing you down, we can archive it and clear the mental space. What do you think?"
+ "reply": "It sounds like the blog redesign has become a heavy weight. Since it's been pushed five times, maybe it's too big or just not the right time. We can break it into tiny, 30-minute pieces to get some momentum, or we can archive it for now and clear your list. What feels right?"
 }

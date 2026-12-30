@@ -82,6 +82,10 @@ EXPORTED = (
     "files",
     "tool_grants",
     "actions",
+    "skills",
+    "workflows",
+    "workflow_runs",
+    "workflow_steps",
 )
 HORIZON = timedelta(hours=48)
 

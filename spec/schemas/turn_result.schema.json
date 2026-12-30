@@ -1511,6 +1511,306 @@
       ],
       "title": "WeekChange",
       "type": "object"
+    },
+    "WorkChange": {
+      "properties": {
+        "id": {
+          "description": "J-handle",
+          "title": "Id",
+          "type": "string"
+        },
+        "change": {
+          "enum": [
+            "pause",
+            "resume",
+            "cancel",
+            "run_now",
+            "update"
+          ],
+          "title": "Change",
+          "type": "string"
+        },
+        "goal": {
+          "anyOf": [
+            {
+              "maxLength": 4000,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "With update: all of it, new",
+          "title": "Goal"
+        },
+        "every": {
+          "anyOf": [
+            {
+              "enum": [
+                "day",
+                "week",
+                "month"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Every"
+        },
+        "at": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "At"
+        },
+        "days": {
+          "anyOf": [
+            {
+              "items": {
+                "maximum": 7,
+                "minimum": 1,
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Days"
+        },
+        "month_day": {
+          "anyOf": [
+            {
+              "maximum": 31,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Month Day"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Until"
+        },
+        "notify": {
+          "anyOf": [
+            {
+              "enum": [
+                "always",
+                "changes",
+                "never"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Notify"
+        }
+      },
+      "required": [
+        "id",
+        "change"
+      ],
+      "title": "WorkChange",
+      "type": "object"
+    },
+    "WorkOrder": {
+      "description": "Something you go and do by yourself while they do other things.",
+      "properties": {
+        "title": {
+          "description": "Short: 'Morning news on robotics'",
+          "maxLength": 150,
+          "title": "Title",
+          "type": "string"
+        },
+        "goal": {
+          "description": "Everything whoever does it has to know, complete without this conversation: what should come out, for whom, from where, what to leave out",
+          "maxLength": 4000,
+          "title": "Goal",
+          "type": "string"
+        },
+        "skill": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A name from SKILLS, if one fits",
+          "title": "Skill"
+        },
+        "every": {
+          "anyOf": [
+            {
+              "enum": [
+                "day",
+                "week",
+                "month"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "If it comes back",
+          "title": "Every"
+        },
+        "at": {
+          "anyOf": [
+            {
+              "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "HH:MM, with every",
+          "title": "At"
+        },
+        "days": {
+          "description": "1 Monday .. 7 Sunday, with every week",
+          "items": {
+            "maximum": 7,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "title": "Days",
+          "type": "array"
+        },
+        "month_day": {
+          "anyOf": [
+            {
+              "maximum": 31,
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Month Day"
+        },
+        "event": {
+          "anyOf": [
+            {
+              "enum": [
+                "calendar",
+                "file",
+                "task_done",
+                "task_missed",
+                "hook"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "If it starts when something happens instead. hook: another app calls",
+          "title": "Event"
+        },
+        "first_at": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Empty: right now",
+          "title": "First At"
+        },
+        "until": {
+          "anyOf": [
+            {
+              "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "When it stops coming back",
+          "title": "Until"
+        },
+        "output": {
+          "anyOf": [
+            {
+              "enum": [
+                "message",
+                "docx",
+                "xlsx",
+                "md"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Output"
+        },
+        "notify": {
+          "default": "always",
+          "description": "changes: only tell them when there is something new",
+          "enum": [
+            "always",
+            "changes",
+            "never"
+          ],
+          "title": "Notify",
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "goal"
+      ],
+      "title": "WorkOrder",
+      "type": "object"
     }
   },
   "properties": {
@@ -1719,6 +2019,23 @@
       },
       "maxItems": 4,
       "title": "Use",
+      "type": "array"
+    },
+    "work": {
+      "description": "What takes several steps or comes back, for you to do alone",
+      "items": {
+        "$ref": "#/$defs/WorkOrder"
+      },
+      "maxItems": 3,
+      "title": "Work",
+      "type": "array"
+    },
+    "work_changes": {
+      "items": {
+        "$ref": "#/$defs/WorkChange"
+      },
+      "maxItems": 4,
+      "title": "Work Changes",
       "type": "array"
     },
     "show": {

@@ -22,12 +22,25 @@
  "questions": [
   {
    "about": "Q1",
-   "question": "Good morning! What fills your days? Tell me about your work or studies.",
-   "why": "So that each of them gets its own hours.",
+   "question": "What fills your days? Tell me about every job, study, or side work you have.",
+   "why": "So that each of them gets its own hours, instead of one box for everything.",
+   "options": []
+  },
+  {
+   "about": "Q2",
+   "question": "What would you love to have done or changed a few months from now?",
+   "why": "So there's always a little time for it, even in busy weeks.",
    "options": []
   }
  ],
  "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [],
- "reply": "Good morning! I'm glad we're starting together. To help me set things up properly, what fills your days—do you have a job, studies, or side work?"
+ "go": {
+  "to": "today"
+ },
+ "speech": "Good morning! It is good to meet you. Tell me a bit about what fills your days so we can set things up right.",
+ "reply": "Good morning! It is good to meet you. To start us off right, what fills your days? Tell me about any jobs, studies, or projects you have going on."
 }

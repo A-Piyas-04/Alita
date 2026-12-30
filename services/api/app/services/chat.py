@@ -10,6 +10,7 @@ import time
 from collections.abc import Callable, Sequence
 from contextlib import suppress
 from datetime import datetime, timedelta
+from functools import partial
 from typing import Any, Literal
 from uuid import UUID
 
@@ -22,10 +23,12 @@ from ..engine import conversation, quick, routing
 from ..engine.dates import clock_text
 from ..engine.templates import OFFLINE_REPLY, queued_reply
 from ..errors import ApiError, not_found
+from ..toolbox.device import NAMES
 from . import (
     apply_turn,
     approvals,
     clock,
+    devices,
     doing,
     files,
     instant,
@@ -73,6 +76,7 @@ CardState = Literal[
     "working",
     "failed",
     "unsure",
+    "stopped",
 ]
 ACTION_STATES: dict[str, CardState] = {
     "waiting": "working",
@@ -80,6 +84,10 @@ ACTION_STATES: dict[str, CardState] = {
     "done": "done",
     "failed": "failed",
     "unsure": "unsure",
+}
+WORK_STATES: dict[str, CardState] = {
+    **{"planning": "working", "running": "working", "waiting": "working", "checking": "working"},
+    **{"done": "done", "partly": "done", "failed": "failed", "cancelled": "stopped"},
 }
 SETTLED: dict[str, CardState] = {
     "executed": "approved",
@@ -129,6 +137,7 @@ def message_models(tx: Tx, rows: Sequence[Row]) -> list[m.Message]:
         )
     }
     doings = _doings(tx, [c for c in cards if c.type == "action" and c.entity_id])
+    under_way = _under_way(tx, [c.entity_id for c in cards if c.type == "work" and c.entity_id])
     went = _went(tx, [c.entity_id for c in cards if c.type == "check_in" and c.entity_id])
     gone = {r["id"] for r in undone}
     now = clock.now()
@@ -150,6 +159,8 @@ def message_models(tx: Tx, rows: Sequence[Row]) -> list[m.Message]:
             c.state, c.detail = ACTION_STATES[act["status"]], act["result"]
             if act["url"]:
                 c.actions = [m.CardAction(kind="open_link", label="Open", target=act["url"])]
+        elif c.type == "work" and c.entity_id:
+            c.state = under_way.get(c.entity_id)
         elif c.type == "check_in" and c.entity_id:
             c.state = went.get(c.entity_id, "expired")
             c.actions = c.actions if c.state is None else []
@@ -165,6 +176,28 @@ def _doings(tx: Tx, cards: Sequence[m.Card]) -> dict[UUID, Row]:
         {"ids": [c.entity_id for c in cards]},
     )
     return {r["id"]: r for r in rows}
+
+
+def _under_way(tx: Tx, works: list[UUID]) -> dict[UUID, CardState | None]:
+    """Nothing to say about work that comes back and rests until then."""
+    if not works:
+        return {}
+    rows = tx.all(
+        """select w.id, w.status, r.status as run from workflows w
+             left join lateral (select status from workflow_runs
+               where workflow_id = w.id and user_id = %(uid)s
+               order by started_at desc limit 1) r on true
+           where w.user_id = %(uid)s and w.id = any(%(ids)s)""",
+        {"ids": works},
+    )
+    out: dict[UUID, CardState | None] = {}
+    for r in rows:
+        last = WORK_STATES.get(r["run"] or "")
+        if r["status"] == "cancelled":
+            out[r["id"]] = "stopped"
+        else:
+            out[r["id"]] = last if last == "working" or r["status"] == "finished" else None
+    return out
 
 
 def _went(tx: Tx, blocks: list[UUID]) -> dict[UUID, CardState | None]:
@@ -502,6 +535,29 @@ def answer(
     agent: str | None = None,
     where: m.Where | None = None,
 ) -> Row:
+    """One turn, with what it cost added to the conversation, also when it broke halfway."""
+    with gateway.metered() as used:
+        try:
+            return _turn(user_id, row, think_harder, agent, where)
+        finally:
+            if used.calls:
+                with user_tx(user_id) as tx:
+                    tx.run(
+                        """update conversations set ai_calls = ai_calls + %(calls)s,
+                             tokens_in = tokens_in + %(in)s, tokens_out = tokens_out + %(out)s
+                           where id = %(id)s and user_id = %(uid)s""",
+                        {
+                            "id": row["conversation_id"],
+                            "calls": used.calls,
+                            "in": used.tokens_in,
+                            "out": used.tokens_out,
+                        },
+                    )
+
+
+def _turn(
+    user_id: UUID, row: Row, think_harder: bool, agent: str | None, where: m.Where | None
+) -> Row:
     """Runs a turn for a saved user message. No transaction is open while the model thinks."""
     now = clock.now()
     text = row["content"]
@@ -519,7 +575,9 @@ def answer(
         thread = tx.one(
             "select agent from conversations where id = %(id)s", {"id": row["conversation_id"]}
         )
-        tools = turn_tools.on(doing.allowed(tx), enabled)
+        here = where.device_id if where else None
+        around = devices.around(tx, here)
+        tools = turn_tools.on(doing.allowed(tx, devices.able(around, here)), enabled)
         chosen = doing.grants(tx)
         ctx = context.build(
             tx,
@@ -533,7 +591,7 @@ def answer(
             wide=path.wide or (where is not None and where.voice_mode == "dump"),
             where=where,
             file_ids=row["file_ids"],
-            tools=doing.menu(tools),
+            tools="\n\n".join(filter(None, [doing.menu(tools), devices.words(around, here)])),
         )
     first = agent or (thread["agent"] if thread else None)
     parts = prompt.fragments(enabled, first)
@@ -576,7 +634,8 @@ def answer(
             if trouble:
                 first.reply = f"{first.reply} {trouble[0]}".strip()
             return first
-        seen.extend(doing.look(user_id, wishes, {"conversation_id": row["conversation_id"]}))
+        links = {"conversation_id": row["conversation_id"]}
+        seen.extend(doing.look(user_id, wishes, links, partial(devices.ask, here=here)))
         with suppress(gateway.AiUnavailable):
             again = think(False)
             if again is not None:
@@ -616,6 +675,7 @@ def answer(
             autonomy=profile["autonomy"],
             conversation_id=row["conversation_id"],
             tools=tools,
+            device=here,
             swayed=bool(row["file_ids"]) or any(s.out and s.out.foreign for s in seen),
         )
         progress.tell("doing")
@@ -649,13 +709,17 @@ def _yes_or_no(user_id: UUID, row: Row) -> Row | None:
                    and q.message_id = approvals.message_id and q.status = 'open')""",
             {"conv": row["conversation_id"], "now": clock.now()},
         )
-        tools = doing.tools(tx)
+        tools = doing.tools(tx, NAMES)
     if len(asked) != 1:
         return None
     one = asked[0]
     ui: list[m.UiAction] = []
     tool = tools.get(one["payload"].get("tool", ""))
-    if answer == "yes" and tool is not None and (tool.risk == "send" or tool.outside):
+    if (
+        answer == "yes"
+        and tool is not None
+        and (tool.risk == "send" or tool.outside or (tool.device and tool.risk == "act"))
+    ):
         # A voice in the room or a word misheard must not send anything.
         said = "That one I only do after you've looked at it and tapped it yourself."
         ui = [m.UiAction(type="navigate", screen="approvals")]

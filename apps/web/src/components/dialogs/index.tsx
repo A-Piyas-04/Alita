@@ -12,6 +12,7 @@ import { PlanDialog } from "./plan";
 import { PromiseDialog } from "./promise";
 import { ReminderDialog } from "./reminder";
 import { TaskDialog } from "./task";
+import { WorkDialog } from "./work";
 
 function Shown({ open, onClose }: { open: Open; onClose: () => void }) {
   switch (open.kind) {
@@ -44,6 +45,8 @@ function Shown({ open, onClose }: { open: Open; onClose: () => void }) {
       return <MemoryDialog id={open.id} draft={open.draft} onClose={onClose} />;
     case "file":
       return <FileDialog id={open.id} onClose={onClose} />;
+    case "work":
+      return <WorkDialog id={open.id} draft={open.draft} onClose={onClose} />;
   }
 }
 

@@ -10,7 +10,7 @@ import hashlib
 import json
 import logging
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextvars import copy_context
 from dataclasses import dataclass
@@ -28,28 +28,45 @@ from ..config import get_settings
 from ..db import Row, Tx, user_tx
 from ..engine.policy import Verdict, decide_tool, grantable, usual
 from ..errors import ApiError, not_found
-from ..toolbox import github, mail, own, web
+from ..toolbox import device, github, mail, own, web
 from ..toolbox.base import Args, Call, Out, Tool, ToolTrouble, clip
-from . import audit, clock, connections, mcp_servers, progress, queue, runs
+from . import audit, clock, connections, mcp_servers, progress, queue, runs, work_wake
 from .entities import By
 
 log = logging.getLogger("alita")
-BUILT_IN: tuple[Tool, ...] = (*web.TOOLS, *own.TOOLS, *github.TOOLS, *mail.TOOLS)
+BUILT_IN: tuple[Tool, ...] = (
+    *web.TOOLS,
+    *own.TOOLS,
+    *github.TOOLS,
+    *mail.TOOLS,
+    *device.TOOLS,
+)
 NEEDS = {"github": "github", "email": "gmail"}
 AT_ONCE = 4
 SECOND_TRY = timedelta(minutes=2)
 HALF_DONE = timedelta(minutes=4)
 SHOWN = 24_000  # of what one tool found, for the model
 PRIVATE_LINES = 600
+DEVICE = "None of your devices took this in time. Open ALITA there and ask me again."
 UNSURE = "I can't tell whether it happened. Look there first, so it isn't done twice."
 
 
 # ---------------------------------------------------------------- which there are
-def tools(tx: Tx) -> dict[str, Tool]:
-    """Everything that can be used now, whatever is allowed."""
+def tools(tx: Tx, around: Collection[str] = ()) -> dict[str, Tool]:
+    """Everything that can be used now, whatever is allowed. `around`: what their devices can do,
+    when somebody is there to see it happen."""
     ready = connections.usable(tx)
-    out = [t for t in BUILT_IN if NEEDS.get(t.group, "") in {"", *ready}]
+    out = [
+        t
+        for t in BUILT_IN
+        if (t.name in around if t.device else NEEDS.get(t.group, "") in {"", *ready})
+    ]
     return {t.name: t for t in [*out, *mcp_servers.tools(tx)]}
+
+
+def names() -> list[str]:
+    """What there can be, connected or not. Servers the user added have names of their own."""
+    return [t.name for t in BUILT_IN]
 
 
 def grants(tx: Tx) -> dict[str, str]:
@@ -61,20 +78,21 @@ def verdict(tool: Tool, chosen: Mapping[str, str], swayed: bool = False) -> Verd
     return decide_tool(
         tool.risk,
         chosen.get(tool.name),
-        outside=tool.outside,
+        # A page that was just read mustn't get to open another one.
+        outside=tool.outside or (tool.device and swayed),
         swayed=swayed,
         sending=get_settings().email_sending,
     )
 
 
-def allowed(tx: Tx) -> dict[str, Tool]:
+def allowed(tx: Tx, around: Collection[str] = ()) -> dict[str, Tool]:
     chosen = grants(tx)
-    return {n: t for n, t in tools(tx).items() if verdict(t, chosen) != "never"}
+    return {n: t for n, t in tools(tx, around).items() if verdict(t, chosen) != "never"}
 
 
 def overview(tx: Tx) -> list[m.ToolInfo]:
     """For the settings: every tool, also those that aren't connected yet."""
-    ready, chosen = tools(tx), grants(tx)
+    ready, chosen = tools(tx, device.NAMES), grants(tx)
     known = {**{t.name: t for t in BUILT_IN}, **ready}
     sending = get_settings().email_sending
     return [
@@ -132,7 +150,8 @@ def _fields(tool: Tool) -> list[str]:
     schema = tool.schema or tool.args.model_json_schema()
     needed = set(schema.get("required", []))
     out = []
-    for name, field in list((schema.get("properties") or {}).items())[:12]:
+    known = list((schema.get("properties") or {}).items())
+    for name, field in sorted(known, key=lambda f: f[0] not in needed)[:12]:
         if not isinstance(field, dict):
             continue
         about = field.get("description") or ""
@@ -206,10 +225,17 @@ class Seen:
     tool: Tool
     out: Out | None
     trouble: str = ""
+    again: bool = False  # it may work later
 
 
-def look(user_id: UUID, wishes: Sequence[Wish], links: dict[str, Any]) -> list[Seen]:
-    """All at once. One that fails is told, and never stops the others."""
+def look(
+    user_id: UUID,
+    wishes: Sequence[Wish],
+    links: dict[str, Any],
+    elsewhere: Callable[[Call, Tool, Args], Out] | None = None,
+) -> list[Seen]:
+    """All at once. One that fails is told, and never stops the others. `elsewhere`: looks on one
+    of their devices."""
     if not wishes:
         return []
     now = clock.now()
@@ -217,9 +243,12 @@ def look(user_id: UUID, wishes: Sequence[Wish], links: dict[str, Any]) -> list[S
     def one(w: Wish) -> Seen:
         progress.tell("using", w.tool.label)
         try:
-            return Seen(w.tool, w.tool.run(Call(user_id, now, links=links), w.args))
+            call = Call(user_id, now, links=links)
+            if w.tool.device and elsewhere is not None:
+                return Seen(w.tool, elsewhere(call, w.tool, w.args))
+            return Seen(w.tool, w.tool.run(call, w.args))
         except ToolTrouble as exc:
-            return Seen(w.tool, None, exc.message)
+            return Seen(w.tool, None, exc.message, exc.again)
         except ApiError as exc:
             return Seen(w.tool, None, exc.message)
         except Exception:
@@ -272,12 +301,16 @@ def plan(
     *,
     approval_id: UUID | None = None,
     message_id: UUID | None = None,
+    step_id: UUID | None = None,
+    device_id: UUID | None = None,
 ) -> Row:
     """Written down before it is done. The same key gives the same action, never a second one."""
     given = args.model_dump(mode="json", exclude_none=True)
     tx.run(
-        """insert into actions (user_id, key, tool, title, args, approval_id, message_id)
-           values (%(uid)s, %(key)s, %(tool)s, %(title)s, %(args)s, %(approval)s, %(message)s)
+        """insert into actions (user_id, key, tool, title, args, approval_id, message_id,
+             step_id, device_id, created_at)
+           values (%(uid)s, %(key)s, %(tool)s, %(title)s, %(args)s, %(approval)s, %(message)s,
+                   %(step)s, %(device)s, %(now)s)
            on conflict (user_id, key) do nothing""",
         {
             "key": key,
@@ -286,6 +319,9 @@ def plan(
             "args": Jsonb(given),
             "approval": approval_id,
             "message": message_id,
+            "step": step_id,
+            "device": device_id,
+            "now": clock.now(),
         },
     )
     row = tx.one("select * from actions where user_id = %(uid)s and key = %(key)s", {"key": key})
@@ -319,23 +355,29 @@ def _start(user_id: UUID, action_id: UUID | str) -> tuple[Row, Tool, Args] | Non
         )
         if row is None or row["status"] not in ("waiting", "running"):
             return None
+        if row["tool"] in device.NAMES:
+            # Only the device does it. This is the second look, after some time.
+            if now - row["created_at"] >= SECOND_TRY:
+                late = row["status"] == "waiting"
+                finish(tx, row, "failed" if late else "unsure", DEVICE if late else UNSURE)
+            return None
         if row["status"] == "running":
             if now - row["started_at"] > HALF_DONE:
-                _end(tx, row, "unsure", UNSURE)
+                finish(tx, row, "unsure", UNSURE)
             return None
         tool = tools(tx).get(row["tool"])
         chosen = grants(tx)
         level = verdict(tool, chosen) if tool else "never"
         if tool is None or level == "never":
-            _end(tx, row, "failed", "That isn't allowed or connected any more, so I left it.")
+            finish(tx, row, "failed", "That isn't allowed or connected any more, so I left it.")
             return None
         if level == "approval" and row["approval_id"] is None:
-            _end(tx, row, "failed", "You've asked me to check with you first, so I left it.")
+            finish(tx, row, "failed", "You've asked me to check with you first, so I left it.")
             return None
         try:
             args = check(tool, row["args"])
         except ToolTrouble as exc:
-            _end(tx, row, "failed", exc.message)
+            finish(tx, row, "failed", exc.message)
             return None
         tx.run(
             "update actions set status = 'running', started_at = %(now)s where id = %(id)s",
@@ -367,12 +409,15 @@ def run(user_id: UUID, action_id: UUID | str) -> Row:
             # Broken in the middle: it may have gone out before.
             status, words, url, text = "unsure", UNSURE, None, type(exc).__name__
         with user_tx(user_id) as tx:
-            _end(tx, row, status, words, url, text if tool.outside else None)
+            if row["step_id"] and status == "done":
+                foreign = tool.outside or tool.risk == "read"
+                work_wake.keep(tx, row["step_id"], text, foreign)
+            finish(tx, row, status, words, url, text if tool.outside else None)
     with user_tx(user_id) as tx:
         return one(tx, action_id)
 
 
-def _end(
+def finish(
     tx: Tx, row: Row, status: str, words: str, url: str | None = None, text: str | None = None
 ) -> None:
     now = clock.now()
@@ -405,7 +450,9 @@ def _end(
                 "id": row["approval_id"],
             },
         )
-    if status == "done" and text:
+    if row["step_id"]:
+        work_wake.wake(tx, row["step_id"])
+    elif status == "done" and text:
         _tell(tx, row, text)
 
 

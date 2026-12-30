@@ -34,6 +34,8 @@ const GROUPS: Record<string, string> = {
   alita: "Your plan",
   github: "GitHub",
   email: "Gmail",
+  device: "Your devices",
+  computer: "Your computer",
 };
 export interface ToolGroup {
   id: string;

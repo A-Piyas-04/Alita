@@ -113,8 +113,33 @@ class FakeProvider:
                 "findings": [],
                 "unknowns": [],
             }
+        if purpose == "work":
+            return _work(prompt)
         # Empty text makes the caller use its template, which is honest and complete.
         return {"headline": "", "body": ""}
+
+
+def _work(prompt: str) -> dict[str, Any]:
+    """One honest step, so a piece of work can be watched from start to end without a key."""
+    if prompt.startswith("# Planning"):
+        steps = [
+            {
+                "n": 1,
+                "title": "Look at what is on your list",
+                "kind": "tool",
+                "tool": "alita.look",
+                "args": [{"name": "what", "value": "tasks"}],
+            }
+        ]
+        return {"steps": steps}
+    if prompt.startswith("# One step"):
+        return {"said": "Nothing to add", "text": "The demo brain can't write this."}
+    return {
+        "complete": False,
+        "missing": "Add a Gemini key and I can really do this.",
+        "headline": "Only a demo so far",
+        "summary": "I'm running on my demo brain, so I looked at your list and stopped there.",
+    }
 
 
 def bag_of_words(text: str) -> list[float]:

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import Any
 
 import httpx
 import pytest
 
+from app.config import get_settings
 from app.tools import fetch, ics, search
 from app.tools.fetch import Blocked
 from tests.conftest import MONDAY
@@ -188,3 +190,23 @@ def test_a_calendar_file() -> None:
 def test_not_a_calendar() -> None:
     with pytest.raises(ics.BadCalendar):
         ics.parse("<html>Sign in</html>", "Asia/Dhaka", MONDAY, MONDAY)
+
+
+def test_wikipedia_is_only_asked_with_a_contact(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: list[dict[str, str]] = []
+
+    def answer(_url: str, **sent: Any) -> httpx.Response:
+        asked.append(sent["headers"])
+        page = {"title": "Rice", "extract": "A grain.", "index": 1}
+        body = {"query": {"pages": [page]}}
+        return httpx.Response(200, json=body, request=httpx.Request("GET", "https://example.com"))
+
+    monkeypatch.setattr(search.httpx, "get", answer)
+    assert search.gather("What is rice?") == []
+    assert asked == []
+    assert "can't search the open web" in search.nothing_found()
+
+    monkeypatch.setattr(get_settings(), "wikipedia_contact", "https://example.com\r\n X: y")
+    assert [s.title for s in search.gather("What is rice?")] == ["Rice (Wikipedia)"]
+    assert asked[0]["User-Agent"].startswith("personal-assistant/1.0 (https://example.com X: y) ")
+    assert "trust" in search.nothing_found()

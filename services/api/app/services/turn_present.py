@@ -25,10 +25,11 @@ WHAT_IF = "That was a what-if, so nothing changed."
 CARD_KIND: dict[str, str] = {
     **{"task_created": "task", "task_updated": "task", "check_in": "block"},
     **{"event_created": "event", "event_updated": "event"},
-    **{"commitment": "commitment", "reminder": "reminder"},
+    **{"commitment": "commitment", "reminder": "reminder", "work": "work"},
 }
 OPENS_ON: dict[str, m.ScreenName] = {
     **{"task": "tasks", "event": "planner", "block": "planner", "reminder": "planner"},
+    **{"work": "work", "file": "files"},
     **{"commitment": "life", "goal": "life", "project": "life", "person": "life"},
 }
 
@@ -48,6 +49,7 @@ def held_back(t: Turn, r: TurnResult) -> TurnResult:
     new += [x.title for x in r.commitments_create]
     new += [x.title for x in r.profile_changes if x.change == "add"]
     new += [x.text for x in r.reminders if not x.id]
+    new += [x.title for x in r.work]
     if not new:
         return r
     t.card(
@@ -63,6 +65,7 @@ def held_back(t: Turn, r: TurnResult) -> TurnResult:
             "commitments_create": [],
             "profile_changes": [x for x in r.profile_changes if x.change != "add"],
             "reminders": [x for x in r.reminders if x.id],
+            "work": [],
         }
     )
 
@@ -83,6 +86,7 @@ def _would_change(r: TurnResult) -> bool:
                     "week",
                 ),
                 *("commitments_create", "commitments_update", "profile_changes", "reminders"),
+                *("work", "work_changes"),
             )
         )
     )

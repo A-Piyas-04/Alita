@@ -31,7 +31,13 @@ os.environ.update(
     LLM_MODE="fake",
     WEB_ORIGIN="http://localhost:3000",
 )
-for name in ("VERCEL", "GEMINI_API_KEY", "TAVILY_API_KEY", "GOOGLE_OAUTH_CLIENT_ID"):
+for name in (
+    "VERCEL",
+    "GEMINI_API_KEY",
+    "TAVILY_API_KEY",
+    "WIKIPEDIA_CONTACT",
+    "GOOGLE_OAUTH_CLIENT_ID",
+):
     os.environ.pop(name, None)
 
 import httpx  # noqa: E402

@@ -22,8 +22,13 @@ const SCREENS = [
   "/settings?tab=autonomy",
   "/settings?tab=calendar",
   "/settings?tab=ai",
+  "/settings?tab=connections",
+  "/settings?tab=skills",
   "/settings?tab=privacy",
+  "/files",
+  "/work",
   "/profile",
+  "/float",
 ];
 
 test("axe finds nothing wrong, in the dark or the light", async ({ page }) => {

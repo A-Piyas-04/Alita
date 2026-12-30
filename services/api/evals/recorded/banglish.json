@@ -1,6 +1,6 @@
 {
  "intent": "request",
- "topic": "Client call scheduling",
+ "topic": "client call tomorrow",
  "tasks_create": [],
  "tasks_update": [],
  "events_create": [
@@ -11,7 +11,7 @@
    "end": "2027-01-12T11:00",
    "all_day": false,
    "flexibility": "fixed",
-   "area": "Professional",
+   "area": null,
    "people": []
   }
  ],
@@ -32,11 +32,12 @@
  "check_ins": [],
  "questions": [],
  "needs_team": false,
- "show": [
-  {
-   "what": "day",
-   "day": "2027-01-12"
-  }
- ],
- "reply": "Kal shokale 10 tay client er sathe call-ta add kore dilam. Agami kalke aro ki ki kaj ache, amake ektu janaben ki?"
+ "use": [],
+ "work": [],
+ "work_changes": [],
+ "show": [],
+ "go": {
+  "to": "today"
+ },
+ "reply": "Kal shokale client-er sathe call ta rekhe dilam, shokal 10ta theke 11ta porjonto."
 }

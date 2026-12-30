@@ -1,21 +1,63 @@
 {
  "intent": "request",
- "topic": "Backend integration and tasks",
+ "topic": "scheduling tasks and meeting",
  "tasks_create": [
   {
    "ref": "N1",
-   "title": "Finish the backend integration"
+   "title": "Finish the backend integration",
+   "due": null,
+   "due_kind": "none",
+   "importance": 4,
+   "consequence_level": 2,
+   "miss_consequence": "Project delay",
+   "estimate_minutes": 120,
+   "estimate_is_from_user": false,
+   "area": "Professional",
+   "role": null,
+   "project": null,
+   "depends_on": [],
+   "not_before": null,
+   "work_at": null,
+   "daily_minutes": null,
+   "part_of_day": null
   },
   {
    "ref": "N2",
-   "title": "Call my friend",
+   "title": "Call friend",
+   "due": null,
+   "due_kind": "none",
+   "importance": 2,
+   "consequence_level": 0,
+   "miss_consequence": null,
+   "estimate_minutes": 30,
+   "estimate_is_from_user": false,
+   "area": "Social",
+   "role": null,
+   "project": null,
+   "depends_on": [],
+   "not_before": null,
+   "work_at": null,
+   "daily_minutes": null,
    "part_of_day": "evening"
   },
   {
    "ref": "N3",
    "title": "Send CV",
    "due": "2027-01-13T23:59",
-   "due_kind": "soft"
+   "due_kind": "hard",
+   "importance": 4,
+   "consequence_level": 3,
+   "miss_consequence": "Missed opportunity",
+   "estimate_minutes": 45,
+   "estimate_is_from_user": false,
+   "area": "Professional",
+   "role": null,
+   "project": null,
+   "depends_on": [],
+   "not_before": null,
+   "work_at": null,
+   "daily_minutes": null,
+   "part_of_day": null
   }
  ],
  "tasks_update": [],
@@ -24,7 +66,11 @@
    "ref": "E1",
    "title": "Meeting",
    "start": "2027-01-12T11:00",
-   "flexibility": "fixed"
+   "end": null,
+   "all_day": false,
+   "flexibility": "fixed",
+   "area": "Professional",
+   "people": []
   }
  ],
  "events_update": [],
@@ -46,15 +92,26 @@
   {
    "about": "Q1",
    "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "Each of them gets its own hours, instead of one box for everything."
+   "why": "So that each of them gets its own hours, instead of one box for everything.",
+   "options": []
   }
  ],
  "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [
   {
    "what": "day",
-   "day": "2027-01-12"
+   "day": "2027-01-12",
+   "id": null
   }
  ],
- "reply": "I've put your meeting in for tomorrow at 11, and scheduled the backend integration, calling your friend, and sending your CV around it. You've got plenty of time, so we should manage fine. What fills your days? Tell me about any jobs or studies you have."
+ "go": {
+  "to": "planner",
+  "id": null,
+  "day": "2027-01-12"
+ },
+ "speech": "You have plenty of time for tomorrow's meeting, finishing the backend integration, sending your CV, and catching up with your friend.",
+ "reply": "I've added your meeting for tomorrow at 11, put your CV on the list for Wednesday, and made space for the backend integration and your call in the evening. You have more than enough time for everything."
 }

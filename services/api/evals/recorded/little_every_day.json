@@ -1,10 +1,10 @@
 {
  "intent": "request",
- "topic": "Anatomy exam preparation",
+ "topic": "Anatomy exam prep",
  "tasks_create": [
   {
    "ref": "N1",
-   "title": "Study anatomy for exam",
+   "title": "Prepare for anatomy exam",
    "due": "2027-02-08T23:59",
    "due_kind": "hard",
    "importance": 5,
@@ -25,13 +25,21 @@
  "memories": [
   {
    "kind": "goal",
-   "content": "Sam has an anatomy exam on February 8, 2027.",
+   "content": "Sam has an anatomy exam on February 8, 2027, requiring about 15 hours of preparation.",
    "importance": 5,
-   "confidence": 1.0,
-   "expires": "2027-02-08T23:59"
+   "confidence": 1.0
   }
  ],
- "profile_changes": [],
+ "profile_changes": [
+  {
+   "kind": "goal",
+   "change": "add",
+   "title": "Anatomy exam",
+   "target_date": "2027-02-08",
+   "user_said": true,
+   "evidence": "I have an anatomy exam on February 8 and it's about 15 hours of work."
+  }
+ ],
  "week": [],
  "settings": null,
  "reminders": [],
@@ -39,22 +47,22 @@
  "decision": null,
  "research_question": null,
  "moves": [],
- "replan": "today",
+ "replan": "week",
  "answered": [],
  "check_ins": [],
- "questions": [
-  {
-   "about": "Q1",
-   "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "Each of them gets its own hours, instead of one box for everything.",
-   "options": []
-  }
- ],
+ "questions": [],
  "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [
   {
    "what": "tasks"
   }
  ],
- "reply": "I've added thirty minutes of anatomy study to every evening until your exam on February 8. That will get the fifteen hours done nicely. What fills your days outside of your studies?"
+ "go": {
+  "to": "tasks"
+ },
+ "speech": "I have scheduled half an hour of anatomy preparation every evening leading up to your exam on February 8.",
+ "reply": "I've added the anatomy exam preparation to your list, setting aside half an hour each evening so you'll comfortably get through the 15 hours by February 8."
 }

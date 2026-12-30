@@ -60,6 +60,13 @@ export function createCalls(api: Api) {
       unwrap(api.PUT("/v1/devices/{device_id}", { params: { path: { device_id } }, body })),
     dropDevice: (device_id: string) =>
       unwrap(api.DELETE("/v1/devices/{device_id}", { params: { path: { device_id } } })),
+    devices: () => unwrap(api.GET("/v1/devices")),
+    showUp: (device_id: string, body: S["DeviceHands"]) =>
+      unwrap(api.PUT("/v1/devices/{device_id}/hands", { params: { path: { device_id } }, body })),
+    takeJobs: (device_id: string) =>
+      unwrap(api.POST("/v1/devices/{device_id}/take", { params: { path: { device_id } } })),
+    reportJob: (device_id: string, body: S["DeviceReport"]) =>
+      unwrap(api.POST("/v1/devices/{device_id}/report", { params: { path: { device_id } }, body })),
     reminders: () => unwrap(api.GET("/v1/reminders/upcoming")),
     usage: () => unwrap(api.GET("/v1/ai/usage")),
 
@@ -336,6 +343,34 @@ export function createCalls(api: Api) {
     setTool: (name: string, level: ToolLevel) =>
       unwrap(api.PUT("/v1/tools/{name}", { params: { path: { name } }, body: { level } })),
     actions: () => unwrap(api.GET("/v1/actions")),
+
+    // ---- work she does alone
+    works: () => unwrap(api.GET("/v1/work")),
+    work: (work_id: string) =>
+      unwrap(api.GET("/v1/work/{work_id}", { params: { path: { work_id } } })),
+    createWork: (body: S["WorkIn"], key = newId()) =>
+      unwrap(api.POST("/v1/work", { params: { header: { "idempotency-key": key } }, body })),
+    updateWork: (work_id: string, body: S["WorkPatch"]) =>
+      unwrap(api.PATCH("/v1/work/{work_id}", { params: { path: { work_id } }, body })),
+    pauseWork: (work_id: string) =>
+      unwrap(api.POST("/v1/work/{work_id}/pause", { params: { path: { work_id } } })),
+    resumeWork: (work_id: string) =>
+      unwrap(api.POST("/v1/work/{work_id}/resume", { params: { path: { work_id } } })),
+    cancelWork: (work_id: string) =>
+      unwrap(api.POST("/v1/work/{work_id}/cancel", { params: { path: { work_id } } })),
+    runWork: (work_id: string) =>
+      unwrap(api.POST("/v1/work/{work_id}/run", { params: { path: { work_id } } })),
+    hookFor: (work_id: string) =>
+      unwrap(api.POST("/v1/work/{work_id}/hook", { params: { path: { work_id } } })),
+    skills: () => unwrap(api.GET("/v1/skills")),
+    addSkill: (text: string) => unwrap(api.POST("/v1/skills", { body: { text } })),
+    updateSkill: (slug: string, text: string) =>
+      unwrap(api.PUT("/v1/skills/{slug}", { params: { path: { slug } }, body: { text } })),
+    switchSkill: (slug: string, enabled: boolean) =>
+      unwrap(api.PATCH("/v1/skills/{slug}", { params: { path: { slug } }, body: { enabled } })),
+    removeSkill: (slug: string) =>
+      unwrap(api.DELETE("/v1/skills/{slug}", { params: { path: { slug } } })),
+
     servers: () => unwrap(api.GET("/v1/mcp-servers")),
     addServer: (body: S["McpServerIn"]) => unwrap(api.POST("/v1/mcp-servers", { body })),
     checkServer: (server_id: string) =>

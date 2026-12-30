@@ -1,13 +1,13 @@
 {
- "intent": "request",
- "topic": "Prioritizing today's workload",
+ "intent": "question",
+ "topic": "Today's schedule and tasks",
  "tasks_create": [],
  "tasks_update": [
   {
-   "id": "T3",
+   "id": "T2",
    "not_before": "2027-01-12T09:00",
    "user_confirmed": false,
-   "reason": "Deferring non-urgent work due to today's heavy load."
+   "reason": "Only 48 minutes are free today before classes start, so the lab report needs to move to tomorrow."
   }
  ],
  "events_create": [],
@@ -22,33 +22,25 @@
  "drafts": [],
  "decision": null,
  "moves": [],
- "replan": "today",
+ "replan": "tomorrow",
  "answered": [],
  "check_ins": [],
  "questions": [
   {
-   "question": "Which is more critical to finish by midnight: the lab report or the slides?",
-   "why": "To help you prioritize your limited time.",
-   "options": [
-    "Lab report",
-    "Slides"
-   ]
-  },
-  {
-   "question": "What happens if you miss the deadline for the slides?",
-   "why": "To understand the consequences of delaying it."
-  },
-  {
-   "question": "What fills your days? Tell me about every job, study or side work you have.",
-   "why": "To help me plan your time better in the future."
+   "question": "Are the deadlines for both your slides and your lab report strict, or is there any flexibility on the lab report?",
+   "why": "To know if we need to request an extension or if moving the lab report to tomorrow is safe."
   }
  ],
  "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [
   {
    "what": "day",
    "day": "2027-01-11"
   }
  ],
- "reply": "You have a very long day with classes from 10:00 to 21:00, and only 48 minutes free right now. You cannot finish both the lab report and the slides today without burning out. I recommend focusing entirely on the lab report (T1) today; the slides (T2) will have to wait until tomorrow, and the side project (T3) should be set aside for now."
+ "speech": "You have classes all day and five hours of work due. Focus on your slides for the short time you have now, and we'll move the lab report to tomorrow.",
+ "reply": "You have an eleven-hour day of classes starting at 10:00, and five hours of work due tonight with only 48 minutes free right now. I'd use those 48 minutes to get a head start on your slides, and we should move your lab report to tomorrow. Your side project can safely wait."
 }

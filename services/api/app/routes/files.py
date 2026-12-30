@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Annotated, Literal
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 from uuid import UUID
 
 from fastapi import APIRouter, Form, Query, Response, UploadFile
@@ -52,7 +52,8 @@ def add_file(
             "file",
             lambda: files.add(
                 tx,
-                file.filename or "File",
+                # Browsers escape quotes in a name, phones everything that is not plain Latin.
+                unquote(file.filename or "File"),
                 data,
                 source="capture" if glance else "user",
                 private=private,

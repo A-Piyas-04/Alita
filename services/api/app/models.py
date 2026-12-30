@@ -643,6 +643,7 @@ CardType = Literal[
     "team",
     "action",
     "file",
+    "work",
     "notice",
 ]
 
@@ -682,6 +683,7 @@ class Card(Out):
             "working",
             "failed",
             "unsure",
+            "stopped",
         ]
         | None
     ) = None
@@ -740,10 +742,16 @@ class UiAction(Out):
     day: date | None = None
 
 
+DeviceKind = Literal["web", "android", "desktop"]
+
+
 class Where(In):
     """What the user has in front of them while they talk."""
 
-    device: Literal["web", "android", "desktop"] = "web"
+    device: DeviceKind = "web"
+    device_id: UUID | None = None
+    app: Annotated[str, StringConstraints(max_length=300)] | None = None
+    """The window in front on their computer, if they switched that on."""
     screen: ScreenName | None = None
     day: date | None = None
     entity_type: EntityKind | None = None
@@ -857,6 +865,9 @@ class Conversation(Row):
     agent: AgentSlug | None
     last_message_at: datetime | None = None
     preview: str | None = None
+    ai_calls: int = 0
+    tokens_in: int = 0
+    tokens_out: int = 0
 
 
 HowItWent = Literal["finished", "progress", "missed"]
@@ -1107,11 +1118,50 @@ class DeviceIn(In):
     push_mode: Literal["remote", "local", "none"] = "none"
 
 
+OfferName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)]
+OfferNames = Annotated[list[OfferName], Field(max_length=30)]
+
+
+class DeviceOffers(In):
+    """Names only. Where they are stays on the device."""
+
+    apps: OfferNames = []
+    folders: OfferNames = []
+    scripts: OfferNames = []
+
+
+class DeviceHands(In):
+    """What she may do on this device. The device decides, and checks it again itself."""
+
+    platform: DeviceKind
+    name: OfferName
+    can: Annotated[list[str], Field(max_length=40)] = []
+    offers: DeviceOffers = DeviceOffers()
+
+
 class Device(Out):
     id: UUID
-    platform: Literal["android", "ios", "web"]
+    platform: Literal["android", "ios", "web", "desktop"]
     push_mode: Literal["remote", "local", "none"]
     last_seen_at: datetime
+    name: str | None
+    can: list[str]
+    offers: DeviceOffers
+    here_at: datetime | None
+
+
+class DeviceJob(Out):
+    """Something to do on this device, now and once."""
+
+    id: UUID
+    tool: str
+    args: dict[str, Any]
+
+
+class DeviceReport(In):
+    id: UUID
+    ok: bool
+    words: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
 class Review(Out):
@@ -1281,6 +1331,137 @@ class Action(Row):
     url: str | None
     started_at: datetime | None
     finished_at: datetime | None
+
+
+# ---------------------------------------------------------------- work
+RunStatus = Literal[
+    "planning", "running", "waiting", "checking", "done", "partly", "failed", "cancelled"
+]
+Output = Literal["message", "docx", "xlsx", "md"]
+Notify = Literal["always", "changes", "never"]
+Every = Literal["day", "week", "month"]
+Happening = Literal["calendar", "file", "task_done", "task_missed", "hook"]
+Clock = Annotated[str, StringConstraints(pattern=r"^([01]\d|2[0-3]):[0-5]\d$")]
+
+
+class WorkStep(Row):
+    n: int
+    title: str
+    kind: Literal["think", "tool"]
+    tool: str | None
+    status: Literal["waiting", "running", "asking", "done", "failed", "skipped"]
+    said: str | None
+    file_id: UUID | None
+    approval_id: UUID | None
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class WorkRun(Row):
+    because: str | None
+    status: RunStatus
+    headline: str | None
+    result: str | None
+    note: str | None
+    changed: bool | None
+    file_id: UUID | None
+    calls: int
+    tokens_in: int
+    tokens_out: int
+    resumes_at: datetime | None
+    started_at: datetime
+    finished_at: datetime | None
+    steps: list[WorkStep] = []
+
+
+class Cadence(Out):
+    every: Every
+    at: str
+    days: list[int] = []
+    month_day: int = 1
+
+
+class Work(Row):
+    title: str
+    goal: str
+    skill: str | None
+    repeats: Literal["once", "schedule", "event"]
+    cadence: Cadence | None
+    event: Happening | None
+    when: str
+    """In words: 'every Monday at 8 AM'."""
+    output: Output
+    notify: Notify
+    status: Literal["active", "paused", "finished", "cancelled"]
+    next_run_at: datetime | None
+    expires_at: datetime | None
+    runs: int
+    has_hook: bool
+    conversation_id: UUID | None
+    recent: list[WorkRun] = []
+    """The latest first. The list shows one, the thing itself ten."""
+
+
+class WorkIn(In):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+    goal: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
+    skill: str | None = None
+    every: Every | None = None
+    at: Clock | None = None
+    days: list[Weekday] = []
+    month_day: Annotated[int, Field(ge=1, le=31)] | None = None
+    event: Happening | None = None
+    first_at: Moment | None = None
+    expires_at: Moment | None = None
+    output: Output | None = None
+    notify: Notify = "always"
+
+
+class WorkPatch(In):
+    title: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+        | None
+    ) = None
+    goal: (
+        Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=8000)]
+        | None
+    ) = None
+    every: Every | None = None
+    at: Clock | None = None
+    days: list[Weekday] | None = None
+    month_day: Annotated[int, Field(ge=1, le=31)] | None = None
+    expires_at: Moment | None = None
+    output: Output | None = None
+    notify: Notify | None = None
+
+
+class Hook(Out):
+    url: str
+    """Shown this once."""
+
+
+class Accepted(Out):
+    ok: bool = True
+
+
+class Skill(Out):
+    slug: str
+    name: str
+    what: str
+    instructions: str
+    tools: list[str]
+    output: Output
+    enabled: bool
+    built_in: bool
+
+
+class SkillIn(In):
+    text: Annotated[str, StringConstraints(min_length=10, max_length=24_000)]
+    """A SKILL.md: name and description between two ---, then how it is done."""
+
+
+class SkillPatch(In):
+    enabled: bool
 
 
 class ModelUse(Out):

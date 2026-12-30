@@ -128,7 +128,7 @@ def run(user_id: UUID, item_id: str) -> str | None:
         for i, p in enumerate(pages, 1)
     ]
     if not pages:
-        text = "I couldn't find a source I trust for this, so I'd rather not guess."
+        text = f"{search.nothing_found()} So I'd rather not guess."
         return _finish(user_id, item_id, question, text, [], [], 0)
     blocks = "\n\n".join(
         f"[{s['id']}] {p.title} ({p.url})\n{p.text[: much.chars]}"

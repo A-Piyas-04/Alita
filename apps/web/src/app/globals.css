@@ -84,6 +84,20 @@
       radial-gradient(60rem 40rem at 110% 115%, var(--shadow), transparent 75%),
       url("/brand/brushed.webp"), var(--bg);
   }
+  /* The small window on the desktop is only what lies in it. */
+  html[data-float] {
+    background: transparent;
+    scrollbar-gutter: auto;
+  }
+  html[data-float] body::before {
+    display: none;
+  }
+  .grab {
+    -webkit-app-region: drag;
+  }
+  .grab :is(button, input, p, [role="tablist"]) {
+    -webkit-app-region: no-drag;
+  }
   time,
   .num {
     font-variant-numeric: tabular-nums;

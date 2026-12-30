@@ -66,6 +66,17 @@ def readable(html: str) -> tuple[str, str]:
     return " ".join(parser.title.split()), " ".join(" ".join(parser.parts).split())
 
 
+def nothing_found() -> str:
+    """Why there is no source, said the way it is."""
+    s = get_settings()
+    if s.tavily_api_key or s.wikipedia_contact:
+        return "I found no source I'd trust for that."
+    return (
+        "I can't search the open web yet: that needs a Tavily key or a contact for Wikipedia in "
+        "the settings of the server. I can read links you give me, and find papers and tech news."
+    )
+
+
 def gather(question: str, pages: int = 5) -> list[Source]:
     """Never raises: a source that can't be read is simply not a source."""
     mine = [s for url in LINK.findall(question)[:pages] if (s := _page(url.rstrip(".,;")))]
@@ -108,6 +119,9 @@ def keywords(question: str) -> str:
 
 
 def _wikipedia(question: str, pages: int) -> list[Source]:
+    contact = " ".join(get_settings().wikipedia_contact.split())
+    if not contact:
+        return []  # its User-Agent policy asks for one, and it refuses whoever comes without
     params: dict[str, Any] = {
         "action": "query",
         "format": "json",
@@ -124,7 +138,7 @@ def _wikipedia(question: str, pages: int) -> list[Source]:
         response = httpx.get(
             "https://en.wikipedia.org/w/api.php",
             params=params,
-            headers={"User-Agent": fetch.AGENT},
+            headers={"User-Agent": f"{fetch.AGENT} ({contact}) python-httpx/{httpx.__version__}"},
             timeout=10,
         )
         response.raise_for_status()

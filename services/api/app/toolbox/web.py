@@ -49,7 +49,7 @@ def _get(url: str, params: dict[str, Any], who: str) -> httpx.Response:
 def _search(_: Call, a: Search) -> Out:
     pages = search.gather(a.question, a.pages)
     if not pages:
-        raise ToolTrouble("I found no source I'd trust for that.")
+        raise ToolTrouble(search.nothing_found())
     text = "\n\n".join(f"[{p.title}]({p.url})\n{clip(p.text, 5000)}" for p in pages)
     return Out(text, f"Read {len(pages)} source{'s' if len(pages) > 1 else ''}", foreign=True)
 

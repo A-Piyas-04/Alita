@@ -1,6 +1,7 @@
 import {
   Activity,
   Brain,
+  BriefcaseBusiness,
   CalendarDays,
   Compass,
   Files,
@@ -16,6 +17,7 @@ const chat = { href: "/chat", label: "Chat", icon: MessageCircle };
 const planner = { href: "/planner", label: "Planner", icon: CalendarDays };
 const life = { href: "/life", label: "Life Hub", icon: Compass };
 const memory = { href: "/memory", label: "Memory", icon: Brain };
+const work = { href: "/work", label: "Work", icon: BriefcaseBusiness };
 const files = { href: "/files", label: "Files", icon: Files };
 const agents = { href: "/agents", label: "Agents", icon: Users };
 const activity = { href: "/activity", label: "Activity", icon: Activity };
@@ -25,7 +27,7 @@ const settings = { href: "/settings", label: "Settings", icon: Settings };
 export const SIDEBAR = [
   [today, chat, planner],
   [life, memory, files],
-  [agents, activity],
+  [work, agents, activity],
 ] as const;
 export const SETTINGS = settings;
 
@@ -40,6 +42,7 @@ export const TABS = [
 
 /** What lives behind More on small screens. */
 export const NESTED = [
+  { ...work, hint: "What I do on my own" },
   { ...agents, hint: "Who does what for you" },
   { ...activity, hint: "What changed, and why" },
   { ...memory, hint: "Everything I know" },
@@ -59,9 +62,10 @@ export const ORDER = [
   "/profile",
   "/memory",
   "/files",
+  "/work",
   "/agents",
   "/activity",
   "/settings",
 ];
 /** On phones these open from More, so they lie one step deeper than their address says. */
-export const DEEPER = ["/memory", "/files", "/agents", "/activity", "/settings"];
+export const DEEPER = ["/memory", "/files", "/work", "/agents", "/activity", "/settings"];

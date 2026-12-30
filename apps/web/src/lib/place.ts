@@ -2,36 +2,15 @@
 
 import {
   type Open,
-  type Screen,
   type UiAction,
   type Where,
+  addressOf,
   openingOf,
+  screenAt,
   thingOpen,
 } from "@alita/api-client";
-import { isActive } from "./nav";
-
-const ADDRESS: Record<Screen, string> = {
-  today: "/today",
-  chat: "/chat",
-  planner: "/planner",
-  tasks: "/planner?tab=tasks",
-  life: "/life",
-  memory: "/memory",
-  files: "/files",
-  work: "/activity",
-  approvals: "/activity?tab=approvals",
-  activity: "/activity",
-  settings: "/settings",
-};
-export const addressOf = (screen: Screen, day?: string | null) =>
-  screen === "planner" && day ? `/planner?day=${day}` : ADDRESS[screen];
-
-/** The screen at an address. The longest match wins, so tasks aren't mistaken for the planner. */
-export function screenAt(path: string, tab: string | null): Screen | null {
-  const all = Object.entries(ADDRESS) as [Screen, string][];
-  const exact = all.find(([, a]) => tab && a === `${path}?tab=${tab}`);
-  return (exact ?? all.find(([, a]) => isActive(path, a)))?.[0] ?? null;
-}
+import { desktop, inFront } from "./desktop";
+import { deviceId } from "./device";
 
 let opened: Open | null = null;
 /** The dialogs say what is open. Nothing on screen depends on it, so nobody has to be told. */
@@ -44,7 +23,9 @@ export function here(): Where {
   const { pathname, search } = window.location;
   const params = new URLSearchParams(search);
   return {
-    device: "web",
+    device: desktop() ? "desktop" : "web",
+    device_id: deviceId(),
+    app: inFront(),
     screen: screenAt(pathname, params.get("tab")),
     day: params.get("day"),
     ...thingOpen(opened),

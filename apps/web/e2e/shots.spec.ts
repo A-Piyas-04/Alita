@@ -1,6 +1,18 @@
 import { type Card, type Message, addDays } from "@alita/api-client";
 import type { Page } from "@playwright/test";
-import { at, enter, fill, hear, live, newUser, runJobs, talks, test, today } from "./fixtures";
+import {
+  at,
+  computer,
+  enter,
+  fill,
+  hear,
+  live,
+  newUser,
+  runJobs,
+  talks,
+  test,
+  today,
+} from "./fixtures";
 
 /** Pictures of every screen for a person to look at: `SHOTS=folder pnpm e2e shots`. */
 const folder = process.env.SHOTS;
@@ -22,6 +34,9 @@ const SCREENS = [
   ["profile", "/profile"],
   ["files", "/files"],
   ["connections", "/settings?tab=connections"],
+  ["skills", "/settings?tab=skills"],
+  ["ai", "/settings?tab=ai"],
+  ["work", "/work"],
 ] as const satisfies [string, string][];
 
 /** The demo brain works alone, so this is what a team leaves behind. */
@@ -67,6 +82,23 @@ test("pictures", async ({ browser }) => {
   await user.calls.addFile(new Blob(["Rent and deposit"]), "Lease.txt", { private: true });
   const feature = (await user.calls.tasks()).items.find((t) => t.title.includes("filters"))!;
   const { approval_id: approval } = await user.calls.recoverTask(late);
+  const done = await user.calls.createWork({
+    title: "What is on my plate",
+    goal: "A short look at everything still open, with what is due first at the top.",
+  });
+  for (let i = 0; i < 6; i += 1) await runJobs(user, "work.%");
+  await user.calls.createWork({
+    title: "Solar cell news",
+    goal: "What is new about perovskite solar cells since last week, five points, with links.",
+    every: "week",
+    at: "08:00",
+    days: [1],
+  });
+  const hook = await user.calls.createWork({
+    title: "New order in the shop",
+    goal: "Sum up the order and say what is missing in stock.",
+    event: "hook",
+  });
   const life = await user.calls.life();
   const promise = (await user.calls.commitments())[0]!;
   const event = (await user.calls.planner(today(), addDays(today(), 3))).events[0]!;
@@ -90,6 +122,9 @@ test("pictures", async ({ browser }) => {
     ["d-person", `/life?person=${life.people[0]!.id}`],
     ["d-rhythm", `/life?rhythm=${life.rhythms[0]!.id}`],
     ["d-file", `/files?file=${file.id}`],
+    ["d-work", `/work?work=${done.id}`],
+    ["d-work-hook", `/work?work=${hook.id}`, press(/^Make an? (new )?address/)],
+    ["d-work-new", "/work", press("Hand me work")],
     ["d-memory", `/memory?memory=${memory.id}`],
     ["d-plan", "/today", press("Plan my day")],
     ["tasks", "/planner", press("Tasks")],
@@ -113,6 +148,11 @@ test("pictures", async ({ browser }) => {
         await page.getByText("GitHub, not connected").click();
         await page.getByText("GitHub, not connected").scrollIntoViewIfNeeded();
       },
+    ],
+    [
+      "devices",
+      "/settings?tab=connections",
+      (page) => page.getByRole("heading", { name: "Your devices" }).scrollIntoViewIfNeeded(),
     ],
     [
       "talking",
@@ -171,6 +211,22 @@ test("pictures", async ({ browser }) => {
       }
       await page.close();
     }
+    const desk = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+    await enter(desk, user);
+    await talks(desk);
+    await computer(desk);
+    await desk.goto("/settings?tab=connections");
+    await desk.getByRole("button", { name: "Add a folder" }).click();
+    await desk.getByText("Folders I may look in").scrollIntoViewIfNeeded();
+    await desk.screenshot({ path: `${folder}/computer-${theme}.png` });
+    await desk.setViewportSize({ width: 400, height: 320 });
+    await desk.goto("/float");
+    await desk.waitForTimeout(400);
+    await desk.screenshot({ path: `${folder}/float-${theme}.png` });
+    await press("Talk to ALITA")(desk);
+    await hear(desk, "Could you move the workshop slides to the evening and", false);
+    await desk.screenshot({ path: `${folder}/float-talking-${theme}.png` });
+    await desk.close();
     const stranger = await browser.newPage({
       viewport: { width: 390, height: 844 },
       colorScheme: theme,

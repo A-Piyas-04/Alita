@@ -357,6 +357,45 @@ class ToolUse(M):
     why: str = Field("", description="What for, in a few words the user reads")
 
 
+class WorkOrder(M):
+    """Something you go and do by yourself while they do other things."""
+
+    title: str = Field(max_length=150, description="Short: 'Morning news on robotics'")
+    goal: str = Field(
+        max_length=4000,
+        description="Everything whoever does it has to know, complete without this conversation: "
+        "what should come out, for whom, from where, what to leave out",
+    )
+    skill: str | None = Field(None, description="A name from SKILLS, if one fits")
+    every: Literal["day", "week", "month"] | None = Field(None, description="If it comes back")
+    at: ClockTime | None = Field(None, description="HH:MM, with every")
+    days: list[Annotated[int, Field(ge=1, le=7)]] = Field(
+        default_factory=list, description="1 Monday .. 7 Sunday, with every week"
+    )
+    month_day: int | None = Field(None, ge=1, le=31)
+    event: Literal["calendar", "file", "task_done", "task_missed", "hook"] | None = Field(
+        None, description="If it starts when something happens instead. hook: another app calls"
+    )
+    first_at: LocalTime | None = Field(None, description="Empty: right now")
+    until: LocalTime | None = Field(None, description="When it stops coming back")
+    output: Literal["message", "docx", "xlsx", "md"] | None = None
+    notify: Literal["always", "changes", "never"] = Field(
+        "always", description="changes: only tell them when there is something new"
+    )
+
+
+class WorkChange(M):
+    id: str = Field(description="J-handle")
+    change: Literal["pause", "resume", "cancel", "run_now", "update"]
+    goal: str | None = Field(None, max_length=4000, description="With update: all of it, new")
+    every: Literal["day", "week", "month"] | None = None
+    at: ClockTime | None = None
+    days: list[Annotated[int, Field(ge=1, le=7)]] | None = None
+    month_day: int | None = Field(None, ge=1, le=31)
+    until: LocalTime | None = None
+    notify: Literal["always", "changes", "never"] | None = None
+
+
 class Idea(M):
     what: str = Field(description="One concrete change or insight, one sentence")
     because: str = Field(description="What in CONTEXT it rests on")
@@ -430,6 +469,12 @@ class TurnResult(M):
         max_length=4,
         description="Tools this needs, only from TOOLS in CONTEXT",
     )
+    work: list[WorkOrder] = Field(
+        default_factory=list,
+        max_length=3,
+        description="What takes several steps or comes back, for you to do alone",
+    )
+    work_changes: list[WorkChange] = Field(default_factory=list, max_length=4)
     show: list[Show] = Field(
         default_factory=list, max_length=3, description="What helps to see beside your answer"
     )

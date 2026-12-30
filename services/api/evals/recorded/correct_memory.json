@@ -10,7 +10,7 @@
  "memories": [
   {
    "kind": "fact",
-   "content": "Works at BrightSoft.",
+   "content": "They now work at BrightSoft.",
    "importance": 5,
    "confidence": 1,
    "replaces": "M1"
@@ -19,10 +19,17 @@
  "profile_changes": [
   {
    "kind": "responsibility",
+   "change": "archive",
+   "title": "Nexa Labs",
+   "user_said": true,
+   "evidence": "I don't work at Nexa any more"
+  },
+  {
+   "kind": "responsibility",
    "change": "add",
    "title": "BrightSoft",
    "user_said": true,
-   "evidence": "I moved to BrightSoft."
+   "evidence": "I moved to BrightSoft"
   }
  ],
  "week": [],
@@ -37,12 +44,12 @@
  "check_ins": [],
  "questions": [
   {
-   "question": "What fills your days besides BrightSoft? Tell me about every job, study or side work you have.",
-   "why": "So each gets its own hours."
+   "question": "What fills your days at BrightSoft? Tell me about your role there.",
+   "why": "So I can understand the nature of your new work and how to support you."
   },
   {
    "question": "What would you love to have done or changed a few months from now?",
-   "why": "So there's always a little time for it."
+   "why": "So there's always a little time for it, even in busy weeks."
   },
   {
    "question": "Is there something you do regularly that I should protect?",
@@ -50,6 +57,13 @@
   }
  ],
  "needs_team": false,
- "show": [],
- "reply": "Got it, I've updated that. How are things at BrightSoft so far? To help me get a better sense of your schedule, could you tell me what else fills your days, what you're aiming for in the next few months, and if there are any regular activities I should protect for you?"
+ "use": [],
+ "work": [],
+ "work_changes": [],
+ "show": [
+  {
+   "what": "goals"
+  }
+ ],
+ "reply": "Understood, I've updated your profile to reflect the move to BrightSoft. I'd love to hear a bit more about what your days look like there so I can help you manage your time effectively."
 }

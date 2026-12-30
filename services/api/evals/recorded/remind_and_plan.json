@@ -1,6 +1,6 @@
 {
  "intent": "request",
- "topic": "pick up daughter and slides",
+ "topic": "Pick up daughter and slides deadline",
  "tasks_create": [
   {
    "ref": "N1",
@@ -9,6 +9,7 @@
    "due_kind": "hard",
    "importance": 4,
    "consequence_level": 2,
+   "miss_consequence": "Client or team waiting for the slides",
    "estimate_minutes": 120,
    "estimate_is_from_user": false
   }
@@ -35,7 +36,7 @@
  "decision": null,
  "research_question": null,
  "moves": [],
- "replan": "today",
+ "replan": "week",
  "answered": [],
  "check_ins": [],
  "questions": [
@@ -47,6 +48,21 @@
   }
  ],
  "needs_team": false,
- "show": [],
- "reply": "I've set a reminder to pick up your daughter at half past four today, and I'll schedule time for your slides so you can finish them by Wednesday."
+ "use": [],
+ "work": [],
+ "work_changes": [],
+ "show": [
+  {
+   "what": "day",
+   "day": "2027-01-11",
+   "id": null
+  }
+ ],
+ "go": {
+  "to": "today",
+  "id": null,
+  "day": null
+ },
+ "speech": "I've set a reminder to pick up your daughter at half past four today, and I've put your slides on the list to finish by Wednesday.",
+ "reply": "I've set a reminder to pick up your daughter at 4:30 this afternoon, and I'll help you plan out the time to finish the slides by Wednesday. To make sure I plan around the right hours, what fills your days? Tell me about your work or studies."
 }

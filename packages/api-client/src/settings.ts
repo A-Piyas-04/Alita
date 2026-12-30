@@ -36,6 +36,7 @@ export const SETTINGS_PARTS = [
     label: "Connections and tools",
     now: () => "GitHub, Gmail, and your own servers",
   },
+  { id: "skills", label: "Skills", now: () => "How I do certain kinds of work" },
   { id: "ai", label: "AI status", now: () => "What I've used today" },
   { id: "privacy", label: "Privacy and account", now: () => "Your data, sign out, delete" },
 ] as const;

@@ -23,6 +23,7 @@ from ..services import (
     doing,
     files,
     followup,
+    happenings,
     insights,
     learn,
     memories,
@@ -33,6 +34,9 @@ from ..services import (
     replan,
     research,
     runs,
+    work,
+    work_finish,
+    work_run,
     world,
 )
 
@@ -86,6 +90,7 @@ def brief(job: Job, now: datetime) -> None:
 
 def scan(job: Job, now: datetime) -> None:
     with user_tx(job.user_id) as tx:
+        work.mend(tx, now)
         told = insights.tell(tx, now, insights.refresh(tx, now))
         w = world.load(tx, now)
         if replan.disturbed(w, now):
@@ -270,10 +275,28 @@ def look_up(job: Job, now: datetime) -> None:
     push.flush(job.user_id, now)
 
 
+def start_work(job: Job, now: datetime) -> None:
+    due = datetime.fromisoformat(job.payload["due"])
+    with user_tx(job.user_id) as tx:
+        work.begin(tx, job.payload["id"], due, now)
+
+
+def advance_work(job: Job, now: datetime) -> None:
+    work_run.advance(job.user_id, job.payload["id"])
+    push.flush(job.user_id, now)
+
+
+def deliver_events(job: Job, now: datetime) -> None:
+    with user_tx(job.user_id) as tx:
+        happenings.deliver(tx, now)
+
+
 def give_up(job: Job) -> None:
     """The last attempt failed: leave things in a state the user can understand."""
     if job.type == "research.run":
         research.fail(job.user_id, job.payload["id"])
+    if job.type == "work.advance":
+        work_finish.give_up(job.user_id, job.payload["id"])
     if job.type == "file.read":
         with user_tx(job.user_id) as tx:
             tx.run(
@@ -320,6 +343,9 @@ HANDLERS: dict[str, Callable[[Job, datetime], None]] = {
     "chat.retry": retry_chat,
     "conversation.summarize": summarize,
     "research.run": look_up,
+    "work.start": start_work,
+    "work.advance": advance_work,
+    "events.deliver": deliver_events,
     "calendar.sync": sync,
     "calendar.push": push_event,
     "learn.estimates": learn_estimates,

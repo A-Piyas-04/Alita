@@ -10,7 +10,7 @@
  "memories": [
   {
    "kind": "preference",
-   "content": "Sam has considered opening a bakery due to frustration with work.",
+   "content": "Sam has occasionally thought about opening a bakery when frustrated with work.",
    "importance": 2,
    "confidence": 0.8
   }
@@ -28,6 +28,12 @@
  "check_ins": [],
  "questions": [],
  "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [],
- "reply": "Three times in a month is brutal. It is no wonder you are ready to trade spreadsheets for sourdough. Do you want to vent about what changed, or just drop work for a minute and catch your breath?"
+ "go": {
+  "to": "chat"
+ },
+ "reply": "That sounds deeply frustrating, especially for the third time this month. Let's just breathe for a moment—do you want to vent about it, or figure out how to handle the new brief?"
 }

@@ -56,6 +56,7 @@ from . import (
     turn_plan,
     turn_present,
     turn_tools,
+    turn_work,
     world,
 )
 from .approvals import line
@@ -128,6 +129,7 @@ class Turn:
     wishes: list[PlanMove] = field(default_factory=list)  # times she picked, not the user
     conversation_id: Any = None
     tools: Mapping[str, Tool] = field(default_factory=dict)  # what she may use now
+    device: UUID | None = None  # the one they are using
     swayed: bool = False  # she has read something a stranger wrote
     actions: list[UUID] = field(default_factory=list)  # to be done outside once this is saved
 
@@ -1129,7 +1131,7 @@ def _replan(t: Turn, scope: str) -> None:
 
 
 # ---------------------------------------------------------------- everything together
-def _corrected(reply: str) -> str:
+def corrected(reply: str) -> str:
     """The model must not claim what can't have happened. If it does, the sentence goes."""
     kept, removed = [], False
     for sentence in SENTENCE.findall(reply) or [reply]:
@@ -1143,7 +1145,7 @@ def _corrected(reply: str) -> str:
 
 def _speech(t: Turn, short: str, reply: str, notes: list[str], asked: list[str]) -> str | None:
     """What she says aloud. None when that is simply the text."""
-    said = t.ctx.plain(_corrected(short)).strip()
+    said = t.ctx.plain(corrected(short)).strip()
     said = " ".join([turn_life.without(said, asked) or said, *notes]) if said else aloud(reply)
     if asked:
         said = f"{said} {asked[0]}".strip()  # the rest can be read
@@ -1151,7 +1153,7 @@ def _speech(t: Turn, short: str, reply: str, notes: list[str], asked: list[str])
 
 
 def _finish(t: Turn, result: TurnResult) -> Result:
-    reply = t.ctx.plain(_corrected(result.reply))
+    reply = t.ctx.plain(corrected(result.reply))
     asked = turn_life.wonder(t, result.questions, weighing=_weighed(result.decision))
     if asked:
         reply = turn_life.without(reply, asked)
@@ -1223,6 +1225,8 @@ def apply(t: Turn, result: TurnResult) -> Result:
     _decision(t, result.decision)
     _research(t, result.research_question)
     turn_tools.carry_out(t, result.use)
+    turn_work.changes(t, result.work_changes)
+    turn_work.orders(t, result.work)
     turn_plan.moves(t, [*result.moves, *t.wishes])
     clash = _conflicts(t)
     if t.plan_week:

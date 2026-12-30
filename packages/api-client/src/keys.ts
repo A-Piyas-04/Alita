@@ -25,6 +25,9 @@ export const keys = {
   tools: ["tools"],
   servers: ["servers"],
   actions: ["actions"],
+  devices: ["devices"],
+  work: ["work"],
+  skills: ["skills"],
 } as const satisfies Record<string, readonly string[]>;
 
 export type Topic = keyof typeof keys;
@@ -59,6 +62,10 @@ export const TABLE_TOPICS: Record<string, readonly Topic[]> = {
   messages: ["messages", "conversations"],
   files: ["files"],
   actions: ["actions", "messages", "approvals"],
+  skills: ["skills"],
+  workflows: ["work", "messages"],
+  workflow_runs: ["work", "messages"],
+  workflow_steps: ["work"],
 };
 
 /** What to ask for again when a table changes. Every change is also written to the activity log. */

@@ -27,9 +27,12 @@ from ..services import (
     memories,
     questions,
     reminding,
+    skills,
+    work,
     world,
 )
 from .gateway import Media
+from .redact import redact
 
 # How much a turn gets to see. The model could take far more. What limits it is the free tier's
 # tokens per minute, so a plain message stays small and a big question may look wider.
@@ -58,7 +61,7 @@ WEEKDAY = "%a %d %b"
 # The letter in front of each kind's handles.
 PREFIX = {
     **{"task": "T", "event": "E", "block": "B", "commitment": "C", "reminder": "L"},
-    **{"goal": "G", "project": "P", "person": "W", "file": "F"},
+    **{"goal": "G", "project": "P", "person": "W", "file": "F", "work": "J"},
 }
 STYLES = {
     **{"short": "Answers in one or two sentences", "full": "Answers in full, with the reasons"},
@@ -504,6 +507,12 @@ class _Builder:
         ]
         self.sections.append(("Reminders they asked for", lines))
 
+    def work(self) -> None:
+        def give(row_id: Any) -> str:
+            return self.handles.give("J", "work", row_id)
+
+        self.sections.append(("What you are doing for them", work.lines(self.tx, give, self.prefs)))
+
     def style(self, profile: Row) -> None:
         words = [STYLES[v] for v in profile["style"].values() if v in STYLES]
         lines = [f"They like: {'; '.join(words)}."] if words else []
@@ -559,10 +568,12 @@ class _Builder:
         if kind not in PREFIX:
             return None
         try:
-            row = entities.get(self.tx, kind, row_id)
+            if kind == "work":
+                title = work.one(self.tx, row_id)["title"]
+            else:
+                title = entities.get(self.tx, kind, row_id)[entities.ENTITIES[kind].name_column]
         except ApiError:
             return None
-        title = row[entities.ENTITIES[kind].name_column]
         return f"{self.handles.give(PREFIX[kind], kind, row_id)} {_one_line(title, 120)}"
 
     def on_screen(self, where: Where | None) -> None:
@@ -571,6 +582,9 @@ class _Builder:
         if where and where.screen:
             day = f", showing {where.day:%a %d %b} = {where.day}" if where.day else ""
             lines.append(f"The {where.screen} screen{day}.")
+        if where and where.app:
+            title = redact(_one_line(where.app, 200))[0]
+            lines.append(f"The window in front on their computer is called “{title}”.")
         if where and where.entity_type and where.entity_id:
             named = self._named(where.entity_type, where.entity_id)
             if named:
@@ -678,6 +692,7 @@ def build(
     b.adds_up()
     b.commitments()
     b.reminders()
+    b.work()
     b.life()
     b.memories(vector, message)
     b.approvals()
@@ -694,6 +709,8 @@ def build(
     data += attached
     if tools:
         data += f"\n\n# TOOLS (what you can use now)\n{tools}"
+        if message_id:
+            data += f"\n\n# SKILLS (for `work`)\n{skills.menu(tx)}"
     heading = f"# NEW MESSAGE ({input_mode})"
     if input_mode == "voice":
         heading = (

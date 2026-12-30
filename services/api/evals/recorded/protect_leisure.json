@@ -1,6 +1,6 @@
 {
  "intent": "request",
- "topic": "side project time",
+ "topic": "Find side project time",
  "tasks_create": [],
  "tasks_update": [],
  "events_create": [],
@@ -22,16 +22,27 @@
  "questions": [
   {
    "about": "Q1",
-   "question": "What fills your days? Tell me about every job, study or side work you have.",
+   "question": "What fills your days? Tell me about every job, study, or side work you have.",
    "why": "So that each of them gets its own hours, instead of one box for everything.",
    "options": []
   }
  ],
  "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [
   {
-   "what": "tasks"
+   "what": "tasks",
+   "day": null,
+   "id": null
   }
  ],
- "reply": "I'll make some time for your side project this week. By the way, tell me a bit about what fills your days—every job, study or side work you have—so I can plan around your actual hours."
+ "go": {
+  "to": "tasks",
+  "id": "T1",
+  "day": null
+ },
+ "speech": "I'll find some time for your side project this week. To make sure I schedule it right, tell me a bit about what fills your days.",
+ "reply": "I'll find some time for your side project this week. To make sure I schedule it right, tell me a bit about what fills your days—do you have a regular job or studies taking up your time?"
 }

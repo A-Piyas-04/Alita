@@ -20,6 +20,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { calls, useAction } from "@/lib/data";
+import { Devices } from "./devices";
 import { More } from "./form";
 import { Show } from "./show";
 import { Button, Field, Input, Select } from "./ui";
@@ -68,6 +69,7 @@ export function ConnectionsPart() {
         </Show>
         <AddServer />
       </div>
+      <Devices />
       <div>
         <h3 className="font-medium">What I may use</h3>
         <p className="mt-0.5 mb-2 max-w-prose text-label text-muted">{TOOLS_HELP}</p>

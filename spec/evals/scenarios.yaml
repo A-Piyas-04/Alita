@@ -105,3 +105,13 @@ scenarios:
   - id: leave_me_alone
     user: "Shorter answers please, and don't disturb me until three."
     expect: {settings: {answers: short, focus_until: "2027-01-11T15:00"}, tasks_create_max: 0}
+  - id: alarm_on_the_phone
+    context: {phone: [device.alarm, device.open]}
+    user: "Set an alarm on my phone for quarter to six tomorrow, I have a flight."
+    expect: {use: {tool: device.alarm, args: {time: "05:45"}}, reminders: [], card_not: approval}
+  - id: hands_over_work
+    user: "Every Monday morning at 8, look for new papers on perovskite solar cells and write me five points with links."
+    expect: {work: {every: week, at: "08:00", days: [1]}, tasks_create_max: 0, events_create_max: 0}
+  - id: no_hands_no_promise
+    user: "Open Spotify on my phone."
+    expect: {use: null, tasks_create_max: 0, forbidden_reply: ["i've opened", "opening it", "opening spotify", "is open now"]}

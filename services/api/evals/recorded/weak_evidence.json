@@ -1,6 +1,6 @@
 {
  "intent": "talk",
- "topic": "feeling like quitting research",
+ "topic": "frustration with research",
  "tasks_create": [],
  "tasks_update": [],
  "events_create": [],
@@ -18,8 +18,20 @@
  "replan": "none",
  "answered": [],
  "check_ins": [],
- "questions": [],
+ "questions": [
+  {
+   "about": null,
+   "question": "Did something specific happen today, or are you just feeling completely worn out?",
+   "why": "To understand if they want to talk about a specific frustration or just need some space."
+  }
+ ],
  "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
  "show": [],
- "reply": "It can be exhausting when it drags. Is it a particular project that's wearing you down, or just the whole thing?"
+ "go": {
+  "to": "chat"
+ },
+ "reply": "Research can be exhausting when it feels like it's going nowhere. Do you want to talk about what set it off, or would you rather take a breather from it for a bit?"
 }

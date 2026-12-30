@@ -18,12 +18,12 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { panel, threadOf } from "@/lib/ask";
 import { createStored, useOnline, useWide } from "@/lib/browser";
 import { calls, useMe } from "@/lib/data";
 import { type Waiting, attach, deliver, outbox, put } from "@/lib/outbox";
+import { useGo } from "@/lib/go";
 import { follow, here } from "@/lib/place";
 import { sight } from "@/lib/sight";
 import { talk } from "@/lib/talk";
@@ -54,7 +54,7 @@ interface Landing {
 /** Sends what's in the box, puts the answer straight into the open chat, and follows her lead. */
 export function useDelivery() {
   const client = useQueryClient();
-  const router = useRouter();
+  const push = useGo();
   const open = useDialog();
   const wide = useWide();
   const me = useMe().data;
@@ -83,9 +83,9 @@ export function useDelivery() {
       const leaves = out.ui.some((a) => a.type === "navigate" && a.screen !== "chat");
       // The conversation comes along when she takes them somewhere else.
       if (leaves && wide && window.location.pathname === "/chat") panel.write(true);
-      follow(out.ui, (address) => router.push(address), open);
+      follow(out.ui, push, open);
     },
-    [client, me, open, router, wide],
+    [client, me, open, push, wide],
   );
   const go = useCallback(
     async (
@@ -97,11 +97,15 @@ export function useDelivery() {
         const seen = await sight.look();
         if (seen) attach(message.id, [seen]);
       }
-      const out = await deliver(message, onStep);
+      const out = await deliver(message, (step) => {
+        // She may be looking for something on this very device.
+        if (step.step === "using") void client.invalidateQueries({ queryKey: keys.actions });
+        onStep?.(step);
+      });
       if (out) land(out, { thread: message.thread, quiet });
       return out;
     },
-    [land],
+    [client, land],
   );
   return { go, land };
 }

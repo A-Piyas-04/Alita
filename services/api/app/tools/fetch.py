@@ -13,7 +13,7 @@ import httpx
 MAX_BYTES = 2_000_000
 TIMEOUT = 10.0
 MAX_REDIRECTS = 3
-AGENT = "Mozilla/5.0 (compatible; personal-assistant/1.0)"
+AGENT = "personal-assistant/1.0"  # says what it is instead of posing as a browser
 Resolver = Callable[[str], list[str]]
 
 

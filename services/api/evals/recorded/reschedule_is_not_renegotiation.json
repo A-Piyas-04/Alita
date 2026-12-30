@@ -5,9 +5,19 @@
  "tasks_update": [
   {
    "id": "T1",
-   "work_at": "2027-01-12T21:00",
+   "status": null,
+   "title": null,
+   "due": null,
+   "importance": null,
+   "estimate_minutes": null,
+   "actual_minutes": null,
+   "daily_minutes": null,
+   "part_of_day": "evening",
+   "role": null,
+   "not_before": null,
+   "work_at": "2027-01-12T20:00",
    "user_confirmed": true,
-   "reason": "User asked to move work on the report to tomorrow night."
+   "reason": "User requested to work on the report tomorrow night."
   }
  ],
  "events_create": [],
@@ -21,18 +31,27 @@
  "reminders": [],
  "drafts": [],
  "decision": null,
- "research_question": null,
  "moves": [],
  "replan": "tomorrow",
  "answered": [],
  "check_ins": [],
- "questions": [],
- "needs_team": false,
- "show": [
+ "questions": [
   {
-   "what": "day",
-   "day": "2027-01-12"
+   "about": "Q1",
+   "question": "What fills your days? Tell me about every job, study or side work you have.",
+   "why": "So that each of them gets its own hours, instead of one box for everything.",
+   "options": []
   }
  ],
- "reply": "I've moved your work on the report to tomorrow night at 9 PM."
+ "needs_team": false,
+ "use": [],
+ "work": [],
+ "work_changes": [],
+ "show": [],
+ "go": {
+  "to": "planner",
+  "id": null,
+  "day": "2027-01-12"
+ },
+ "reply": "I've scheduled your work on the report for tomorrow night."
 }
