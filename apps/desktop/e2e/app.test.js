@@ -41,7 +41,12 @@ const asks = (page = main, expression = "about()") =>
 
 before(async () => {
   const here = resolve(import.meta.dirname, "..");
-  app = await electron.launch({ args: [here, `--user-data-dir=${data}`] });
+  // `ALITA_EXE=dist/…/ALITA.exe` tries the finished program instead of the source.
+  const executablePath = process.env.ALITA_EXE;
+  const own = `--user-data-dir=${data}`;
+  app = await electron.launch(
+    executablePath ? { executablePath, args: [own] } : { args: [here, own] },
+  );
   main = await app.firstWindow();
   await main.waitForURL("**/today");
 });

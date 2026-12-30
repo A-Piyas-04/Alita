@@ -24,3 +24,5 @@ next-env.d.ts
 .gradle-home
 services/api/evals/recorded
 apps/mobile/expo-env.d.ts
+apps/mobile/modules/*/android/build
+apps/mobile/modules/*/android/libs

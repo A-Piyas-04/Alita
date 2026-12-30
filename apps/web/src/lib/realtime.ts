@@ -31,6 +31,12 @@ export function useRealtime() {
         },
       );
     }
+    // Changes only arrive from here on, a moment after the first look. What was wanted of this
+    // device in between can't wait for the next change: it would be too late.
+    channel.on("system", {}, (told) => {
+      if (told.extension === "postgres_changes" && told.status === "ok")
+        void client.invalidateQueries({ queryKey: keys.actions });
+    });
     let dropped = false;
     channel.subscribe((status) => {
       // Whatever happened while the line was down is caught up in one go.

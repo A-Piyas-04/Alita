@@ -6,7 +6,7 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "pack": "electron-packager . ALITA --out dist --overwrite --asar --prune=true --icon ../../brand/favicon/favicon.ico --ignore \"^/(dist|test|e2e)\"",
+    "pack": "electron-packager . ALITA --out dist --overwrite --asar --no-prune --icon ../../brand/favicon/favicon.ico --ignore \"^/(dist|test|e2e|node_modules|.turbo|tsconfig)\"",
     "typecheck": "tsc --noEmit",
     "test": "node --test test/*.test.js",
     "e2e": "node --test e2e/*.test.js"

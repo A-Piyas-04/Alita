@@ -20,7 +20,7 @@ Built after V1 from `temp/ALITA_JARVIS_Transformation_Implementation.md`. How it
 |---|---|---|
 | Web app and API | this repository | `pnpm db:start`, then `pnpm dev` |
 | Android app | `alita-local-arm64-v8a.apk` in this folder | `pnpm phone`, with the phone on the cable |
-| Desktop companion | `apps/desktop` | `pnpm desktop` |
+| Desktop companion | `apps/desktop/dist/ALITA-win32-x64/ALITA.exe` | Double-click it, or `pnpm desktop`. Needs the web app running |
 
 ### The fifteen acceptance tests
 "Simulated" means real code with a stand-in for the voice, the model or the other service. No row counts as passed until somebody has done it by hand.
@@ -67,8 +67,8 @@ On 30 December 2026, on this computer. This replaces the numbers further down.
 | | Result |
 |---|---|
 | `pnpm check` | Green: 744 API, 93 shared, 40 Android, 14 web and 9 desktop tests, plus lint and types |
-| Browser tests (`pnpm e2e`) | 48 passed, 3 only run on request. One needed a second run because the computer was out of memory |
-| Desktop app (`pnpm desktop:e2e`) | 4 of 4 with the real program, against a stand-in for the web app |
+| Browser tests (`pnpm e2e`) | All 48 pass; 4 more only run on request. They need daytime in the test time zone, see `E2E_TZ` |
+| Desktop app (`pnpm desktop:e2e`) | 4 of 4, also with the finished `ALITA.exe`, which was then tried with the real web app: signed in, asked for a file, found it |
 | Real AI (`pnpm eval`) | 28 of 28, one of them at the second try. Google's main model was overloaded for a while, and the backup answered |
 | Accessibility | axe finds nothing on any screen, dark and light, narrow and wide |
 | Android | Builds. Never started anywhere |

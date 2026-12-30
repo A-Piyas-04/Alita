@@ -60,10 +60,11 @@ export async function enter(page: Page, user: User) {
 export function database(sql: string) {
   const done = spawnSync(
     "docker",
-    ["exec", "-i", "supabase_db_alita", "psql", "-U", "postgres", "-q", "-v", "ON_ERROR_STOP=1"],
+    ["exec", "-i", "supabase_db_alita", "psql", "-U", "postgres", "-qtA", "-v", "ON_ERROR_STOP=1"],
     { input: sql, encoding: "utf8" },
   );
   if (done.status !== 0) throw new Error(done.stderr);
+  return done.stdout;
 }
 
 /** Makes this user's waiting background jobs due, and lets the worker do them. */

@@ -43,6 +43,10 @@ export default defineConfig({
         WORKER_SECRET: SECRET,
         WEB_ORIGIN: WEB,
         API_URL: API,
+        // The demo brain costs nothing, so a day full of test runs mustn't use up its share.
+        LLM_DAILY_MAIN: "100000",
+        LLM_DAILY_BACKUP: "100000",
+        LLM_PER_MINUTE: "1000",
       },
     },
     {
