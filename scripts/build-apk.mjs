@@ -81,6 +81,7 @@ writeFileSync(
 `,
 );
 
+run("node scripts/wake-word.mjs", root);
 run("npx expo prebuild --platform android --no-install", mobile);
 run(
   [

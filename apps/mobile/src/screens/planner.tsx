@@ -11,13 +11,15 @@ import {
 } from "@alita/api-client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Plus, WandSparkles } from "@/components/icons";
-import { useState } from "react";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect, useState } from "react";
 import { type LayoutRectangle, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useDialog } from "@/components/dialogs/context";
 import { Screen, Title } from "@/components/page";
 import { DayView } from "@/components/planner/day";
 import { PromiseList, TaskList } from "@/components/planner/lists";
+import { ReminderList } from "@/components/planner/reminders";
 import { Sheet } from "@/components/sheet";
 import { Show } from "@/components/show";
 import { T } from "@/components/text";
@@ -25,6 +27,7 @@ import { Button, IconButton, Stack, Swap, Tabs, Thumb } from "@/components/ui";
 import { calls, useMe, useTz } from "@/lib/data";
 import { useOpenFromLink } from "@/lib/link";
 import { useNow } from "@/lib/now";
+import { nowOn } from "@/lib/place";
 import { usePlan } from "@/lib/plan";
 import { DOCK, radius, useColors, useDepth } from "@/lib/theme";
 
@@ -32,20 +35,27 @@ const VIEWS = [
   { value: "calendar", label: "Calendar" },
   { value: "tasks", label: "Tasks" },
   { value: "promises", label: "Promises" },
+  { value: "reminders", label: "Reminders" },
 ] as const;
 type Showing = (typeof VIEWS)[number]["value"];
 const ADD = {
   calendar: { label: "New event", open: { kind: "event" } },
   tasks: { label: "New task", open: { kind: "task" } },
   promises: { label: "New promise", open: { kind: "promise" } },
+  reminders: { label: "New reminder", open: { kind: "reminder" } },
 } as const;
 
 export function PlannerScreen() {
   useOpenFromLink();
   const open = useDialog();
-  const [view, setView] = useState<Showing>("calendar");
+  // In the address, so she can open a list or a day and knows which one is open.
+  const { tab, day } = useLocalSearchParams<{ tab?: string; day?: string }>();
+  const view: Showing = VIEWS.find((v) => v.value === tab)?.value ?? "calendar";
+  const setView = (to: Showing) => router.setParams({ tab: to });
   const tz = useTz();
-  const [picked, setPicked] = useState<string | null>(null);
+  const picked = day && /^\d{4}-\d\d-\d\d$/.test(day) ? day : null;
+  const setPicked = (to: string | null) => router.setParams({ day: to ?? undefined });
+  useEffect(() => nowOn(picked), [picked]);
   const { bottom } = useSafeAreaInsets();
   return (
     <Screen>
@@ -89,7 +99,9 @@ export function PlannerScreen() {
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 + DOCK + bottom }}
           >
-            {view === "tasks" ? <TaskList /> : <PromiseList />}
+            {view === "tasks" && <TaskList />}
+            {view === "promises" && <PromiseList />}
+            {view === "reminders" && <ReminderList />}
           </ScrollView>
         )}
       </Swap>

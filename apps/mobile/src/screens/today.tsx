@@ -27,7 +27,7 @@ import { Show } from "@/components/show";
 import { T } from "@/components/text";
 import { useToast } from "@/components/toast";
 import { Button, Empty, Item, List, Plate, RowButton, Section, Wrap } from "@/components/ui";
-import { ask, goTo, talk } from "@/lib/ask";
+import { ask, goTo, startTalking } from "@/lib/ask";
 import { PLAN, calls, useAction, useMe, useTz } from "@/lib/data";
 import { device, turnOn } from "@/lib/notifications";
 import { useOnline } from "@/lib/online";
@@ -195,7 +195,7 @@ function Hero({ day, quiet }: { day: Today; quiet: boolean }) {
           size={148}
           dial={184}
           follow
-          onPress={talk}
+          onPress={startTalking}
         />
         <T size="label" tone="muted" accessible={false} importantForAccessibility="no">
           {asleep ? "Resting. She’ll answer later" : "Tap to talk"}

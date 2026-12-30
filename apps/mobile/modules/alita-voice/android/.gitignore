@@ -1,0 +1,6 @@
+# Fetched by scripts/wake-word.mjs, which knows their checksums.
+/libs/
+/src/main/jniLibs/
+/src/main/assets/wake/*.onnx
+/src/main/assets/wake/tokens.txt
+/build/

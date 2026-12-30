@@ -2,7 +2,7 @@ import { CARD_STATE, type Card, type CardAction, messageOf, sentence } from "@al
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { calls } from "@/lib/data";
 import { dealt } from "@/lib/motion";
@@ -40,7 +40,8 @@ export function ResultCard({
     onError: (error) => toast({ text: messageOf(error), bad: true }),
   });
   const asks = card.actions.some((a) => a.kind === "review");
-  const over = Boolean(card.state);
+  // Work can be looked at while it goes on and long after.
+  const over = Boolean(card.state) && card.type !== "work";
   if (card.type === "team") return <Team card={card} />;
   const question = card.type === "question" && !over;
   const checkIn = card.type === "check_in" && !over;
@@ -79,6 +80,11 @@ export function ResultCard({
         <View style={{ paddingTop: 4 }}>
           <Lines lines={card.lines} />
         </View>
+      )}
+      {card.type === "work" && card.state && (
+        <T size="label" tone="faint">
+          {CARD_STATE[card.state]}
+        </T>
       )}
       {over ? (
         <T size="label" tone="faint" style={{ paddingTop: 4 }}>
@@ -149,6 +155,8 @@ function useCardAction(said?: string) {
           return open({ kind: "task", id });
         case "edit_event":
           return open({ kind: "event", id });
+        case "edit_reminder":
+          return open({ kind: "reminder", id });
         case "decide":
           return open({ kind: "life", type: "decisions", id });
         case "open_memory":
@@ -159,6 +167,12 @@ function useCardAction(said?: string) {
           await calls.updateCommitment(id!, { status: "fulfilled" });
           toast({ text: "Good. That promise is closed." });
           return void client.invalidateQueries();
+        case "open_file":
+          return open({ kind: "file", id: id! });
+        case "open_work":
+          return open({ kind: "work", id: id! });
+        case "open_link":
+          return void (await Linking.openURL(a.target!));
         case "open_planner":
           return router.navigate("/planner");
         case "open_week":

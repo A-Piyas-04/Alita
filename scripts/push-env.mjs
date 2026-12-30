@@ -36,6 +36,8 @@ const targets = {
       "GOOGLE_OAUTH_CLIENT_ID",
       "GOOGLE_OAUTH_CLIENT_SECRET",
       "TAVILY_API_KEY",
+      "WIKIPEDIA_CONTACT",
+      "EMAIL_SENDING",
     ),
   },
   web: {

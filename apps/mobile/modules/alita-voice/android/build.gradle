@@ -1,0 +1,29 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.alita'
+version = '1.0.0'
+
+def spotter = file('libs/sherpa-onnx.jar')
+if (!spotter.exists()) {
+  throw new GradleException('The wake word files are missing. Run: node scripts/wake-word.mjs')
+}
+
+android {
+  namespace "app.alita.voice"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+  androidResources {
+    noCompress 'onnx'
+  }
+}
+
+dependencies {
+  compileOnly 'com.facebook.react:react-android'
+  implementation files(spotter)
+}

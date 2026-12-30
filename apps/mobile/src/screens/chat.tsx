@@ -10,10 +10,15 @@ import { T } from "@/components/text";
 import { IconButton } from "@/components/ui";
 import { threadOf } from "@/lib/ask";
 import { calls } from "@/lib/data";
+import { talk } from "@/lib/talk";
 import { chosen } from "@/lib/thread";
 
 export function ChatScreen() {
-  const params = useLocalSearchParams<{ agent?: AgentSlug; conversation?: string }>();
+  const params = useLocalSearchParams<{
+    agent?: AgentSlug;
+    conversation?: string;
+    talk?: string;
+  }>();
   const slug = params.agent ?? null;
   const asked = params.conversation;
   // A notification points at the conversation it is about.
@@ -22,6 +27,13 @@ export function ChatScreen() {
     chosen.write({ ...chosen.read(), [threadOf(slug)]: asked });
     router.setParams({ conversation: undefined });
   }, [asked, slug]);
+  // The assistant button and the notifications ask for a conversation out loud.
+  const aloud = Boolean(params.talk);
+  useEffect(() => {
+    if (!aloud) return;
+    router.setParams({ talk: undefined });
+    void talk.start();
+  }, [aloud]);
   const agents = useQuery({ queryKey: keys.agents, queryFn: calls.agents, enabled: Boolean(slug) });
   const name = slug ? (agents.data?.find((a) => a.slug === slug)?.name ?? "Agent") : "Chat";
   return (

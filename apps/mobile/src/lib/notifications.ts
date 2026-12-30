@@ -158,10 +158,10 @@ export async function silence() {
 
 /** Signing out: this phone stops hearing about the account. */
 export async function releaseDevice() {
-  const { id, mode } = device.read();
+  const { id } = device.read();
   try {
     await silence();
-    if (id && mode !== "none") await calls.dropDevice(id);
+    if (id) await calls.dropDevice(id);
   } catch {
     // Without a connection the server finds the token dead at its next try.
   }

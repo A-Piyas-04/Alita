@@ -129,21 +129,25 @@ const subscribe = (l: () => void) => {
 
 let turn = 0;
 export const speaker = {
-  say(text: string, lang: string, chosen?: string | null) {
+  /** Resolves when it has been said, or was stopped. */
+  say(text: string, lang: string, chosen?: string | null): Promise<void> {
     void Speech.stop();
     const best = pickVoice(voices, lang, chosen);
     // Stopping the last one is reported late, and mustn't silence this one.
     const mine = ++turn;
-    const over = () => {
-      if (turn === mine) set(false);
-    };
     set(true);
-    Speech.speak(speakable(text).slice(0, Speech.maxSpeechInputLength), {
-      language: best?.lang ?? lang,
-      voice: best?.id,
-      onDone: over,
-      onStopped: over,
-      onError: over,
+    return new Promise((resolve) => {
+      const over = () => {
+        if (turn === mine) set(false);
+        resolve();
+      };
+      Speech.speak(speakable(text).slice(0, Speech.maxSpeechInputLength), {
+        language: best?.lang ?? lang,
+        voice: best?.id,
+        onDone: over,
+        onStopped: over,
+        onError: over,
+      });
     });
   },
   stop() {

@@ -5,6 +5,7 @@ import {
   ExpoSpeechRecognitionModule as Recogniser,
 } from "expo-speech-recognition";
 import { AppState, Platform } from "react-native";
+import { native } from "../../modules/alita-voice";
 
 export const NO_MICROPHONE = "I need the microphone for that. Allow it in your phone's settings.";
 export const NO_LANGUAGE = "This phone can't turn that language into text yet.";
@@ -88,6 +89,7 @@ function listen(lang: string, names: readonly string[], events: EarEvents): EarR
     open = false;
     clearTimeout(pulse);
     for (const s of subs) s.remove();
+    native?.yieldMicrophone(false);
     void deactivateKeepAwake(AWAKE).catch(() => undefined);
   };
   const fail = (problem: string) => {
@@ -129,6 +131,8 @@ function listen(lang: string, names: readonly string[], events: EarEvents): EarR
       if (!away && stalled && open) begin();
     }),
   ];
+  // Waiting for her name would keep the microphone from the recogniser.
+  native?.yieldMicrophone(true);
   // A dark screen would stop the recording with it.
   void activateKeepAwakeAsync(AWAKE).catch(() => undefined);
   begin();

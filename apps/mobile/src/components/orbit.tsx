@@ -17,7 +17,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import Svg, { Circle as Point, Ellipse, G } from "react-native-svg";
-import { type OrbitState, orbit, useFlat, useOrbit, useTilt } from "@/lib/orbit";
+import { type OrbitState, coreOf, orbit, useFlat, useOrbit, useTilt } from "@/lib/orbit";
 import { useColors, useDepth } from "@/lib/theme";
 
 export type { OrbitState };
@@ -67,7 +67,8 @@ function Tilt(props: { lean: SharedValue<number[]>; wake: () => void }) {
 /** For phones that can't draw the real one. */
 function Flat({ state, level = 0, size }: OrbitProps) {
   const c = useColors();
-  const busy = state === "listening" || state === "thinking" || state === "speaking";
+  const quiet = ["idle", "muted", "off"].includes(state);
+  const turns = state === "thinking" || state === "working";
   return (
     <Svg viewBox="0 0 64 64" width={size} height={size}>
       <G rotation={-24} origin="32, 32">
@@ -78,15 +79,10 @@ function Flat({ state, level = 0, size }: OrbitProps) {
           ry={13}
           fill="none"
           strokeWidth={2}
-          stroke={state === "thinking" ? c.accent : busy ? c.steelLight : c.steelMid}
+          stroke={turns ? c.accent : quiet ? c.steelMid : c.steelLight}
         />
       </G>
-      <Point
-        cx={32}
-        cy={32}
-        r={7 * (1 + level * 0.6)}
-        fill={state === "off" ? c.steelMid : c.accent}
-      />
+      <Point cx={32} cy={32} r={7 * (1 + level * 0.6)} fill={coreOf(state, c)} />
     </Svg>
   );
 }

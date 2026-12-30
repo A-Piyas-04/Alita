@@ -14,6 +14,7 @@ import { Sheet } from "../sheet";
 import { T } from "../text";
 import { useToast } from "../toast";
 import { Button, RowButton, Wrap } from "../ui";
+import { FileKeys } from "./attach";
 import { ResultCard } from "./card";
 
 function Bubble({ children, faded }: { children: string; faded?: boolean }) {
@@ -71,6 +72,7 @@ export function MessageRow({
       >
         {mine ? <Bubble>{m.content}</Bubble> : <T style={{ maxWidth: "94%" }}>{m.content}</T>}
       </Pressable>
+      <FileKeys files={m.files} />
       {m.cards.length > 0 && (
         <View style={{ gap: 12, paddingTop: 8 }} accessibilityLabel="What changed">
           {m.cards.map((c, i) => (
@@ -145,7 +147,7 @@ function Tools({ message: m, onClose }: { message: Message; onClose: () => void 
         row(speaking ? "Stop reading" : "Read aloud", () =>
           speaking
             ? speaker.stop()
-            : speaker.say(aloud(m), me?.voice_lang ?? "en-US", me?.tts_voice),
+            : void speaker.say(aloud(m), me?.voice_lang ?? "en-US", me?.tts_voice),
         )}
       {m.role === "user" &&
         row("Remember this", () =>
@@ -165,6 +167,7 @@ export function WaitingRow({
   return (
     <Animated.View entering={SAID.mine} style={{ gap: 4 }}>
       <Bubble faded={w.state !== "refused"}>{w.text}</Bubble>
+      <FileKeys files={w.files ?? []} loose />
       {w.state !== "sending" && (
         <Wrap gap={4} style={{ alignItems: "center", justifyContent: "flex-end" }}>
           <T size="caption" tone={w.state === "refused" ? "danger" : "muted"}>

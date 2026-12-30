@@ -1,14 +1,18 @@
 import type { Open } from "@alita/api-client";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { nowOpen } from "@/lib/place";
 import { ApprovalDialog, SendDialog } from "./approval";
 import { BlockDialog } from "./block";
 import { DialogContext } from "./context";
 import { EventDialog } from "./event";
+import { FileDialog } from "./file";
 import { LifeDialog } from "./life";
 import { MemoryDialog } from "./memory";
 import { PlanDialog } from "./plan";
 import { PromiseDialog } from "./promise";
+import { ReminderDialog } from "./reminder";
 import { TaskDialog } from "./task";
+import { WorkDialog } from "./work";
 import { SheetHost } from "../sheet";
 
 function Shown({ open, onClose }: { open: Open; onClose: () => void }) {
@@ -38,6 +42,12 @@ function Shown({ open, onClose }: { open: Open; onClose: () => void }) {
       return <LifeDialog type={open.type} id={open.id} onClose={onClose} />;
     case "memory":
       return <MemoryDialog id={open.id} draft={open.draft} onClose={onClose} />;
+    case "reminder":
+      return <ReminderDialog id={open.id} reminder={open.reminder} onClose={onClose} />;
+    case "file":
+      return <FileDialog id={open.id} onClose={onClose} />;
+    case "work":
+      return <WorkDialog id={open.id} draft={open.draft} onClose={onClose} />;
   }
 }
 
@@ -49,6 +59,7 @@ export function DialogsProvider({ children }: { children: React.ReactNode }) {
     [],
   );
   const close = useCallback(() => setState(null), []);
+  useEffect(() => nowOpen(state?.open ?? null), [state]);
   return (
     <DialogContext value={show}>
       <SheetHost>

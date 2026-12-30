@@ -5,6 +5,7 @@ import { useDialog } from "@/components/dialogs/context";
 import { useToast } from "@/components/toast";
 import { PLAN, TRUST, calls, useAction } from "./data";
 import { createStored } from "./stored";
+import { talk } from "./talk";
 
 /** Half-written messages, per thread. They survive a restart. */
 export const composer = createStored<Record<string, string>>("composer", {});
@@ -35,14 +36,14 @@ function createWish() {
   };
 }
 export const focusWish = createWish();
-export const voiceWish = createWish();
 
 export const goTo = (agent: AgentSlug | null) =>
   router.navigate(agent ? { pathname: "/chat", params: { agent } } : "/chat");
 
-export function talk() {
+/** A conversation, starting now. The chat shows the words as they come. */
+export function startTalking() {
   goTo(null);
-  voiceWish.make();
+  void talk.start();
 }
 
 /** Brings up the chat with words ready to send. The user still presses send. */

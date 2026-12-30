@@ -1,11 +1,15 @@
-import { type Waiting, createOutbox, isRefusal, newId } from "@alita/api-client";
+import { type Waiting, createOutbox, isRefusal, newId, streamOrSend } from "@alita/api-client";
+import { stream } from "./api";
 import { calls } from "./data";
 import { createStored } from "./stored";
 
 export type { Waiting };
 
 export const outbox = createStored<Waiting[]>("outbox", []);
-export const { put, deliver, forget } = createOutbox(outbox, (body) => calls.send(body));
+export const { put, deliver, forget, attach } = createOutbox(
+  outbox,
+  streamOrSend(stream, (body) => calls.send(body)),
+);
 
 /** Tasks added without a connection. The id is the request's key, so one can't be added twice. */
 export interface NewTask {

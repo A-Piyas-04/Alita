@@ -15,8 +15,10 @@ import { useTz } from "@/lib/data";
 import type { Waiting } from "@/lib/outbox";
 import { EASE } from "@/lib/motion";
 import { DOCK, motion } from "@/lib/theme";
+import { useTalk } from "@/lib/talk";
 import { type Thread, useThread } from "@/lib/thread";
 import { useKeyboardOpen } from "../dock";
+import { LiveCard } from "../live";
 import { Sheet } from "../sheet";
 import { Trouble } from "../show";
 import { Engraved } from "../surface";
@@ -43,6 +45,7 @@ export function ChatView({
   const thread = useThread(agent);
   const { messages, waiting, history, thinking } = thread;
   const tz = useTz();
+  const talking = useTalk().phase !== "off";
   const start = (text: string) => {
     composer.write({ ...composer.read(), [thread.thread]: text });
     focusWish.make();
@@ -126,7 +129,13 @@ export function ChatView({
           />
         )}
       </View>
-      <Composer key={thread.thread} thread={thread} />
+      {talking ? (
+        <View style={{ paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12 }}>
+          <LiveCard />
+        </View>
+      ) : (
+        <Composer key={thread.thread} thread={thread} />
+      )}
       <DockRoom />
     </KeyboardAvoidingView>
   );

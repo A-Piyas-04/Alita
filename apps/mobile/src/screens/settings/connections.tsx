@@ -16,6 +16,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
+import { Devices } from "@/components/devices";
 import { Select } from "@/components/form";
 import { Show } from "@/components/show";
 import { T } from "@/components/text";
@@ -56,6 +57,7 @@ export function ConnectionsPart() {
         </Show>
         <AddServer />
       </Stack>
+      <Devices />
       <Stack gap={8}>
         <T weight="500">What I may use</T>
         <T size="label" tone="muted">

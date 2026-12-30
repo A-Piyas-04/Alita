@@ -16,6 +16,7 @@ import { CalendarPart } from "./calendar";
 import { ConnectionsPart } from "./connections";
 import { NotificationsPart } from "./notifications";
 import { AutonomyPart, ProfilePart } from "./profile";
+import { SkillsPart } from "./skills";
 import { VoicePart } from "./voice";
 
 const VIEWS: Record<SettingsPart, React.FC<{ me: Profile; save: Save }>> = {
@@ -25,6 +26,7 @@ const VIEWS: Record<SettingsPart, React.FC<{ me: Profile; save: Save }>> = {
   autonomy: AutonomyPart,
   calendar: CalendarPart,
   connections: ConnectionsPart,
+  skills: SkillsPart,
   ai: AiPart,
   privacy: AccountPart,
 };

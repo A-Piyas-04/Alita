@@ -1,6 +1,13 @@
 import { router } from "expo-router";
 import { View } from "react-native";
-import { Activity, Brain, Settings as SettingsIcon, Users } from "@/components/icons";
+import {
+  Activity,
+  Brain,
+  BriefcaseBusiness,
+  Files,
+  Settings as SettingsIcon,
+  Users,
+} from "@/components/icons";
 import { Lamp } from "@/components/look";
 import { Page, Title } from "@/components/page";
 import { Show } from "@/components/show";
@@ -10,9 +17,11 @@ import { useApprovals, useMe } from "@/lib/data";
 import { radius, useColors } from "@/lib/theme";
 
 const NESTED = [
+  { href: "/work", label: "Work", hint: "What I do on my own", icon: BriefcaseBusiness },
   { href: "/agents", label: "Agents", hint: "Who does what for you", icon: Users },
   { href: "/activity", label: "Activity", hint: "What changed, and why", icon: Activity },
   { href: "/memory", label: "Memory", hint: "Everything I know", icon: Brain },
+  { href: "/files", label: "Files", hint: "Yours, and what I made", icon: Files },
   { href: "/settings", label: "Settings", hint: "Voice, times, privacy", icon: SettingsIcon },
 ] as const;
 

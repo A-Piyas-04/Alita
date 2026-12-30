@@ -36,14 +36,14 @@ function useTeam(): readonly Specialist[] {
 }
 
 /** Stands where the answer will be. The seconds show that something is happening. */
-export function ThinkingRow({ thinking: { since, harder } }: { thinking: Thinking }) {
+export function ThinkingRow({ thinking: { since, harder, step } }: { thinking: Thinking }) {
   const [seconds, setSeconds] = useState(() => secondsSince(since));
   useEffect(() => {
     const timer = setInterval(() => setSeconds(secondsSince(since)), 1000);
     return () => clearInterval(timer);
   }, [since]);
   const team = useTeam();
-  const { doing, more } = thinkingWords(harder, seconds, team);
+  const { doing, more } = thinkingWords(harder, seconds, team, step);
   return (
     <Animated.View
       entering={SAID.hers}

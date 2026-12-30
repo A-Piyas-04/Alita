@@ -1,13 +1,15 @@
-import { LANGUAGES, MESSAGE_CHARS, inParts, withSpoken } from "@alita/api-client";
+import { LANGUAGES, MESSAGE_CHARS, inParts, withFiles, withSpoken } from "@alita/api-client";
 import * as Haptics from "expo-haptics";
-import { ArrowUp, Check, Sparkles } from "@/components/icons";
+import { ArrowUp, Check, Mic, Sparkles } from "@/components/icons";
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Linking, StyleSheet, TextInput, View } from "react-native";
 import { router } from "expo-router";
-import { composer, focusWish, voiceWish } from "@/lib/ask";
+import { composer, focusWish } from "@/lib/ask";
+import { attached, setAttached, useAttach, useAttached } from "@/lib/attached";
 import { useLife, useMe } from "@/lib/data";
 import { NO_LANGUAGE, NO_MICROPHONE, fetchLanguage } from "@/lib/ear";
 import { useOnline } from "@/lib/online";
+import { talk } from "@/lib/talk";
 import { FONTS, TOUCH, radius, type, useColors, useDepth } from "@/lib/theme";
 import type { Thread } from "@/lib/thread";
 import { type Listening, speaker, useListening, useSpeaking, voiceDraft } from "@/lib/voice";
@@ -16,6 +18,7 @@ import { Sheet } from "../sheet";
 import { useUsage } from "../status";
 import { T } from "../text";
 import { Alert, Button, IconButton, Wrap } from "../ui";
+import { AttachButton, AttachedRow } from "./attach";
 
 /** More than this and the recogniser stops caring. */
 const MOST_NAMES = 100;
@@ -54,11 +57,18 @@ export function Composer({ thread }: { thread: Thread }) {
   );
   useEffect(() => focusWish.onMade(() => box.current?.focus()), []);
 
+  const files = useAttached(key);
+  const adding = useAttach(key);
   const submit = (value: string, voice: boolean) => {
-    const clean = value.trim();
+    // Read now: something may have been added since this was drawn.
+    const along = attached.read()[key] ?? [];
+    const clean = value.trim() || (along.length ? withFiles(along.map((f) => f.name)) : "");
     if (!clean) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    for (const part of inParts(clean)) thread.send(part, { voice, harder });
+    inParts(clean).forEach((part, i) =>
+      thread.send(part, { voice, harder, files: i ? undefined : along }),
+    );
+    setAttached(key, []);
     setText("");
     setSpoken(false);
     setHarder(false);
@@ -77,7 +87,6 @@ export function Composer({ thread }: { thread: Thread }) {
   const onText = useCallback((said: string) => heard.current(said), []);
   const listening = useListening(lang, names, onText);
   const { start } = listening;
-  useEffect(() => voiceWish.onMade(() => void start()), [start]);
 
   const asleep = usage?.status.state === "out_of_quota" || usage?.status.state === "unavailable";
   const state: OrbitState = listening.active
@@ -93,6 +102,7 @@ export function Composer({ thread }: { thread: Thread }) {
   const canThinkHarder = Boolean(smart?.available) && usage?.status.state === "ready";
   const parts = inParts(text).length;
   const kept = voiceDraft.useValue();
+  const ready = !adding.busy && Boolean(text.trim() || files.length);
 
   return (
     <View style={styles.around}>
@@ -126,13 +136,8 @@ export function Composer({ thread }: { thread: Thread }) {
           </Button>
         </Wrap>
       )}
+      <AttachedRow thread={key} busy={adding.busy} />
       <View style={[styles.box, here ? lit : well]}>
-        <OrbitButton
-          label={state === "off" ? "Talk to ALITA. She'll answer later" : "Talk to ALITA"}
-          state={state}
-          size={48}
-          onPress={() => void start()}
-        />
         <TextInput
           ref={box}
           accessibilityLabel="Message to ALITA"
@@ -151,14 +156,25 @@ export function Composer({ thread }: { thread: Thread }) {
           onBlur={() => setHere(false)}
           style={[styles.input, { color: c.text }]}
         />
-        <IconButton
-          icon={ArrowUp}
-          label="Send"
-          disabled={!text.trim()}
-          filled={Boolean(text.trim())}
-          tone={text.trim() ? "bg" : "muted"}
-          onPress={() => submit(text, spoken)}
-        />
+        <View style={styles.keys}>
+          <OrbitButton
+            label={state === "off" ? "Talk to ALITA. She'll answer later" : "Talk to ALITA"}
+            state={state}
+            size={48}
+            onPress={() => void talk.start()}
+            style={{ marginRight: "auto" }}
+          />
+          <AttachButton files={adding.files} camera={adding.camera} />
+          <IconButton icon={Mic} label="Dictate" onPress={() => void start()} />
+          <IconButton
+            icon={ArrowUp}
+            label="Send"
+            disabled={!ready}
+            filled={ready}
+            tone={ready ? "bg" : "muted"}
+            onPress={() => submit(text, spoken)}
+          />
+        </View>
       </View>
       {Boolean(text.trim()) && (canThinkHarder || parts > 1) && (
         <Wrap style={{ alignItems: "center", paddingTop: 6 }}>
@@ -256,18 +272,12 @@ export function ListeningSheet({
 
 const styles = StyleSheet.create({
   around: { paddingHorizontal: 12, paddingTop: 8, paddingBottom: 12 },
-  box: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    gap: 4,
-    borderRadius: radius.sheet,
-    padding: 5,
-  },
+  box: { borderRadius: radius.sheet, padding: 5 },
+  keys: { flexDirection: "row", alignItems: "center", gap: 4 },
   input: {
-    flex: 1,
     minHeight: TOUCH,
     maxHeight: 200,
-    paddingHorizontal: 6,
+    paddingHorizontal: 12,
     paddingVertical: 12,
     fontFamily: FONTS["400"],
     fontSize: type.body[0],

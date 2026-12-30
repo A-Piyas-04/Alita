@@ -1,4 +1,4 @@
-import { orbitShader } from "@alita/tokens";
+import { type Palette, orbitShader } from "@alita/tokens";
 import { Skia } from "@shopify/react-native-skia";
 import { useIsFocused } from "expo-router";
 import { useCallback, useEffect, useSyncExternalStore } from "react";
@@ -14,7 +14,16 @@ import {
 import { scheduleOnRN } from "react-native-worklets";
 import { useColors, useScheme } from "./theme";
 
-export type OrbitState = "idle" | "listening" | "thinking" | "speaking" | "off";
+export type OrbitState =
+  | "idle"
+  | "listening"
+  | "thinking"
+  | "working"
+  | "speaking"
+  | "permission"
+  | "reconnecting"
+  | "muted"
+  | "off";
 
 /** The same drawing as on the web, from spec/design/orbit.glsl. */
 export const orbit = Skia.RuntimeEffect.Make(`uniform float uSize;
@@ -26,9 +35,21 @@ const PACE: Record<OrbitState, number[]> = {
   idle: [0, 0.5, 0.12, 0, 1],
   listening: [0.5, 1.9, 0.5, 0, 1.25],
   thinking: [0.9, 2.6, 0.9, 1, 1.1],
+  working: [1.6, 3.4, 1.4, 1, 1.25],
   speaking: [0.25, 1.1, 0.3, 0, 1.15],
+  permission: [0, 0.35, 0.1, 0, 1.4],
+  reconnecting: [0, 0.6, 0.2, 1, 0.35],
+  muted: [0, 0, 0, 0, 0.2],
   off: [0, 0, 0, 0, 0.12],
 };
+/** What the light in the middle is made of. Cyan is attention, amber waits for a yes. */
+const CORE: Partial<Record<OrbitState, keyof Palette>> = {
+  off: "steelMid",
+  muted: "steelMid",
+  reconnecting: "steelLight",
+  permission: "warning",
+};
+export const coreOf = (state: OrbitState, c: Palette): string => c[CORE[state] ?? "accent"];
 const SETTLED = [0, 0, 0, 0, 1];
 /** At rest it lies the way it does in the logo. */
 const REST = 0.5;
@@ -89,7 +110,7 @@ export function useOrbit(state: OrbitState, level: number, size: number) {
     uLevel: 0,
     uChase: 0,
     uGlow: scheme === "light" ? 0.45 : 1,
-    uCore: rgb(state === "off" ? c.steelMid : c.accent),
+    uCore: rgb(coreOf(state, c)),
     uDark: STEEL[scheme].dark,
     uLight: STEEL[scheme].light,
   });
@@ -107,7 +128,7 @@ export function useOrbit(state: OrbitState, level: number, size: number) {
     const step = Math.min(gap / 1000, 0.05);
     const near = (from: number, to: number, speed: number) =>
       from + (to - from) * (still ? 1 : 1 - Math.exp(-speed * step));
-    const resting = now === "off" || (now === "idle" && Date.now() > until);
+    const resting = now === "off" || now === "muted" || (now === "idle" && Date.now() > until);
     const wanted = resting && now === "idle" ? SETTLED : PACE[now];
     const pace = was.pace.map((v, i) => near(v, wanted[i]!, 3));
     const turn = still ? was.turn : was.turn.map((v, i) => v + pace[i]! * step);
@@ -155,7 +176,7 @@ export function useOrbit(state: OrbitState, level: number, size: number) {
     asleep.set(false);
     frame.setActive(true);
   }, [asleep, frame]);
-  const core = state === "off" ? c.steelMid : c.accent;
+  const core = coreOf(state, c);
   useEffect(() => {
     goal.set({ state, level, core: rgb(core), scheme, until: Date.now() + SETTLES });
     wake();

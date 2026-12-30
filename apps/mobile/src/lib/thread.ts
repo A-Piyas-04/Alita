@@ -1,6 +1,8 @@
 import {
   type AgentSlug,
+  type Attached,
   type ChatOut,
+  type ChatStep,
   type Message,
   aloud,
   keys,
@@ -14,32 +16,44 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { useCallback } from "react";
+import { useDialog } from "@/components/dialogs/context";
 import { threadOf } from "./ask";
 import { calls, useMe } from "./data";
 import { useOnline } from "./online";
 import { type Waiting, deliver, outbox, put } from "./outbox";
+import { here, show } from "./place";
 import { createStored } from "./stored";
+import { talk } from "./talk";
 import { speaker } from "./voice";
 
 /** Which conversation each thread shows. `new:…` is one the server hasn't seen yet. */
 export const chosen = createStored<Record<string, string>>("thread", {});
 const FRESH = "new:";
+export const isFresh = (pick: string | undefined) => Boolean(pick?.startsWith(FRESH));
 
 interface SendOptions {
   voice?: boolean;
   harder?: boolean;
   /** The question this answers. */
   answering?: string;
+  files?: Attached[];
 }
 type Page = { items: Message[]; next_cursor?: string | null };
 type Pages = InfiniteData<Page, string | undefined>;
 
-/** Sends what's in the box, and puts the answer straight into the open chat. */
+interface Landing {
+  thread: string;
+  /** Somebody else says it aloud. */
+  quiet?: boolean;
+}
+
+/** Sends what's in the box, puts the answer straight into the open chat, and follows her lead. */
 export function useDelivery() {
   const client = useQueryClient();
+  const open = useDialog();
   const me = useMe().data;
   const land = useCallback(
-    (out: ChatOut, thread: string) => {
+    (out: ChatOut, { thread, quiet }: Landing) => {
       const fresh = out.reply ? [out.user_message, out.reply] : [out.user_message];
       client.setQueryData<Pages>([...keys.messages, out.conversation_id], (old) => {
         if (!old) return { pages: [{ items: fresh, next_cursor: null }], pageParams: [undefined] };
@@ -57,15 +71,20 @@ export function useDelivery() {
           predicate: (q) => !["messages", "conversations", "me"].includes(String(q.queryKey[0])),
         });
       void client.invalidateQueries({ queryKey: keys.usage });
-      if (me?.tts_enabled && out.reply) speaker.say(aloud(out.reply), me.voice_lang, me.tts_voice);
+      if (me?.tts_enabled && out.reply && !quiet && talk.read().phase === "off")
+        void speaker.say(aloud(out.reply), me.voice_lang, me.tts_voice);
+      show(out.ui, open);
     },
-    [client, me],
+    [client, me, open],
   );
   const go = useCallback(
-    async (message: Waiting) => {
-      const out = await deliver(message);
-      if (out) land(out, message.thread);
-      return Boolean(out);
+    async (
+      message: Waiting,
+      { quiet, onStep }: { quiet?: boolean; onStep?: (step: ChatStep) => void } = {},
+    ) => {
+      const out = await deliver(message, onStep);
+      if (out) land(out, { thread: message.thread, quiet });
+      return out;
     },
     [land],
   );
@@ -89,6 +108,7 @@ export function useAnswer() {
           harder: false,
           agent: null,
           answering: question,
+          where: here(),
         }),
       );
     },
@@ -106,7 +126,7 @@ export function useThread(agent: AgentSlug | null) {
   });
   const mine = list.data?.items.filter((c) => c.agent === agent) ?? [];
   const pick = chosen.useValue()[thread];
-  const fresh = pick?.startsWith(FRESH) ? pick : null;
+  const fresh = isFresh(pick) ? pick! : null;
   const conversation = fresh ? null : (pick ?? mine[0]?.id ?? null);
 
   const history = useInfiniteQuery({
@@ -126,9 +146,22 @@ export function useThread(agent: AgentSlug | null) {
     [thread],
   );
   const send = useCallback(
-    (text: string, { voice = false, harder = false, answering }: SendOptions = {}) => {
+    (text: string, { voice = false, harder = false, answering, files }: SendOptions = {}) => {
       speaker.stop();
-      void go(put({ thread, conversation, fresh, text, voice, harder, agent, answering }));
+      void go(
+        put({
+          thread,
+          conversation,
+          fresh,
+          text,
+          voice,
+          harder,
+          agent,
+          answering,
+          files,
+          where: here(),
+        }),
+      );
     },
     [go, thread, conversation, fresh, agent],
   );
@@ -142,8 +175,10 @@ export function useThread(agent: AgentSlug | null) {
         input_mode: m.input_mode === "voice" ? "voice" : "text",
         agent,
         think_harder: false,
+        where: here(),
+        file_ids: m.files.map((f) => f.id),
       });
-      land(out, thread);
+      land(out, { thread });
     },
     [agent, land, thread],
   );

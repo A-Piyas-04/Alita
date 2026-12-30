@@ -1,8 +1,16 @@
 import { router, useIsFocused } from "expo-router";
 import { ChevronLeft } from "@/components/icons";
-import { type ComponentRef, type Ref, useEffect, useState } from "react";
+import {
+  type ComponentRef,
+  type Ref,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { KeyboardAvoidingView, RefreshControl, ScrollView, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { useScrolledByVoice } from "@/lib/scroll";
 import { DOCK, useColors } from "@/lib/theme";
 import { StatusBanner } from "./status";
 import { Table } from "./surface";
@@ -66,11 +74,16 @@ export function Page({
 }) {
   const c = useColors();
   const { bottom } = useSafeAreaInsets();
+  const view = useRef<Scroller>(null);
+  useImperativeHandle(ref, () => view.current!, []);
+  const scrolled = useScrolledByVoice(view);
   return (
     <Screen nested={nested}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <ScrollView
-          ref={ref}
+          ref={view}
+          onScroll={scrolled}
+          scrollEventThrottle={64}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             paddingHorizontal: 20,

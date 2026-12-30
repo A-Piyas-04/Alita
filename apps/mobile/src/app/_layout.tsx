@@ -12,15 +12,18 @@ import { useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { DialogsProvider } from "@/components/dialogs";
+import { Talking } from "@/components/live";
 import { Spreading } from "@/components/look";
 import { Page } from "@/components/page";
 import { Trouble } from "@/components/show";
 import { ToastProvider } from "@/components/toast";
 import { Button } from "@/components/ui";
 import { useMe } from "@/lib/data";
+import { useDevice } from "@/lib/device";
 import { look, useSystemLook } from "@/lib/look";
 import { watchPhone } from "@/lib/online";
 import { useNotificationTaps, useReminders } from "@/lib/phone";
+import { useWhereabouts } from "@/lib/place";
 import { client, persistOptions } from "@/lib/query";
 import { useRealtime } from "@/lib/realtime";
 import { SessionProvider, signOut, useSession } from "@/lib/session";
@@ -105,6 +108,7 @@ function Door() {
       {bar}
       {inside && onboarded && <Running />}
       <Rooms inside={inside} onboarded={onboarded} />
+      {inside && onboarded && <Talking />}
     </DialogsProvider>
   );
 }
@@ -112,6 +116,8 @@ function Door() {
 /** What goes on in the background while someone is signed in. */
 function Running() {
   useRealtime();
+  useWhereabouts();
+  useDevice();
   useOutboxes();
   useReminders();
   useNotificationTaps();
@@ -135,6 +141,8 @@ function Rooms({ inside, onboarded }: { inside: boolean; onboarded: boolean }) {
         <Stack.Screen name="agents/index" />
         <Stack.Screen name="agents/[slug]" options={{ animation: "ios_from_right" }} />
         <Stack.Screen name="memory" />
+        <Stack.Screen name="files" />
+        <Stack.Screen name="work" />
         <Stack.Screen name="activity" />
         <Stack.Screen
           name="settings"

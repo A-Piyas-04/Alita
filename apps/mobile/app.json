@@ -63,6 +63,13 @@
           ]
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "ALITA uses the camera when you take a picture for her.",
+          "photosPermission": false
+        }
+      ],
       "expo-background-task",
       "@react-native-community/datetimepicker"
     ],
