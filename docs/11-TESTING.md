@@ -8,6 +8,7 @@
 | AI pipeline | pytest + `FakeLLM` | Bad JSON, unknown handles, past dates, 429, timeout, private data never sent |
 | AI quality | `pnpm eval` | `spec/evals/scenarios.yaml` on the real model |
 | Web | Vitest, Playwright, axe | Components, signature moments, states |
+| Desktop | `node --test`, a run of the real app with Playwright | Which folders, apps and scripts can be reached, and which never |
 | Mobile | Jest + React Native Testing Library, Maestro if a device exists | Outbox, notification mode, voice states |
 | Time travel | pytest with injected `now` | 14 simulated days of proactive behaviour |
 

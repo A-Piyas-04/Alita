@@ -181,7 +181,17 @@ Each one works on its own. ALITA runs without them.
 3. Create an OAuth client of type Web with the redirect address `<API_URL>/v1/integrations/google/callback`.
 4. Put `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET` in `.env`, send the API settings again and deploy the API again.
 
-**Better research.** Create a free key at [tavily.com](https://tavily.com), put it in `TAVILY_API_KEY`, send the API settings again and deploy the API again. Without it, research uses Wikipedia and links you give, and says so.
+**Gmail.** ALITA searches, reads and drafts. She can't send unless you also set `EMAIL_SENDING=true`, and even then every message waits for your yes.
+1. Same Google Cloud project and client as for the calendar. Enable the Gmail API and add the redirect address shown in Settings > Connections.
+2. Google counts reading mail among its "restricted" permissions. For your own account the warning can be passed the same way as for the calendar.
+
+**GitHub.** No server setting. On GitHub, open Settings > Developer settings > Fine-grained tokens, choose the repositories, and allow Contents, Pull requests and Actions to be read and Issues to be read and written. Paste the token in Settings > Connections.
+
+**The desktop companion.** `pnpm desktop:pack` makes a program in `apps/desktop/dist`. When it starts and finds no ALITA on this computer, it asks for her address: enter that of the web project.
+
+**Wikipedia.** Its rules ask every program for a way to reach whoever runs it, and it refuses requests without one. Put an email or web address of yours in `WIKIPEDIA_CONTACT`. It is sent to Wikipedia only.
+
+**Better research.** Create a free key at [tavily.com](https://tavily.com), put it in `TAVILY_API_KEY`, send the API settings again and deploy the API again. Without it, research uses Wikipedia (with the contact above), papers, tech news and links you give.
 
 **A computer of your own instead of Vercel for the API.** For one that is always on, with Docker. Supabase stays in the cloud.
 1. Fill in `.env` as in steps 1 and 2. ALITA refuses to start when `SUPABASE_URL`, `DATABASE_URL`, `ALLOWED_EMAILS`, `WORKER_SECRET` or `CREDENTIALS_KEY` is missing.

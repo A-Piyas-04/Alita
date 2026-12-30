@@ -10,6 +10,8 @@ allowBuilds:
   esbuild: true
   supabase: true
   "@parcel/watcher": false
+  # Fetches its program itself, at the first start.
+  electron: false
 # Large platform binaries need patience on slow connections.
 fetchTimeout: 900000
 networkConcurrency: 4

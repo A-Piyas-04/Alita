@@ -21,10 +21,12 @@ Ten agents that each call a model for every message would burn the free quota in
 
 Budget: 1 LLM call plus 1 embedding, one more for a repair. With the team 5 or 6, and only while more than a fifth of the day's allowance is left. Target for a plain message: p50 under 4 s, p95 under 9 s. With the team: under 20 s.
 
+**Added since V1** (doc 13): `POST /chat/stream` sends each step as it happens; a message that uses tools takes one more call; `intent` comes first, and "what if" applies nothing; whole sentences like "what's on today" are answered by code without any call.
+
 Clients show a thinking row where the answer will appear, with the seconds so far, and say so when it takes longer than usual. They name who is thinking when the team was asked, because `GET /agents/working` tells them, and never a step they can't see. No token streaming in V1: the plan and the words arrive together.
 
 ### Card types
-`task_created`, `task_updated`, `event_created`, `event_updated`, `commitment`, `plan_proposal`, `conflict`, `approval`, `draft`, `memory_saved`, `decision`, `research_queued`, `notice`, and `question`, `check_in`, `week`, `profile`, `settings`, `team`. Each has `type`, `entity_id`, `title`, `detail`, `actions[]` and `undo_activity_id?`.
+`task_created`, `task_updated`, `event_created`, `event_updated`, `commitment`, `plan_proposal`, `conflict`, `approval`, `draft`, `memory_saved`, `decision`, `research_queued`, `notice`, and `question`, `check_in`, `week`, `profile`, `settings`, `team`, `reminder`, `action`, `file`, `work`. Each has `type`, `entity_id`, `title`, `detail`, `actions[]` and `undo_activity_id?`.
 
 ## Agents
 | Slug | Owns (code) | Turn fields |
@@ -78,4 +80,4 @@ Chat: save the message as `queued`, reply at once from a template ("I've saved t
 - **Behavioural memory** is computed, not guessed: `estimate_multiplier` from completed tasks, postponement patterns and productive hours, each with its sample size.
 
 ## Everyday AI budget
-Morning 1, evening 1, research about 1, summaries about 1, weekly under 1 a day: **around 5 requests a day** in the background. Forty chat messages cost 40 to 80. Thinking on her own costs 5 to 6 a day, more on a day that falls apart. Ten messages a day that deserve the team cost about 55, spread over two models. The total stays under half of the allowance.
+Morning 1, evening 1, research about 1, summaries about 1, weekly under 1 a day: **around 5 requests a day** in the background. Forty chat messages cost 40 to 80. Work she does alone takes up to 12 calls each time, and only from the background share. Thinking on her own costs 5 to 6 a day, more on a day that falls apart. Ten messages a day that deserve the team cost about 55, spread over two models. The total stays under half of the allowance.

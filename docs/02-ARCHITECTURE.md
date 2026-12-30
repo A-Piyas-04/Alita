@@ -30,6 +30,9 @@
 | Jobs | `jobs` table + pg_cron + pg_net | `supabase/migrations/20270101000002_cron.sql` |
 | Vectors | pgvector, 768 dimensions, HNSW cosine | |
 | Push | Expo Push + FCM, or local notifications | See doc 05 |
+| Desktop | Electron around the web app | Tray, shortcut, floating Orbit, hands on the computer. See doc 13 |
+| Live voice | Gemini Live, from the device with a one-time token | Falls back to the device's own speech |
+| Wake word | sherpa-onnx on the phone | Fetched and checked by `scripts/wake-word.mjs`, not in the repository |
 
 ## Free-tier limits this design respects
 Checked 2026-12-28, and re-checked against the official pages while building: the model names are current, and Google still publishes no free request numbers.
@@ -41,6 +44,7 @@ Checked 2026-12-28, and re-checked against the official pages while building: th
 | Gemini Embedding 2 | ~100 requests/min | Embed memories and queries only; cache |
 | Vercel Hobby | 1M function calls, **4 active CPU-hours**, 360 GB-hours memory, 100 GB transfer a month, 300 s per call | Waiting on Gemini costs little CPU. The worker wakes only for due jobs. No polling |
 | Supabase Free | 500 MB database, 5 GB egress, 200 realtime connections, **pauses after 1 week idle** | Text only, clean-up job, daily keep-alive |
+| Gemini Live | Sessions of about 15 minutes; free limits aren't published | A new session follows by itself. The device's own speech is always there |
 | Expo Free | 15 Android builds/month, low-priority queue | Build locally when an Android SDK exists |
 
 Google does not publish the free request numbers; these come from developers' own dashboards in October to December 2026. **Treat them as configuration.** The real limit is in AI Studio and in the `quotaValue` of a 429 response: read it and store it. Daily quotas reset at midnight Pacific, which is 14:00 in Dhaka (13:00 during US summer time).
@@ -57,7 +61,8 @@ Vercel Hobby is for personal, non-commercial use, which this is.
 ## Repository
 ```
 apps/web/            Next.js
-apps/mobile/         Expo
+apps/mobile/         Expo, and modules/alita-voice (Kotlin)
+apps/desktop/        Electron
 packages/tokens/     generated from spec/design/tokens.json: CSS variables + TS object
 packages/api-client/ generated from OpenAPI (openapi-typescript + openapi-fetch)
 services/api/
@@ -72,6 +77,8 @@ services/api/
   app/agents/        registry: slug, fragment, handlers
   app/jobs/          handler per job type
   app/delivery/      push
+  app/toolbox/       what she can use: web, files, GitHub, mail, devices
+  app/skills/        instructions for work she does alone
   app/tools/         google_calendar, ics, web_search, fetch
   tests/
 ```

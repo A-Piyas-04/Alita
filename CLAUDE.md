@@ -1,6 +1,6 @@
 # ALITA
 
-ALITA = **Autonomous Layer of Intelligent Thinking Agents**. A proactive, voice-first personal AI chief of staff: Android app + web app, one shared brain. Always "ALITA" in the UI. The older expansion with "Task Agents" is wrong; never use it.
+ALITA = **Autonomous Layer of Intelligent Thinking Agents**. A proactive, voice-first personal AI chief of staff: Android app + web app + desktop companion, one shared brain. Always "ALITA" in the UI. The older expansion with "Task Agents" is wrong; never use it.
 
 ## Your job
 Build V1 completely and autonomously from this repository. The owner makes no decisions and will not answer design questions. Follow `docs/10-IMPLEMENTATION-PLAN.md` phase by phase, without pausing between phases.
@@ -36,7 +36,7 @@ Use the current **stable** release of every tool at build time. Scaffold with of
 
 ## Layout
 ```
-apps/web  apps/mobile  services/api        packages/tokens  packages/api-client
+apps/web  apps/mobile  apps/desktop  services/api        packages/tokens  packages/api-client
 supabase/ migrations + tests (written and tested; extend with NEW migrations, don't edit after first deploy)
 spec/     schemas, prompts, evals, design tokens: copy into the code, keep in sync
 brand/    logos and icons; see docs/07-DESIGN.md for which file goes where
@@ -69,3 +69,4 @@ docs/     product and engineering spec
 | `docs/10-IMPLEMENTATION-PLAN.md` | Phases and exit checks |
 | `docs/11-TESTING.md` | Test strategy, evals, definition of done |
 | `docs/12-BRAIN.md` | Knowing a life, asking, following up, the team, thinking on her own. Wins over older docs |
+| `docs/13-PRESENT-ASSISTANT.md` | Live talk, tools, devices, the desktop app, work she does alone. Wins over older docs |

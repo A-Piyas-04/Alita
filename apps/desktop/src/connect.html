@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'"
+    />
+    <title>ALITA</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        font: 16px/1.5 system-ui;
+      }
+      body {
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        margin: 0;
+      }
+      form {
+        display: grid;
+        gap: 12px;
+        width: min(420px, 86vw);
+      }
+      input,
+      button {
+        font: inherit;
+        min-height: 48px;
+        padding: 0 14px;
+        border-radius: 12px;
+        border: 1px solid GrayText;
+      }
+    </style>
+  </head>
+  <body>
+    <form>
+      <h1>I can’t reach ALITA</h1>
+      <p>Check your connection, or the address she runs at.</p>
+      <label for="server">Address</label>
+      <input id="server" type="url" required placeholder="https://your-alita.vercel.app" />
+      <p id="wrong" role="alert"></p>
+      <button>Try this address</button>
+    </form>
+    <script type="module" src="connect.js"></script>
+  </body>
+</html>

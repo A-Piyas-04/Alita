@@ -1,0 +1,21 @@
+{
+  "name": "desktop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-packager . ALITA --out dist --overwrite --asar --prune=true --icon ../../brand/favicon/favicon.ico --ignore \"^/(dist|test|e2e)\"",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.js",
+    "e2e": "node --test e2e/*.test.js"
+  },
+  "devDependencies": {
+    "@electron/packager": "^20.3.1",
+    "@types/node": "^26.6.12",
+    "electron": "^45.8.2",
+    "playwright": "^1.66.1",
+    "typescript": "~6.0.3"
+  }
+}

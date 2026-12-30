@@ -115,7 +115,17 @@ Before 04:00 it still belongs to yesterday. Evening: the brief becomes the revie
 
 **Activity.** Tabs: Needs you, Everything, Notifications. Each entry: who, what, why, Undo. An approval shows the full message or the exact before and after.
 
-**Settings.** Light, Dark or Auto first. Then a list of subjects, each saying where it stands ("Reads aloud, English"), and one opens at a time: Profile and time · Voice (language, read-aloud, voice picker with preview) · Notifications (how closely to follow up, show them on this device) · Autonomy · Calendar · AI status (requests used today, reset time) · Privacy (export, sign out, delete).
+**Settings.** Light, Dark or Auto first. Then a list of subjects, each saying where it stands ("Reads aloud, English"), and one opens at a time: Profile and time · Voice (language, read-aloud, voice picker with preview) · Notifications (how closely to follow up, show them on this device) · Autonomy · Connections (accounts, tools, devices) · Skills · Calendar · AI status (requests used today, reset time) · Privacy (export, sign out, delete).
+
+**Live conversation.** One surface over whatever is open: the moving Orbit, one line that says what is going on ("Listening", "Thinking", "Speaking"), the words as they are heard, and three clear buttons: mute, show her something, end. It can be made small, so the screen behind stays usable. A switch that lets her see the screen or the camera stays visible for as long as it is on.
+
+**Work.** What she does while you don't look. Runs that need you come first, then what is going on with its current step, then what is planned, then what is done. Open one for its steps, what each found with its sources, the files, what it used of the AI, and Pause, Stop or Run now.
+
+**Files.** Everything given to her or made by her, searchable, with where it came from. An upload shows how far it is and can be tried again.
+
+**Connections** (in Settings). Each connection with its state in words, then its tools, each with "On my own", "Ask me" or "Never". Devices say when they were last seen, what they can do, and have one switch that takes it all away.
+
+**The floating Orbit** (desktop). 368 by 260 at most in talk, a small round when quiet, always on top, dragged by its edge. It holds the conversation and nothing else; everything larger opens in the main window.
 
 ## Voice
 **Input, mobile:** `expo-speech-recognition` with interim results. Continuous mode needs Android 13+; on older versions, restart on end until the user taps stop. After 3 s of silence offer to finish; don't cut people off. Languages: English (US, India, UK) and Bangla (`bn-BD`), checked against `getSupportedLocales()`. Pass names from People and Projects as contextual strings where supported.

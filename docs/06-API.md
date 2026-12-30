@@ -44,7 +44,17 @@ Database: `user_tx` runs `set local role authenticated` and `set_config('request
 | `GET /activity?actor=&entity=` · `POST /activity/{id}/undo` | |
 | `GET /insights` · `POST /insights/{id}/act` · `/dismiss` · `/snooze` | |
 | `GET /notifications` · `POST /notifications/read` · `GET /reminders/upcoming` | |
-| `PUT /devices/{id}` · `DELETE /devices/{id}` | Push token and mode |
+| `GET /devices` · `PUT /devices/{id}` · `DELETE /devices/{id}` | Push token and mode |
+| `PUT /devices/{id}/hands` | "I'm here", with what she may do on this device |
+| `POST /devices/{id}/take` · `/report` | What waits for this device, each once · how it went |
+| `POST /chat/stream` | The same as `/chat`, with a line for each step on the way |
+| `POST /voice/session` | A one-time token for a live conversation with Google |
+| `GET/POST /reminders` · `PATCH/DELETE /reminders/{id}` | What they asked to be reminded of |
+| `GET/POST /files` · `GET/PATCH/DELETE /files/{id}` · `/content` · `/text` | 4 MB each, 100 MB in all |
+| `GET /tools` · `PUT /tools/{name}` · `GET /actions` | What she may use, and what she did with it |
+| `POST /integrations/github` · `GET /integrations/gmail/start` · `GET/POST /mcp-servers` | Connections |
+| `GET/POST /work` · `GET/PATCH /work/{id}` · `/pause` · `/resume` · `/cancel` · `/run` · `/hook` · `POST /hooks/{token}` | Work she does alone, and starting it from another app |
+| `GET/POST /skills` · `PUT/PATCH/DELETE /skills/{slug}` | Their own instructions for such work |
 | `GET /reviews?kind=` | |
 | `GET/POST /research` | |
 | `GET /integrations` · `POST /integrations/ics` · `GET /integrations/google/start` · `/callback` · `POST /integrations/sync` · `DELETE /integrations/{provider}` | |

@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <b>A personal AI chief of staff for web and Android. She runs on free services only.</b>
+  <b>A personal AI chief of staff for web, Android and your computer. She runs on free services only.</b>
 </p>
 
 <p align="center">
@@ -41,6 +41,15 @@ Say what's on your mind, by voice or text, and it becomes an organised day. ALIT
 - **Thinks ahead.** She goes over your week each morning, and again when a day falls apart.
 - **Explains herself.** Every change she makes comes with its reason, and most can be undone in one tap.
 
+## Someone to talk to
+
+- **Talk for as long as you like.** Pause, interrupt her, change the subject and come back to it. No button in between.
+- **"Move this to Friday."** She knows what you are looking at, and can look at your screen when you show it to her.
+- **She has hands.** Files, GitHub, Gmail drafts, the web, your phone and your computer, each with its own permission.
+- **She works while you don't.** "Every Monday, look for new papers on this and tell me what changed."
+
+How it works, and where its limits are: [docs/13-PRESENT-ASSISTANT.md](docs/13-PRESENT-ASSISTANT.md).
+
 ## A team, not a chatbot
 
 A plain message gets one quick answer. A whole week, a hard choice or an exhausted day gets up to four specialists at the same moment. ALITA weighs what they say and decides, and you can open what each of them saw.
@@ -53,7 +62,7 @@ A plain message gets one quick answer. A whole week, a hard choice or an exhaust
 
 | Rule | What it means |
 |---|---|
-| **Nothing goes out without you** | ALITA can't send messages at all. She drafts, you send |
+| **Nothing goes out without you** | She drafts, you send. What changes something elsewhere waits for your yes |
 | **Code computes, the model talks** | Dates, free time, conflicts and permissions are tested Python, not guesses |
 | **A promise is a promise** | Its date changes only when you say the other person agreed. The database refuses anything else |
 | **Private stays private** | Memories you mark private, and passwords, never reach the AI |
@@ -95,6 +104,17 @@ pnpm phone      # installs it and connects the phone to this computer
 
 Keep the cable in: this copy of the app talks to the ALITA on your computer through it. After unplugging or restarting the phone, run `pnpm phone` again. A deployed ALITA needs no cable, see [DEPLOY.md](DEPLOY.md).
 
+The first `pnpm apk` also downloads the open model that hears "Hey ALITA" and its library (60 MB together). It is checked before it is used and stays on your phone.
+
+### On your computer
+
+```bash
+pnpm desktop         # a tray icon, Ctrl+Shift+Space from any program, and a floating Orbit
+pnpm desktop:pack    # makes a program of it in apps/desktop/dist
+```
+
+It opens the web app, `http://localhost:3000` unless you give it another address. In Settings > Connections > Devices you choose which apps, folders and scripts she may use there. She learns their names, never their paths.
+
 ## Commands
 
 | Command | What it does |
@@ -102,6 +122,7 @@ Keep the cable in: this copy of the app talks to the ALITA on your computer thro
 | `pnpm dev` | Web and API, restarting on changes |
 | `pnpm check` | Lint, types and all tests. Needs Docker for the test database |
 | `pnpm e2e` | Browser tests against the local Supabase |
+| `pnpm desktop:e2e` | The real desktop app, against a stand-in for the web app |
 | `pnpm eval` | 20 conversations with the real model, about 35 requests. Use sparingly |
 | `pnpm apk` | An Android APK built here |
 | `pnpm phone` | Puts that APK on the phone on your USB cable, and connects it |
@@ -114,7 +135,8 @@ Keep the cable in: this copy of the app talks to the ALITA on your computer thro
 | Folder | What is in it |
 |---|---|
 | `apps/web` | The web app: Next.js, Tailwind |
-| `apps/mobile` | The Android app: Expo, React Native |
+| `apps/mobile` | The Android app: Expo, React Native, and a small Kotlin module for voice |
+| `apps/desktop` | The desktop companion: Electron around the web app |
 | `services/api` | The brain: FastAPI and Gemini. `engine/` holds scheduling, priority, dates and permissions |
 | `packages/api-client` | The typed client and everything both apps share |
 | `packages/tokens` | Colours, type and spacing, from `spec/design/tokens.json` |
@@ -128,6 +150,7 @@ Keep the cable in: this copy of the app talks to the ALITA on your computer thro
 | [DEPLOY.md](DEPLOY.md) | Put it online and on your phone, step by step |
 | [HANDOFF.md](HANDOFF.md) | What is finished, what is left for the owner, what isn't verified |
 | [docs/12-BRAIN.md](docs/12-BRAIN.md) | How she asks, follows up and thinks |
+| [docs/13-PRESENT-ASSISTANT.md](docs/13-PRESENT-ASSISTANT.md) | Talking, tools, devices, and work she does alone |
 | [DECISIONS.md](DECISIONS.md) | Every choice made along the way, and why |
 
 <sub>The pictures show the real app with an invented person.</sub>

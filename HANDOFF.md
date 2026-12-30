@@ -1,13 +1,84 @@
 # Handoff
 
-ALITA V1 is built and tested on this computer. **Nothing has been deployed**, and no cloud project, account or git remote was created. When you are ready, [DEPLOY.md](DEPLOY.md) takes you through it in about an hour.
+ALITA V1 and the present assistant are built and tested on this computer. **Nothing has been deployed**, and no cloud project, account or git remote was created. When you are ready, [DEPLOY.md](DEPLOY.md) takes you through it in about an hour.
 
 ## What you must do
 
-1. **Look at `.env.example`.** It contains what looks like a real Gemini key. The file was never committed, but the name suggests it is safe to share, and it isn't. Delete the key from it. If you ever sent that file to anyone, make a new key in Google AI Studio and put it in `.env`.
+1. **Make a new Gemini key.** The old one stood in `.env.example`, a file whose name says it is safe to share. It is out of the file now. Delete the old key in Google AI Studio and put a new one in `.env`.
 2. **Deploy**, following [DEPLOY.md](DEPLOY.md): Supabase, then two Vercel projects, then the APK. All free, no card.
 3. **Do the nine checks** at the end of DEPLOY.md. They cover what can't be tested before deployment.
 4. Optional, each on its own: Firebase (notifications when the app has been closed for long), Google Calendar both ways, Tavily (better research). ALITA works without them and says what is missing.
+
+## The present assistant
+
+Built after V1 from `temp/ALITA_JARVIS_Transformation_Implementation.md`. How it works: [docs/13-PRESENT-ASSISTANT.md](docs/13-PRESENT-ASSISTANT.md). It is on the branch `feat/present-assistant`, not merged.
+
+**In short:** the code for all six steps is there and its automated tests pass. **No human has talked to it yet, and nothing of it has run on a phone.** Those are the two things to do first.
+
+### What you get
+| | Where | Start it |
+|---|---|---|
+| Web app and API | this repository | `pnpm db:start`, then `pnpm dev` |
+| Android app | `alita-local-arm64-v8a.apk` in this folder | `pnpm phone`, with the phone on the cable |
+| Desktop companion | `apps/desktop` | `pnpm desktop` |
+
+### The fifteen acceptance tests
+"Simulated" means real code with a stand-in for the voice, the model or the other service. No row counts as passed until somebody has done it by hand.
+
+| # | Test | What was tried here | Left for you |
+|---|---|---|---|
+| 1 | Activate her without touching the phone | The listening model heard 104 of 120 calls and mistook 0 of 56 other sentences, with two computer voices on this PC. The Kotlin code builds | On the phone, with your voice, near and far, screen off |
+| 2 | Ten minutes without a button | Several turns in a row, simulated in the browser | The ten minutes |
+| 3 | Pause in the middle of a sentence | Simulated: a pause of several seconds doesn't end a brain dump, and unfinished sentences are waited for | With a real voice |
+| 4 | Interrupt her | Google's live voice with a recorded voice: silent after about 0.4 s. The target was 0.3 s | On a loudspeaker, where the phone has to ignore its own sound |
+| 5 | Bangla, English and a mix | Typed Banglish passes the evals. Not spoken | All three, spoken |
+| 6 | Recover from a lost connection | Simulated: reconnects, else the device's own voice takes over | Airplane mode in the middle of a sentence |
+| 7 | Recover speech after the microphone fails | Simulated: what was heard stays as a draft | Unplug a headset, take a call |
+| 8 | "Move this to Friday" | Tested through the API and in the browser | - |
+| 9 | Pick up an earlier conversation | Tested with a stand-in for the model | With the real model over days |
+| 10 | Hand over long work and close the app | Tested, also with a crash and with an empty quota in between. Once for real: she looked for new papers on solar cells and wrote a document, with 3 AI requests | One real piece of work overnight |
+| 11 | A reminder you asked for, past the daily limit | Tested in the simulation of 14 days | One on the phone, with the app closed |
+| 12 | Make a file and find it later | Tested in API and browser | - |
+| 13 | An approved action, done once | Tested, also with a lost answer and a crash. Only against stand-ins for GitHub and mail | One real issue on GitHub |
+| 14 | Take a permission back | Tested, also for what was already waiting | - |
+| 15 | Go on from another device | Tested with two devices on the server | Phone and computer together |
+
+### Speed, measured here
+| | Target | Measured |
+|---|---|---|
+| First sound of an answer | 1.5 s | 0.3 to 0.5 s in 4 of 5 tries with Google's live voice. Now and then Google took 5 to 20 s |
+| Silent when interrupted | 0.3 s | About 0.4 s. She gets quieter after 0.12 s |
+| Wake word answers | 0.5 s | Not measured: needs the phone |
+| Actions done twice | 0 | 0 in every test that tries |
+
+### What needs you
+1. **Make a new Gemini key.** The old one stood in `.env.example`. It is gone from the file, but treat it as seen: delete it in Google AI Studio, make another, put it in `.env`.
+2. **Install the new app:** `pnpm phone`, with `pnpm dev` running. Then Settings > Voice:
+   - switch on "Hey ALITA" and allow the microphone and notifications. A notification stays while she listens; Android requires it.
+   - choose ALITA as the assistant app, if a long press or the headset button should reach her.
+   - set ALITA to "unrestricted" in the phone's battery settings. Xiaomi, Oppo, Vivo and Samsung stop her otherwise.
+3. **Try the desktop companion:** `pnpm desktop`, then Settings > Connections > Devices for the folders and apps she may open.
+4. **Web search.** She reads links you give her and finds papers and tech news. To search the open web she needs a free Tavily key, or `WIKIPEDIA_CONTACT`: Wikipedia refuses programs that don't say how to reach whoever runs them. That contact is yours to give, so it is empty. With a contact set, Wikipedia has not been tried.
+5. **Optional connections**, each explained in [DEPLOY.md](DEPLOY.md#5-optional-extras): a GitHub token, Gmail (your OAuth client), any MCP server. Sending mail stays off unless you set `EMAIL_SENDING=true`.
+
+### How it was tested
+On 30 December 2026, on this computer. This replaces the numbers further down.
+
+| | Result |
+|---|---|
+| `pnpm check` | Green: 744 API, 93 shared, 40 Android, 14 web and 9 desktop tests, plus lint and types |
+| Browser tests (`pnpm e2e`) | 48 passed, 3 only run on request. One needed a second run because the computer was out of memory |
+| Desktop app (`pnpm desktop:e2e`) | 4 of 4 with the real program, against a stand-in for the web app |
+| Real AI (`pnpm eval`) | 28 of 28, one of them at the second try. Google's main model was overloaded for a while, and the backup answered |
+| Accessibility | axe finds nothing on any screen, dark and light, narrow and wide |
+| Android | Builds. Never started anywhere |
+
+### Limits to know
+- **The wake word** needs the app opened once after the phone restarts. American voices were heard less well (20 of 30) than Bangla ones (58 of 60). A browser only listens while its page is on screen.
+- **Voice through Google** sends the sound to Google. The switch "Talk through Google's live voice" turns that off; the device then listens and speaks by itself.
+- **On the phone she sees photos**, not the live screen.
+- **MCP servers** with a token or none work. Those that want a sign-in of their own don't yet.
+- **Not signed, not packaged for a store:** Windows warns about the desktop program the first time.
 
 ## Run it on this computer
 ```bash
@@ -54,7 +125,7 @@ Both apps share one design: brushed metal under one lamp, buttons with a side yo
 
 Nothing was removed. Each view starts with what matters now and keeps the rest one press away. If you ask your device for less motion, everything stands still. The reasoning is in [docs/07-DESIGN.md](docs/07-DESIGN.md).
 
-## What is finished
+## What V1 has
 
 All twenty-four features in `docs/01-PRODUCT.md`. How the last four work is in [docs/12-BRAIN.md](docs/12-BRAIN.md):
 
@@ -67,14 +138,14 @@ All twenty-four features in `docs/01-PRODUCT.md`. How the last four work is in [
 | F10 F11 F12 | Agents, approvals, activity with undo | Done |
 | F13 F15 F17 | Planner, decisions, same everywhere | Done |
 | F18 | Calendar | Private link (ICS) works. Google two-way needs your OAuth keys |
-| F19 | Research | Works with Wikipedia and links you give, and says "limited sources". Better with a Tavily key |
+| F19 | Research | Reads links you give, papers and tech news. Searching the open web needs a Tavily key, or a contact for Wikipedia |
 | F20 | Out-of-quota mode | Done |
 | F21 F22 | The ordinary week with several jobs, questions | Done |
 | F23 | Following up: work starting, "How did it go?", a changed plan | Done. On the web while a tab is open, on the phone always |
 | F24 | A team that thinks at the same time, and thinking on her own | Done, within the free allowance |
 
 ### How it was tested
-Everything below ran on 28 December 2026 on this computer.
+V1 on 28 December 2026, on this computer. The numbers for everything together are [above](#the-present-assistant).
 
 | | Result |
 |---|---|
